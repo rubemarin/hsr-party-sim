@@ -4,8 +4,8 @@ export const ROSTER_B: CharacterDef[] = [
   // ===== 5. 愉悦・アッハタイムパ =====
   {
     id: "silverwolf_999",
-    name: "銀狼Lv.999",
-    element: "quantum",
+    name: "銀狼LV.999",
+    element: "imaginary",
     path: "elation",
     rarity: 5,
     releaseOrder: 410,
@@ -76,7 +76,7 @@ export const ROSTER_B: CharacterDef[] = [
   {
     id: "yaoguang",
     name: "爻光",
-    element: "imaginary",
+    element: "physical",
     path: "elation",
     rarity: 5,
     releaseOrder: 405,
@@ -141,7 +141,7 @@ export const ROSTER_B: CharacterDef[] = [
   {
     id: "aeon_aha",
     name: "星神★アッハ",
-    element: "fire",
+    element: "quantum",
     path: "elation",
     rarity: 5,
     releaseOrder: 420,
@@ -214,7 +214,7 @@ export const ROSTER_B: CharacterDef[] = [
     id: "pearl",
     name: "パール",
     element: "ice",
-    path: "preservation",
+    path: "elation",
     rarity: 5,
     releaseOrder: 400,
     archetype: "elationDef",
@@ -270,7 +270,7 @@ export const ROSTER_B: CharacterDef[] = [
   {
     id: "feiyin",
     name: "緋英",
-    element: "fire",
+    element: "physical",
     path: "elation",
     rarity: 5,
     releaseOrder: 425,
@@ -398,7 +398,7 @@ export const ROSTER_B: CharacterDef[] = [
   {
     id: "aventurine_summer",
     name: "アベンチュリン・波と戯れる夏",
-    element: "imaginary",
+    element: "quantum",
     path: "elation",
     rarity: 5,
     releaseOrder: 418,
@@ -611,17 +611,18 @@ export const ROSTER_B: CharacterDef[] = [
   },
   {
     id: "blade_senji",
-    name: "千治・刃",
-    element: "wind",
-    path: "destruction",
+    name: "千冶・刃",
+    element: "fire",
+    path: "nihility",
     rarity: 5,
     releaseOrder: 408,
     archetype: "critHp",
-    base: { hp: 1552, atk: 543, def: 485, spd: 98, maxEp: 130 },
+    base: { hp: 1358, atk: 543, def: 485, spd: 107, maxEp: 160 },
     targetSpd: 135,
     defaultMains: { body: "cd", feet: "hpPct", orb: "elemDmg", rope: "hpPct" },
     defaultAI: "alwaysSkill",
-    selfMods: { hpPct: 35, cr: 24, cd: 60, dmgBonus: 50 },
+    selfMods: { hpPct: 35, cr: 20, cd: 60, dmgBonus: 50 },
+    teamBuffs: { defIgnore: 30, vuln: 50 }, // 必殺「修羅の炎」防御-30%・被ダメ+50%（結界中味方攻撃で常時維持）
     eidolons: {
       e1: { dmgMult: 1.25, note: "必殺ダメ大幅UP" },
       e2: { self: { cr: 15, cd: 30 }, note: "強化中会心率+15%・会心ダメ+30%" },
@@ -677,7 +678,7 @@ export const ROSTER_B: CharacterDef[] = [
   {
     id: "fushito",
     name: "不死途",
-    element: "physical",
+    element: "lightning",
     path: "hunt",
     rarity: 5,
     releaseOrder: 406,
@@ -803,8 +804,8 @@ export const ROSTER_B: CharacterDef[] = [
   {
     id: "gilgamesh",
     name: "ギルガメッシュ",
-    element: "imaginary",
-    path: "erudition",
+    element: "lightning",
+    path: "destruction",
     rarity: 5,
     releaseOrder: 346,
     archetype: "critAtk",
@@ -939,7 +940,7 @@ export const ROSTER_B: CharacterDef[] = [
     defaultMains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
     defaultAI: "spPositive",
     selfMods: { cr: 20, cd: 50, atkPct: 30, dmgBonus: 40 },
-    teamBuffs: { dmgBonus: 30, cd: 30 },
+    teamBuffs: { dmgBonus: 30, cd: 70, vuln: 20 }, // 宝石魔術 会心ダメ+70%・必殺 被ダメ+20%
     eidolons: {
       e1: { team: { resPen: 18 }, note: "宝石魔術命中時耐性-18%" },
       e2: { dmgMult: 1.3, note: "強化スキル連発" },
@@ -966,14 +967,15 @@ export const ROSTER_B: CharacterDef[] = [
       spDelta: -1,
     },
     ultimate: {
-      label: "必殺技",
+      label: "山脈震撼す明星の薪",
       category: "ultimate",
       scaleStat: "atk",
-      multiplier: 3.8,
-      aoe: true,
+      multiplier: 6.0,
+      blastRatio: 0.33,
       toughness: 20,
       epGain: 5,
       spDelta: 0,
+      spToParty: 1,
     },
     fua: {
       trigger: "onAllyAction",

@@ -283,7 +283,7 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
   {
     id: "colors_for_tomorrow",
     name: "明日に捧げる色",
-    path: "preservation",
+    path: "elation",
     rarity: 5,
     baseHp: 1058,
     baseAtk: 423,
@@ -354,7 +354,7 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
   {
     id: "new_body_forged_in_purgatory",
     name: "煉獄に焼かれし新身",
-    path: "destruction",
+    path: "nihility",
     rarity: 5,
     baseHp: 1375,
     baseAtk: 582,
@@ -389,7 +389,7 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
   {
     id: "as_i_am",
     name: "在るがままの我",
-    path: "erudition",
+    path: "destruction",
     rarity: 5,
     baseHp: 1058,
     baseAtk: 635,
