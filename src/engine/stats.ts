@@ -156,7 +156,7 @@ function getMainMods(mains: RelicMains): StatMods {
   return m;
 }
 
-/** 各サブステの自由ロール個別上限：24 - (メインステータスと一致する部位数) × 4（頭HP実数・手ATK実数も1部位被り扱い） */
+/** 各サブステの自由ロール個別上限：min(20, 24 - メイン被り部位数 × 4)（頭HP実数・手ATK実数も1部位被り扱い） */
 export function maxFreeRollsForSub(key: SubStatKey, mains: RelicMains): number {
   let blocked = 0;
   if (key === "hpFlat") blocked += 1; // 頭
@@ -165,7 +165,7 @@ export function maxFreeRollsForSub(key: SubStatKey, mains: RelicMains): number {
   if (mains.feet === key) blocked += 1;
   if (mains.orb === key) blocked += 1;
   if (mains.rope === key) blocked += 1;
-  return Math.max(0, 24 - blocked * 4);
+  return Math.min(20, Math.max(0, 24 - blocked * 4));
 }
 
 /**

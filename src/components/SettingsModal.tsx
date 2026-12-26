@@ -160,7 +160,7 @@ export function SettingsModal({ open, settings, onChange, onClose }: Props) {
             </div>
             <div>
               <label className="mb-1 block font-semibold text-slate-300">
-                自由ロール数（基準: 24 / 上限: 24 - 被り×4）
+                自由ロール数（基準: 24 / 上限: min(20, 24 - 被り×4)）
               </label>
               <input
                 type="number"
