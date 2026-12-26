@@ -837,23 +837,103 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       } else {
         const skillCost = Math.max(0, -nextActor.char.skill.spDelta);
-        // "auto" の場合はキャラの本来の役割（defaultAI）とSP状況から自動判断する
-        const effectiveAi = ai === "auto" ? nextActor.char.defaultAI : ai;
-        const wantSkill =
-          effectiveAi === "alwaysSkill"
-            ? true
-            : effectiveAi === "alwaysBasic"
-              ? false
-              : effectiveAi === "spPositive"
-                ? sp >= Math.max(skillCost + 2, 3) || nextActor.actionCount === 1
-                : effectiveAi === "buffMaintain"
-                  ? nextActor.actionCount % 3 === 1
-                  : nextActor.slotIndex === 0 || sp >= skillCost + 1 || nextActor.actionCount === 1;
-
-        if (wantSkill && sp >= skillCost) {
-          chosen = nextActor.char.skill;
+        if (ai !== "auto") {
+          const wantSkill =
+            ai === "alwaysSkill"
+              ? true
+              : ai === "alwaysBasic"
+                ? false
+                : ai === "spPositive"
+                  ? sp >= Math.max(skillCost + 2, 3) || nextActor.actionCount === 1
+                  : nextActor.actionCount % 3 === 1;
+          chosen = wantSkill && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
         } else {
-          chosen = nextActor.char.basic;
+          // 自動AI SP消費優先度:
+          // 1. SP0の攻撃 > 2. バフ維持 > 3. メイン行動短縮 > 4. メインアタッカー > 5. サブアタッカー > 6. 耐久キャラ
+          const isSustain = (a: ActorRuntime) =>
+            a.char.path === "abundance" ||
+            a.char.path === "preservation" ||
+            a.char.id === "hyacine";
+          const isAdvancer = (a: ActorRuntime) =>
+            (a.char.skill.actionAdvanceTarget ?? 0) > 0;
+          const isBuffRefreshTurn = (a: ActorRuntime) =>
+            a.char.defaultAI === "buffMaintain" && a.actionCount % 3 === 1;
+
+          const getSpPriority = (a: ActorRuntime): number => {
+            const cost = Math.max(0, -a.char.skill.spDelta);
+            if (cost === 0 && a.char.defaultAI !== "alwaysBasic") return 1; // SP0の攻撃
+            if (isBuffRefreshTurn(a)) return 2; // バフ維持
+            if (isAdvancer(a)) return 3; // メインの行動短縮
+            if (a.slotIndex === 0 && a.char.defaultAI !== "alwaysBasic") return 4; // アタッカーのスキル
+            if (!isSustain(a) && a.char.defaultAI === "alwaysSkill") return 5; // サブアタスキル
+            if (isSustain(a)) return 6; // 耐久キャラのスキル
+            return 5;
+          };
+
+          const myRank = getSpPriority(nextActor);
+
+          // そもそもスキルを撃つべきタイミングか（バフ維持の非更新ターン・通常特化は通常攻撃）
+          const wantsSkillThisTurn =
+            skillCost === 0
+              ? nextActor.char.defaultAI !== "alwaysBasic"
+              : nextActor.char.defaultAI === "alwaysBasic"
+                ? false
+                : nextActor.char.defaultAI === "buffMaintain"
+                  ? isBuffRefreshTurn(nextActor)
+                  : true;
+
+          if (!wantsSkillThisTurn || sp < skillCost) {
+            chosen = nextActor.char.basic;
+          } else if (myRank <= 2) {
+            // 1. SP0の攻撃 / 2. バフ維持 → 最優先で発動
+            chosen = nextActor.char.skill;
+          } else {
+            // 自分より高優先（Rankが小さい）の味方が直近で必要とするSPを予約する
+            let reservedSp = 0;
+            for (const other of actors) {
+              if (other === nextActor) continue;
+              const oCost = Math.max(0, -other.char.skill.spDelta);
+              if (oCost <= 0) continue;
+              const oRank = getSpPriority(other);
+              // 次に行動する高優先キャラ（あるいは1枠目メインアタッカー）のSPを確保
+              if (oRank < myRank) {
+                const nextActionIsBuffRefresh =
+                  other.char.defaultAI === "buffMaintain" && (other.actionCount + 1) % 3 === 1;
+                const otherNeedsSp =
+                  oRank === 2
+                    ? nextActionIsBuffRefresh
+                    : oRank === 3 || oRank === 4 || other.char.defaultAI === "alwaysSkill";
+                if (otherNeedsSp) {
+                  reservedSp += oCost;
+                }
+              }
+            }
+
+            if (myRank === 3) {
+              // メイン行動短縮（サンデー・花火・ブローニャ）：バフ維持分のみ意識し、基本は発動
+              chosen = nextActor.char.skill;
+            } else if (myRank === 4) {
+              // メインアタッカー：基本は発動（バフ維持・行動短縮にSPが必要でもSP残っていれば撃つ）
+              chosen = nextActor.char.skill;
+            } else if (myRank === 5) {
+              // サブアタッカー：高優先キャラのSPを最低1残せる場合のみスキル
+              const needReserve = Math.min(reservedSp, 2);
+              chosen = sp >= skillCost + needReserve ? nextActor.char.skill : nextActor.char.basic;
+            } else {
+              // 6. 耐久キャラ：
+              // ・spPositive耐久は初手またはSPに十分余裕がある時(reservedSp+2以上)のみ
+              // ・ヒアンシー等スキル型耐久は高優先キャラのSPを確保した上で余裕があればスキル
+              const isSpPositiveSustain = nextActor.char.defaultAI === "spPositive";
+              const extraBuffer = isSpPositiveSustain ? 2 : 1;
+              const requiredSp =
+                reservedSp > 0
+                  ? skillCost + Math.min(reservedSp, 2) + (isSpPositiveSustain ? 1 : 0)
+                  : isSpPositiveSustain && nextActor.actionCount > 1
+                    ? skillCost + extraBuffer
+                    : skillCost;
+              chosen = sp >= requiredSp ? nextActor.char.skill : nextActor.char.basic;
+            }
+          }
         }
       }
 
