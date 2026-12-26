@@ -125,7 +125,7 @@ export function CharacterAvatar({
   if (variant === "md") {
     return (
       <div
-        className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-slate-900 text-sm font-black text-white shadow-inner"
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-slate-900 text-xs font-black text-white shadow-inner"
         style={{
           borderColor: `${elemColor}88`,
           background: imgSrc

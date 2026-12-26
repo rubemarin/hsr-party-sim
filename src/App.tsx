@@ -266,6 +266,8 @@ export default function App() {
 
             <PartySetup
               slots={slots}
+              charSummaries={result.charSummaries}
+              fixedRollsPerStat={settings.fixedRollsPerStat}
               onChangeSlot={handleChangeSlot}
               autoOptimizeMains={settings.autoOptimizeMains}
               resolvedMainsList={result.charSummaries.map((c) => c.stats.resolvedMains)}
