@@ -54,7 +54,17 @@ export default function App() {
   const [settings, setSettings] = useState<SimSettings>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
-      if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          ...DEFAULT_SETTINGS,
+          ...parsed,
+          autoOptimizeSpeed:
+            typeof parsed.autoOptimizeSpeed === "boolean"
+              ? parsed.autoOptimizeSpeed
+              : true,
+        };
+      }
     } catch {
       /* ignore */
     }
@@ -285,9 +295,19 @@ export default function App() {
               freeRolls={settings.freeRolls}
               onChangeSlot={handleChangeSlot}
               autoOptimizeSpeed={settings.autoOptimizeSpeed}
-              onToggleAutoOptimizeSpeed={(next) =>
-                setSettings((prev) => ({ ...prev, autoOptimizeSpeed: next }))
-              }
+              onToggleAutoOptimizeSpeed={(next) => {
+                setSettings((prev) => ({ ...prev, autoOptimizeSpeed: next }));
+                if (next) {
+                  // ONにした瞬間に手動の目標速度・手動サブステを解除し、4人全員を即座に自動最適化へ
+                  setSlots((prev) =>
+                    prev.map((s) => ({
+                      ...s,
+                      targetSpdOverride: undefined,
+                      manualSubRolls: undefined,
+                    })),
+                  );
+                }
+              }}
               autoOptimizeMains={settings.autoOptimizeMains}
               resolvedMainsList={result.charSummaries.map((c) => c.stats.resolvedMains)}
               onToggleAutoOptimizeMains={(next) =>
