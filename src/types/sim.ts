@@ -291,6 +291,7 @@ export interface SimSettings {
   fixedRollsPerStat: number; // デフォルト 2 (固定2×11)
   freeRolls: number; // デフォルト 26
   autoOptimizeMains: boolean;
+  autoOptimizeSpeed: boolean; // デフォルト true（行動回数境界ギリギリへ自動最適化）
   startSp: number; // デフォルト 3
   maxSp: number; // デフォルト 5
 }

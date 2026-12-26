@@ -42,6 +42,7 @@ const DEFAULT_SETTINGS: SimSettings = {
   fixedRollsPerStat: 2, // 固定2×11
   freeRolls: 26, // 自由26
   autoOptimizeMains: true,
+  autoOptimizeSpeed: true, // デフォルトで速度ブレークポイント自動最適化ON
   startSp: 3,
   maxSp: 5,
 };
@@ -74,7 +75,6 @@ export default function App() {
   const [teamName, setTeamName] = useState(PRESET_TEAMS[0].name);
   const [slots, setSlots] = useState<PartySlotConfig[]>(PRESET_TEAMS[0].slots);
   const [saveToast, setSaveToast] = useState("");
-  const [speedOptToast, setSpeedOptToast] = useState("");
 
   useEffect(() => {
     try {
@@ -92,16 +92,28 @@ export default function App() {
     }
   }, [savedTeams]);
 
+  const effectiveSlots = useMemo(() => {
+    if (!settings.autoOptimizeSpeed) return slots;
+    return optimizePartySpeeds({
+      slots,
+      settings,
+      getChar: getCharacterById,
+      getLc: getLightConeById,
+      getRelic: getRelicById,
+      respectManual: true,
+    }).slots;
+  }, [slots, settings]);
+
   const result = useMemo(
     () =>
       runSimulation({
-        slots,
+        slots: effectiveSlots,
         settings,
         getChar: getCharacterById,
         getLc: getLightConeById,
         getRelic: getRelicById,
       }),
-    [slots, settings],
+    [effectiveSlots, settings],
   );
 
   const allTeams = useMemo(
@@ -116,24 +128,6 @@ export default function App() {
 
   const handleChangeSlot = (index: number, next: PartySlotConfig) => {
     setSlots((prev) => prev.map((s, i) => (i === index ? next : s)));
-  };
-
-  const handleOptimizeSpeeds = () => {
-    const opt = optimizePartySpeeds({
-      slots,
-      settings,
-      getChar: getCharacterById,
-      getLc: getLightConeById,
-      getRelic: getRelicById,
-    });
-    setSlots(opt.slots);
-    const diff = opt.afterDpa - opt.beforeDpa;
-    setSpeedOptToast(
-      diff > 0
-        ? `速度最適化完了！(DPA +${diff.toLocaleString()})`
-        : "すでに最適速度です！",
-    );
-    setTimeout(() => setSpeedOptToast(""), 3500);
   };
 
   const handleLoadTeam = (team: SavedTeam) => {
@@ -290,8 +284,10 @@ export default function App() {
               fixedRollsPerStat={settings.fixedRollsPerStat}
               freeRolls={settings.freeRolls}
               onChangeSlot={handleChangeSlot}
-              onOptimizeSpeeds={handleOptimizeSpeeds}
-              speedOptToast={speedOptToast}
+              autoOptimizeSpeed={settings.autoOptimizeSpeed}
+              onToggleAutoOptimizeSpeed={(next) =>
+                setSettings((prev) => ({ ...prev, autoOptimizeSpeed: next }))
+              }
               autoOptimizeMains={settings.autoOptimizeMains}
               resolvedMainsList={result.charSummaries.map((c) => c.stats.resolvedMains)}
               onToggleAutoOptimizeMains={(next) =>
@@ -312,11 +308,11 @@ export default function App() {
         )}
 
         {activeTab === "lc" && (
-          <LightConeComparePanel slots={slots} settings={settings} />
+          <LightConeComparePanel slots={effectiveSlots} settings={settings} />
         )}
 
         {activeTab === "eidolon" && (
-          <EidolonComparePanel slots={slots} settings={settings} />
+          <EidolonComparePanel slots={effectiveSlots} settings={settings} />
         )}
 
         {activeTab === "compare" && (

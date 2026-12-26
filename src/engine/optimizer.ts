@@ -25,8 +25,10 @@ export function optimizePartySpeeds(params: {
   getChar: (id: string) => CharacterDef | undefined;
   getLc: (id: string) => LightConeDef | undefined;
   getRelic: (id: string) => RelicSetDef | undefined;
+  /** trueの場合、手動サブステや手動目標速度が設定されたスロットはそのまま維持する */
+  respectManual?: boolean;
 }): SpeedOptResult {
-  const { slots, settings, getChar, getLc, getRelic } = params;
+  const { slots, settings, getChar, getLc, getRelic, respectManual = false } = params;
 
   const evalSlots = (candidate: PartySlotConfig[]) =>
     runSimulation({ slots: candidate, settings, getChar, getLc, getRelic });
@@ -34,11 +36,10 @@ export function optimizePartySpeeds(params: {
   const initialRes = evalSlots(slots);
   const beforeDpa = initialRes.partyDpa;
 
-  // 手動サブステを解除し、現在の速度から最適化を開始
   let bestSlots: PartySlotConfig[] = slots.map((s) => ({
     ...s,
     mains: { ...s.mains },
-    manualSubRolls: undefined,
+    manualSubRolls: respectManual ? s.manualSubRolls : undefined,
   }));
   let bestRes = evalSlots(bestSlots);
 
@@ -47,6 +48,15 @@ export function optimizePartySpeeds(params: {
 
   for (let pass = 0; pass < 2; pass++) {
     for (let idx = 0; idx < bestSlots.length; idx++) {
+      // 手動指定があるスロットは尊重してスキップ
+      if (
+        respectManual &&
+        (bestSlots[idx].manualSubRolls ||
+          (bestSlots[idx].targetSpdOverride && bestSlots[idx].targetSpdOverride! > 0))
+      ) {
+        continue;
+      }
+
       // まず SPDロール=0 のときの基準戦闘中速度を測る
       const zeroSlots = bestSlots.map((s, i) =>
         i === idx ? { ...s, targetSpdOverride: 1 } : s,

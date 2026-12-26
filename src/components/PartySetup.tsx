@@ -39,8 +39,8 @@ interface Props {
   fixedRollsPerStat: number;
   freeRolls: number;
   onChangeSlot: (index: number, next: PartySlotConfig) => void;
-  onOptimizeSpeeds: () => void;
-  speedOptToast?: string;
+  autoOptimizeSpeed: boolean;
+  onToggleAutoOptimizeSpeed: (next: boolean) => void;
   autoOptimizeMains: boolean;
   resolvedMainsList: RelicMains[];
   onToggleAutoOptimizeMains: (next: boolean) => void;
@@ -79,8 +79,8 @@ export function PartySetup({
   fixedRollsPerStat,
   freeRolls,
   onChangeSlot,
-  onOptimizeSpeeds,
-  speedOptToast,
+  autoOptimizeSpeed,
+  onToggleAutoOptimizeSpeed,
   autoOptimizeMains,
   resolvedMainsList,
   onToggleAutoOptimizeMains,
@@ -141,18 +141,19 @@ export function PartySetup({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {speedOptToast && (
-            <span className="text-xs font-semibold text-emerald-400">{speedOptToast}</span>
-          )}
-          <button
-            type="button"
-            onClick={onOptimizeSpeeds}
-            title="現在の総AV条件で、行動回数が増える/維持できるギリギリの最高DPA速度へ4人一括最適化"
-            className="flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
+          <label
+            title="現在の総AV条件で、行動回数が増える/維持できるギリギリの最高DPA速度へ常時自動最適化（手動編集したキャラは維持）"
+            className="flex cursor-pointer items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 hover:border-amber-400"
           >
+            <input
+              type="checkbox"
+              checked={autoOptimizeSpeed}
+              onChange={(e) => onToggleAutoOptimizeSpeed(e.target.checked)}
+              className="accent-amber-400"
+            />
             <Gauge className="h-3.5 w-3.5 text-amber-300" />
             <span>速度ブレークポイント自動最適化</span>
-          </button>
+          </label>
 
           <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 hover:border-sky-500/60">
             <input
