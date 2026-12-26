@@ -1,8 +1,10 @@
 import type { CharacterDef } from "../../types/sim";
 import { CHAR_DEFAULT_BUILDS } from "../defaultBuilds";
+import { EXTRA_CHAR_DEFAULT_BUILDS } from "../defaultBuildsExtra";
 import { NANOKA_CHAR_OVERRIDES } from "../nanokaOverrides";
 import { ROSTER_A } from "./rosterA";
 import { ROSTER_B } from "./rosterB";
+import { ROSTER_C } from "./rosterC";
 
 /** nanoka.cc v4.8.51 ステータスボーナス小軌跡（SpeedDelta） */
 const TRACE_SPD_MAP: Record<string, number> = {
@@ -26,9 +28,9 @@ const TRACE_SPD_MAP: Record<string, number> = {
   pearl: 9,
 };
 
-const MERGED_CHARACTERS: CharacterDef[] = [...ROSTER_A, ...ROSTER_B].map((c) => {
+const MERGED_CHARACTERS: CharacterDef[] = [...ROSTER_A, ...ROSTER_B, ...ROSTER_C].map((c) => {
   const ov = NANOKA_CHAR_OVERRIDES[c.id];
-  const build = CHAR_DEFAULT_BUILDS[c.id];
+  const build = CHAR_DEFAULT_BUILDS[c.id] ?? EXTRA_CHAR_DEFAULT_BUILDS[c.id];
   return {
     ...c,
     base: ov

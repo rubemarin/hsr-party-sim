@@ -39,6 +39,7 @@ export const PATH_LABELS: Record<PathType, string> = {
   abundance: "豊穣",
   remembrance: "記憶",
   elation: "愉悦",
+  finality: "終焉",
 };
 
 export const DAMAGE_CATEGORY_LABELS: Record<DamageCategory, string> = {

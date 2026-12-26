@@ -1,4 +1,5 @@
 import type { LightConeDef } from "../types/sim";
+import { LIGHT_CONES_EXTRA } from "./lightConesExtra";
 import { NANOKA_LC_OVERRIDES } from "./nanokaOverrides";
 
 const RAW_LIGHT_CONES: LightConeDef[] = [
@@ -544,7 +545,7 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
   },
 ];
 
-export const LIGHT_CONES: LightConeDef[] = RAW_LIGHT_CONES.map((lc) => {
+export const LIGHT_CONES: LightConeDef[] = [...RAW_LIGHT_CONES, ...LIGHT_CONES_EXTRA].map((lc) => {
   const ov = NANOKA_LC_OVERRIDES[lc.id];
   if (!ov) return lc;
   return {

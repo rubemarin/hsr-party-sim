@@ -16,7 +16,8 @@ export type PathType =
   | "preservation"
   | "abundance"
   | "remembrance"
-  | "elation";
+  | "elation"
+  | "finality";
 
 export type BodyMainStat = "cr" | "cd" | "atkPct" | "hpPct" | "defPct" | "ehr" | "heal";
 export type FeetMainStat = "spd" | "atkPct" | "hpPct" | "defPct";

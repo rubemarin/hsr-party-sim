@@ -11,6 +11,7 @@ import { ELEMENT_COLORS, PATH_LABELS } from "../engine/constants";
 import type { PathType, SubStatKey } from "../types/sim";
 
 const PATH_ORDER: PathType[] = [
+  "finality",
   "elation",
   "remembrance",
   "destruction",

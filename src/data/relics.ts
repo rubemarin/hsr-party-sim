@@ -1,6 +1,7 @@
 import type { RelicSetDef } from "../types/sim";
+import { RELICS_EXTRA } from "./relicsExtra";
 
-export const CAVERN_RELICS: RelicSetDef[] = [
+const BASE_CAVERN_RELICS: RelicSetDef[] = [
   {
     id: "iron_cavalry",
     name: "蝗害を一掃せし鉄騎",
@@ -163,7 +164,7 @@ export const CAVERN_RELICS: RelicSetDef[] = [
   },
 ];
 
-export const PLANAR_ORNAMENTS: RelicSetDef[] = [
+const BASE_PLANAR_ORNAMENTS: RelicSetDef[] = [
   {
     id: "kalpagni",
     name: "劫火と蓮灯の鋳煉宮",
@@ -296,6 +297,16 @@ export const PLANAR_ORNAMENTS: RelicSetDef[] = [
     selfMods: { atkPct: 12, cr: 8, dmgBonus: 24 },
     notes: "攻撃+12%、会心率+8%、支援スキル与ダメ+24%",
   },
+];
+
+export const CAVERN_RELICS: RelicSetDef[] = [
+  ...BASE_CAVERN_RELICS,
+  ...RELICS_EXTRA.filter((r) => r.kind === "cavern"),
+];
+
+export const PLANAR_ORNAMENTS: RelicSetDef[] = [
+  ...BASE_PLANAR_ORNAMENTS,
+  ...RELICS_EXTRA.filter((r) => r.kind === "planar"),
 ];
 
 export const ALL_RELICS: RelicSetDef[] = [...CAVERN_RELICS, ...PLANAR_ORNAMENTS];

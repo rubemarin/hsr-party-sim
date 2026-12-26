@@ -1,4 +1,5 @@
 import type { RelicMains } from "../types/sim";
+import { EXTRA_CHAR_DEFAULT_BUILDS } from "./defaultBuildsExtra";
 
 export interface CharDefaultBuild {
   lcId: string;
@@ -318,5 +319,5 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
 };
 
 export function getDefaultBuild(charId: string): CharDefaultBuild | undefined {
-  return CHAR_DEFAULT_BUILDS[charId];
+  return CHAR_DEFAULT_BUILDS[charId] ?? EXTRA_CHAR_DEFAULT_BUILDS[charId];
 }

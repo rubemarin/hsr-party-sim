@@ -1,3 +1,9 @@
+import {
+  EXTRA_CHAR_NANOKA_IDS,
+  EXTRA_LC_NANOKA_IDS,
+  EXTRA_RELIC_NANOKA_FIGURES,
+} from "./nanokaAssetsExtra";
+
 export const CHAR_NANOKA_IDS: Record<string, string> = {
   firefly: "1310",
   fugue: "1225",
@@ -135,21 +141,21 @@ export const RELIC_NANOKA_FIGURES: Record<string, string> = {
 };
 
 export function getNanokaCharIcon(charId: string): string | null {
-  const id = CHAR_NANOKA_IDS[charId];
+  const id = CHAR_NANOKA_IDS[charId] ?? EXTRA_CHAR_NANOKA_IDS[charId];
   return id ? `https://static.nanoka.cc/assets/hsr/avatarshopicon/${id}.webp` : null;
 }
 
 export function getNanokaLcBanner(lcId: string): string | null {
-  const id = LC_NANOKA_IDS[lcId];
+  const id = LC_NANOKA_IDS[lcId] ?? EXTRA_LC_NANOKA_IDS[lcId];
   return id ? `https://static.nanoka.cc/assets/hsr/lightconemaxfigures/${id}.webp` : null;
 }
 
 export function getNanokaLcIconFallback(lcId: string): string | null {
-  const id = LC_NANOKA_IDS[lcId];
+  const id = LC_NANOKA_IDS[lcId] ?? EXTRA_LC_NANOKA_IDS[lcId];
   return id ? `https://static.nanoka.cc/assets/hsr/lightconemediumicon/${id}.webp` : null;
 }
 
 export function getNanokaRelicIcon(relicId: string): string | null {
-  const fig = RELIC_NANOKA_FIGURES[relicId];
+  const fig = RELIC_NANOKA_FIGURES[relicId] ?? EXTRA_RELIC_NANOKA_FIGURES[relicId];
   return fig ? `https://static.nanoka.cc/assets/hsr/itemfigures/${fig}.webp` : null;
 }
