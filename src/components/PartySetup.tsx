@@ -20,6 +20,7 @@ import type {
   RelicMains,
   RopeMainStat,
 } from "../types/sim";
+import { CharacterAvatar } from "./CharacterAvatar";
 
 interface Props {
   slots: PartySlotConfig[];
@@ -93,25 +94,16 @@ export function PartySetup({
               className="flex flex-col gap-2.5 rounded-xl border border-slate-800 bg-slate-950/80 p-3"
               style={{ borderTopColor: elemColor, borderTopWidth: "3px" }}
             >
-              {/* スロットヘッダー */}
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
-                  {idx === 0 ? "SLOT 1 (MAIN)" : `SLOT ${idx + 1}`}
-                </span>
-                {char && (
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold">
-                    <span
-                      className="rounded px-1.5 py-0.5"
-                      style={{ backgroundColor: `${elemColor}22`, color: elemColor }}
-                    >
-                      {ELEMENT_LABELS[char.element]}
-                    </span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-300">
-                      {PATH_LABELS[char.path]}
-                    </span>
-                  </div>
-                )}
-              </div>
+              {/* キャラ画像ポートレート枠（Asagi風） */}
+              {char && (
+                <CharacterAvatar
+                  char={char}
+                  variant="portrait"
+                  slotLabel={idx === 0 ? "SLOT 1 (MAIN)" : `SLOT ${idx + 1}`}
+                  eidolon={slot.eidolon}
+                  allowUpload
+                />
+              )}
 
               {/* キャラ & 凸 */}
               <div className="flex gap-1.5">

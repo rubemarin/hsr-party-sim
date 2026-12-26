@@ -1,10 +1,12 @@
 import { AlertTriangle, ExternalLink, Flame, Gauge, ShieldAlert, Zap } from "lucide-react";
+import { getCharacterById } from "../data/characters";
 import {
   DAMAGE_CATEGORY_LABELS,
   ELEMENT_COLORS,
   SUB_STAT_LABELS,
 } from "../engine/constants";
 import type { DamageCategory, SimResult, SimSettings, SubStatKey } from "../types/sim";
+import { CharacterAvatar } from "./CharacterAvatar";
 
 interface Props {
   result: SimResult;
@@ -134,11 +136,14 @@ export function DamageDashboard({
               .filter(([, val]) => (val ?? 0) > 0)
               .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
 
+            const charDef = getCharacterById(c.charId);
             return (
               <div
                 key={c.slotIndex}
-                className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3"
+                className="flex gap-3 rounded-lg border border-slate-800/90 bg-slate-950/70 p-3"
               >
+                {charDef && <CharacterAvatar char={charDef} variant="md" />}
+                <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
@@ -191,6 +196,7 @@ export function DamageDashboard({
                     ))}
                   </div>
                 )}
+                </div>
               </div>
             );
           })}

@@ -6,6 +6,7 @@ import { getRelicById } from "../data/relics";
 import { ELEMENT_COLORS, PATH_LABELS } from "../engine/constants";
 import { runSimulation } from "../engine/simulator";
 import type { PartySlotConfig, SavedTeam, SimSettings } from "../types/sim";
+import { CharacterAvatar } from "./CharacterAvatar";
 
 /* ===== 1. 光円錐比較 ===== */
 export function LightConeComparePanel({
@@ -356,6 +357,12 @@ export function TeamComparePanel({
                 <span className="w-6 text-center text-xs font-black text-slate-400">
                   #{idx + 1}
                 </span>
+                <div className="flex -space-x-1.5">
+                  {team.slots.map((s, si) => {
+                    const c = getCharacterById(s.charId);
+                    return c ? <CharacterAvatar key={si} char={c} variant="sm" /> : null;
+                  })}
+                </div>
                 <button
                   type="button"
                   onClick={() => onLoadTeam(team)}
