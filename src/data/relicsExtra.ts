@@ -142,12 +142,10 @@ export const RELICS_EXTRA: RelicSetDef[] = [
     "kind": "cavern",
     "selfMods": {
       "spdPct": 6,
-      "dmgBonus": 16
+      "defIgnore": 15,
+      "be": 45
     },
-    "teamBuffs": {
-      "cd": 20
-    },
-    "notes": "速度+6%、味方会心ダメ+20%"
+    "notes": "2pc: 速度+6% / 4pc: 逆撃破防御無視15%、逆撃破後撃破特攻+45%(2T)"
   },
   {
     "id": "relic_136",
@@ -155,10 +153,12 @@ export const RELICS_EXTRA: RelicSetDef[] = [
     "kind": "cavern",
     "selfMods": {
       "cr": 8,
-      "cd": 24,
-      "dmgBonus": 20
+      "spdPct": 8
     },
-    "notes": "会心率+8%、会心ダメ+24%、与ダメ+20%"
+    "teamBuffs": {
+      "cd": 18
+    },
+    "notes": "2pc: 会心率+8% / 4pc: 終焉固有軌跡で速度+8%、味方全体会心ダメ+10%(巡唱中+18%)"
   },
   {
     "id": "planar_301",

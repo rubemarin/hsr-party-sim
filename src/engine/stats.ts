@@ -369,9 +369,16 @@ export function computeCharStats(params: {
     baseSpd * (1 + (allMods.spdPct ?? 0) / 100) + (allMods.spdFlat ?? 0),
   );
 
-  // 戦闘前速度（ステータス画面表示用：基礎速度 + 軌跡速度 + 光円錐/遺物/オーナメントの常時速度 + 速度靴 + サブステ速度）
+  // 戦闘前速度（ステータス画面表示用：基礎速度 + 軌跡速度 + 光円錐/遺物2pc/オーナメントの常時速度 + 速度靴 + サブステ速度）
+  // ※武神4pc(慈雨+6%)・英雄4pc(精霊+6%)・デーモンハンター4pc(+8%)は戦闘中発動のため戦闘前速度から除外
+  const relicPreCombatSpdPct =
+    relic.id === "valkyrie"
+      ? 6
+      : relic.id === "hero_song" || relic.id === "relic_136"
+        ? 0
+        : (relic.selfMods.spdPct ?? 0);
   const preCombatSpdPct =
-    (lcSelf?.spdPct ?? 0) + (relic.selfMods.spdPct ?? 0) + (planar.selfMods.spdPct ?? 0);
+    (lcSelf?.spdPct ?? 0) + relicPreCombatSpdPct + (planar.selfMods.spdPct ?? 0);
   const preCombatSpdFlat =
     (char.traceSpd ?? 0) +
     (lcSelf?.spdFlat ?? 0) +
