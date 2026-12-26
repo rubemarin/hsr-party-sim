@@ -18,7 +18,7 @@ export const ROSTER_A: CharacterDef[] = [
       spdFlat: 60, // 完全燃焼+60速度
       be: 110, // 軌跡+攻撃力→撃破特攻変換込み
       breakEff: 50,
-      superBreakMult: 50,
+      superBreakMult: 150, // スプレッドシート基準 150%
     },
     eidolons: {
       e1: { self: { defIgnore: 15 }, note: "強化スキル防御無視15%、SP消費0" },
@@ -64,7 +64,6 @@ export const ROSTER_A: CharacterDef[] = [
       toughness: 30,
       epGain: 0,
       spDelta: -1,
-      superBreakBonus: 50,
     },
     ultimate: {
       label: "完全燃焼",
@@ -75,8 +74,17 @@ export const ROSTER_A: CharacterDef[] = [
       epGain: 0,
       spDelta: 0,
       actionAdvanceSelf: 100,
+      appliesBuffs: [
+        {
+          id: "firefly_combustion",
+          label: "完全燃焼(撃破被ダメ+20%)",
+          target: "enemy",
+          durationTurns: 3,
+          mods: { vuln: 20 },
+        },
+      ],
     },
-    enhancedChargesOnUlt: 4,
+    enhancedChargesOnUlt: 5,
     startEpRatio: 0.5,
     notes: "超撃破メインアタッカー。完全燃焼中、速度+60・撃破効率+50%・強化スキル連打。",
   },
@@ -149,9 +157,9 @@ export const ROSTER_A: CharacterDef[] = [
     defaultAI: "spPositive",
     selfMods: { be: 90, breakEff: 50, spdFlat: 15 },
     teamBuffs: {
-      be: 110,
+      be: 124.6,
+      breakEff: 50,
       superBreakMult: 60,
-      defIgnore: 18,
     },
     eidolons: {
       e1: { team: { superBreakMult: 40 }, note: "味方全体の超撃破倍率+40%" },
@@ -187,6 +195,15 @@ export const ROSTER_A: CharacterDef[] = [
       toughness: 30,
       epGain: 5,
       spDelta: 0,
+      appliesBuffs: [
+        {
+          id: "dahlia_def_down",
+          label: "ダリア必殺(防御-18%)",
+          target: "enemy",
+          durationTurns: 4,
+          mods: { defIgnore: 18 },
+        },
+      ],
     },
     fua: {
       trigger: "everyNActions",
@@ -310,10 +327,10 @@ export const ROSTER_A: CharacterDef[] = [
       spDelta: -1,
     },
     enhancedSkill: {
-      label: "強化スキル",
+      label: "強化スキル(解読42層)",
       category: "enhancedSkill",
       scaleStat: "atk",
-      multiplier: 8.5,
+      multiplier: 14.5, // 基礎+解読42層加算込み
       blastRatio: 0.65,
       toughness: 30,
       epGain: 45,
@@ -460,6 +477,7 @@ export const ROSTER_A: CharacterDef[] = [
       category: "additional",
       scaleStat: "hp",
       multiplier: 0.24,
+      aoe: true,
       toughness: 0,
       epGain: 3,
       spDelta: 0,
@@ -908,7 +926,6 @@ export const ROSTER_A: CharacterDef[] = [
       category: "enhancedSkill",
       scaleStat: "atk",
       multiplier: 7.2,
-      aoe: true,
       toughness: 30,
       epGain: 0,
       spDelta: -1,
@@ -918,13 +935,12 @@ export const ROSTER_A: CharacterDef[] = [
       category: "ultimate",
       scaleStat: "atk",
       multiplier: 9.6,
-      aoe: true,
       toughness: 30,
       epGain: 0,
       spDelta: 0,
       actionAdvanceSelf: 100,
     },
-    specialUltStacks: 8,
+    specialUltStacks: 14,
     gainStackOnAllyAction: 2,
     notes: "変身・領域展開型の物理壊滅アタッカー。味方バフで火種を溜め隕石＆必殺自爆を放つ。",
   },

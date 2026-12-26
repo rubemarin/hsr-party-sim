@@ -4,6 +4,7 @@ import type {
   CharSimSummary,
   ComputedCharStats,
   DamageCategory,
+  DynamicBuffDef,
   LightConeDef,
   PartySlotConfig,
   RelicSetDef,
@@ -23,6 +24,17 @@ interface RunSimInput {
   getRelic: (id: string) => RelicSetDef | undefined;
 }
 
+interface ActiveBuff {
+  id: string;
+  label: string;
+  sourceSlot: number;
+  target: "self" | "carry" | "team" | "enemy";
+  remainingTurns: number;
+  stacks: number;
+  maxStacks: number;
+  mods: StatMods;
+}
+
 interface ActorRuntime {
   slotIndex: number;
   slot: PartySlotConfig;
@@ -30,6 +42,9 @@ interface ActorRuntime {
   lc: LightConeDef;
   relic: RelicSetDef;
   planar: RelicSetDef;
+  baseHp: number;
+  baseAtk: number;
+  baseDef: number;
   stats: ComputedCharStats;
   allMods: StatMods;
   eidolonDmgMult: number;
@@ -65,41 +80,109 @@ function calcTargetMult(spec: CharacterSkillSpec, enemyCount: number): number {
   return 1;
 }
 
+function scaleModsByStacks(mods: StatMods, stacks: number): StatMods {
+  if (stacks <= 1) return mods;
+  const out: StatMods = {};
+  for (const [k, v] of Object.entries(mods)) {
+    if (typeof v === "number") {
+      (out as Record<string, number>)[k] = v * stacks;
+    } else if (k === "categoryDmgBonus" && v && typeof v === "object") {
+      const cat: Record<string, number> = {};
+      for (const [ck, cv] of Object.entries(v)) {
+        if (typeof cv === "number") cat[ck] = cv * stacks;
+      }
+      out.categoryDmgBonus = cat;
+    }
+  }
+  return out;
+}
+
+/** 現在のアクティブ動的バフ/デバフを合算してアクターの実効ステータスを返す */
+function getEffectiveModsAndStats(actor: ActorRuntime, activeBuffs: ActiveBuff[]) {
+  const applicable: StatMods[] = [];
+  for (const b of activeBuffs) {
+    const match =
+      b.target === "team" ||
+      b.target === "enemy" ||
+      (b.target === "self" && b.sourceSlot === actor.slotIndex) ||
+      (b.target === "carry" && actor.slotIndex === 0);
+    if (match) {
+      applicable.push(scaleModsByStacks(b.mods, b.stacks));
+    }
+  }
+
+  if (applicable.length === 0) {
+    return {
+      effMods: actor.allMods,
+      hp: actor.stats.hp,
+      atk: actor.stats.atk,
+      def: actor.stats.def,
+      cr: actor.stats.cr,
+      cd: actor.stats.cd,
+      dmgBonus: actor.stats.dmgBonus,
+      be: actor.stats.be,
+      breakEff: actor.stats.breakEff,
+      superBreakMult: actor.stats.superBreakMult,
+      elationPower: actor.stats.elationPower,
+      buffCount: 0,
+    };
+  }
+
+  const dyn = mergeStatMods(applicable);
+  const effMods = mergeStatMods([actor.allMods, dyn]);
+  const hp = actor.stats.hp + (actor.baseHp * (dyn.hpPct ?? 0)) / 100 + (dyn.hpFlat ?? 0);
+  const atk = actor.stats.atk + (actor.baseAtk * (dyn.atkPct ?? 0)) / 100 + (dyn.atkFlat ?? 0);
+  const def = actor.stats.def + (actor.baseDef * (dyn.defPct ?? 0)) / 100 + (dyn.defFlat ?? 0);
+
+  return {
+    effMods,
+    hp,
+    atk,
+    def,
+    cr: Math.min(100, actor.stats.cr + (dyn.cr ?? 0)),
+    cd: actor.stats.cd + (dyn.cd ?? 0),
+    dmgBonus: actor.stats.dmgBonus + (dyn.dmgBonus ?? 0),
+    be: actor.stats.be + (dyn.be ?? 0),
+    breakEff: actor.stats.breakEff + (dyn.breakEff ?? 0),
+    superBreakMult: actor.stats.superBreakMult + (dyn.superBreakMult ?? 0),
+    elationPower: actor.stats.elationPower + (dyn.elationPower ?? 0),
+    buffCount: applicable.length,
+  };
+}
+
 function calcSkillDamage(params: {
   actor: ActorRuntime;
   spec: CharacterSkillSpec;
   settings: SimSettings;
   enemyBroken: boolean;
+  activeBuffs: ActiveBuff[];
   isAhaTime?: boolean;
-}): { mainDmg: number; superBreakDmg: number; trueDmg: number } {
-  const { actor, spec, settings, enemyBroken, isAhaTime } = params;
-  const { stats, allMods } = actor;
+}): { mainDmg: number; superBreakDmg: number; trueDmg: number; buffCount: number } {
+  const { actor, spec, settings, enemyBroken, activeBuffs, isAhaTime } = params;
+  const eff = getEffectiveModsAndStats(actor, activeBuffs);
 
-  const defIgnore = (allMods.defIgnore ?? 0) + (spec.extraDefIgnore ?? 0);
+  const defIgnore = (eff.effMods.defIgnore ?? 0) + (spec.extraDefIgnore ?? 0);
   const defMult = calcDefMult(settings.enemyLevel, defIgnore);
-  const resMult = calcResMult(settings.enemyBaseRes, allMods.resPen ?? 0);
-  const vulnMult = 1 + (allMods.vuln ?? 0) / 100;
+  const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
+  const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
   const toughMult = enemyBroken ? 1.0 : 0.9;
   const targetMult = calcTargetMult(spec, settings.enemyCount);
-  const catBonus = allMods.categoryDmgBonus?.[spec.category] ?? 0;
-  const dmgBonusMult = 1 + (stats.dmgBonus + catBonus + (spec.extraDmgPct ?? 0)) / 100;
+  const catBonus = eff.effMods.categoryDmgBonus?.[spec.category] ?? 0;
+  const dmgBonusMult = 1 + (eff.dmgBonus + catBonus + (spec.extraDmgPct ?? 0)) / 100;
 
   let mainDmg = 0;
 
   if (spec.scaleStat === "break") {
-    // 純粋撃破系スキルは超撃破枠で主計算
     mainDmg = 0;
   } else if (spec.scaleStat === "elation" || isAhaTime) {
-    // 愉悦・アッハタイム計算式: 基準値 × 愉悦係数 × (1 + 愉悦度) × 会心期待値 × 防御/耐性/被ダメ
     const elSpec = actor.char.elationSpec;
-    const elPower = 1 + stats.elationPower / 100;
-    const elCoeff = ((elSpec?.elationCoeff ?? 1.5) + (allMods.elationCoeff ?? 0)) * 0.45;
+    const elPower = 1 + eff.elationPower / 100;
+    const elCoeff = ((elSpec?.elationCoeff ?? 1.5) + (eff.effMods.elationCoeff ?? 0)) * 0.42;
     const laughMult = 1 + (elSpec?.laughAvg ?? 10) * 0.02;
-    const cr = Math.min(100, stats.cr + (spec.extraCr ?? 0)) / 100;
-    const cd = (stats.cd + (spec.extraCd ?? 0)) / 100;
+    const cr = Math.min(100, eff.cr + (spec.extraCr ?? 0)) / 100;
+    const cd = (eff.cd + (spec.extraCd ?? 0)) / 100;
     const critMult = 1 + cr * cd;
-    const baseVal =
-      actor.char.archetype === "elationDef" ? stats.def : stats.atk;
+    const baseVal = actor.char.archetype === "elationDef" ? eff.def : eff.atk;
     mainDmg =
       baseVal *
       spec.multiplier *
@@ -117,12 +200,12 @@ function calcSkillDamage(params: {
   } else {
     const scaleVal =
       spec.scaleStat === "hp"
-        ? stats.hp
+        ? eff.hp
         : spec.scaleStat === "def"
-          ? stats.def
-          : stats.atk;
-    const cr = Math.min(100, stats.cr + (spec.extraCr ?? 0)) / 100;
-    const cd = (stats.cd + (spec.extraCd ?? 0)) / 100;
+          ? eff.def
+          : eff.atk;
+    const cr = Math.min(100, eff.cr + (spec.extraCr ?? 0)) / 100;
+    const cd = (eff.cd + (spec.extraCd ?? 0)) / 100;
     const critMult = spec.category === "dot" ? 1.0 : 1 + cr * cd;
 
     mainDmg =
@@ -138,16 +221,16 @@ function calcSkillDamage(params: {
       actor.eidolonDmgMult;
   }
 
-  // 超撃破ダメージ（敵撃破中、またはダリア等の非撃破時超撃破付与時は常時発動）
+  // 超撃破ダメージ（敵撃破中、またはダリア等の非撃破時超撃破環境）
   let superBreakDmg = 0;
-  const totalSbMult = stats.superBreakMult + (spec.superBreakBonus ?? 0);
+  const totalSbMult = eff.superBreakMult + (spec.superBreakBonus ?? 0);
   const canSuperBreak = enemyBroken || totalSbMult >= 150;
   if (canSuperBreak && totalSbMult > 0 && spec.toughness > 0) {
-    const effToughness = spec.toughness * (1 + stats.breakEff / 100);
+    const effToughness = spec.toughness * (1 + eff.breakEff / 100);
     superBreakDmg =
       BREAK_BASE_DMG_LV80 *
       (effToughness / 10) *
-      (1 + stats.be / 100) *
+      (1 + eff.be / 100) *
       (totalSbMult / 100) *
       defMult *
       resMult *
@@ -156,28 +239,35 @@ function calcSkillDamage(params: {
       actor.eidolonDmgMult;
   }
 
-  // 確定ダメージ（キュレネ・ロビン夏空・アッハ等の真ダメ枠）
-  const trueDmgMult = (allMods.trueDmgMult ?? 0) / 100;
+  // 確定ダメージ（キュレネ・ロビン夏空・アッハ等）
+  const trueDmgMult = (eff.effMods.trueDmgMult ?? 0) / 100;
   const trueDmg = trueDmgMult > 0 ? (mainDmg + superBreakDmg) * trueDmgMult : 0;
 
-  return { mainDmg, superBreakDmg, trueDmg };
+  return { mainDmg, superBreakDmg, trueDmg, buffCount: eff.buffCount };
 }
 
-function calcDotDamage(actor: ActorRuntime, settings: SimSettings, enemyBroken: boolean, detonateMult = 1.0): number {
+function calcDotDamage(
+  actor: ActorRuntime,
+  settings: SimSettings,
+  enemyBroken: boolean,
+  activeBuffs: ActiveBuff[],
+  detonateMult = 1.0,
+): number {
   const dot = actor.char.dotSpec;
   if (!dot) return 0;
+  const eff = getEffectiveModsAndStats(actor, activeBuffs);
   const stacks = dot.stacks ?? 1;
-  const defIgnore = (actor.allMods.defIgnore ?? 0) + (dot.defIgnore ?? 0);
+  const defIgnore = (eff.effMods.defIgnore ?? 0) + (dot.defIgnore ?? 0);
   const defMult = calcDefMult(settings.enemyLevel, defIgnore);
-  const resMult = calcResMult(settings.enemyBaseRes, actor.allMods.resPen ?? 0);
-  const vulnMult = 1 + (actor.allMods.vuln ?? 0) / 100;
+  const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
+  const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
   const toughMult = enemyBroken ? 1.0 : 0.9;
-  const catBonus = actor.allMods.categoryDmgBonus?.dot ?? 0;
-  const dmgBonusMult = 1 + (actor.stats.dmgBonus + catBonus) / 100;
-  const trueMult = 1 + (actor.allMods.trueDmgMult ?? 0) / 100;
+  const catBonus = eff.effMods.categoryDmgBonus?.dot ?? 0;
+  const dmgBonusMult = 1 + (eff.dmgBonus + catBonus) / 100;
+  const trueMult = 1 + (eff.effMods.trueDmgMult ?? 0) / 100;
 
   return (
-    actor.stats.atk *
+    eff.atk *
     dot.multiplier *
     stacks *
     detonateMult *
@@ -196,14 +286,14 @@ export function runSimulation(input: RunSimInput): SimResult {
   const { slots, settings, getChar, getLc, getRelic } = input;
   const warnings: string[] = [];
 
-  // 1. 解決済み定義を取得
-  const resolved = slots.map((slot, idx) => {
-    const char = getChar(slot.charId);
-    const lc = getLc(slot.lcId);
-    const relic = getRelic(slot.relicId);
-    const planar = getRelic(slot.planarId);
-    return { idx, slot, char, lc, relic, planar };
-  });
+  const resolved = slots.map((slot, idx) => ({
+    idx,
+    slot,
+    char: getChar(slot.charId),
+    lc: getLc(slot.lcId),
+    relic: getRelic(slot.relicId),
+    planar: getRelic(slot.planarId),
+  }));
 
   if (resolved.some((r) => !r.char || !r.lc || !r.relic || !r.planar)) {
     return {
@@ -219,7 +309,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     };
   }
 
-  // 2. パーティ全体バフ＆キャリー（スロット0）限定バフを集計
+  // 常時パーティバフ＆キャリー限定バフを集計
   const sharedTeamModsList: (StatMods | undefined)[] = [];
   const carryOnlyModsList: (StatMods | undefined)[] = [];
   let maxSp = settings.maxSp;
@@ -242,14 +332,12 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (planar.firstSlotAtkPct && r.idx !== 0) {
       carryOnlyModsList.push({ atkPct: planar.firstSlotAtkPct });
     }
-    // 花火がいる場合は最大SP+2
     if (char.id === "sparkle") maxSp = Math.max(maxSp, 7);
   }
 
   const sharedTeamMods = mergeStatMods(sharedTeamModsList);
   const carryMods = mergeStatMods([sharedTeamMods, ...carryOnlyModsList]);
 
-  // 3. 各キャラのステータス計算＆ランタイム初期化
   const actors: ActorRuntime[] = resolved.map((r) => {
     const char = r.char!;
     const lc = r.lc!;
@@ -271,8 +359,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     const baseAv = 10000 / stats.spd;
     const startAdv = planar.actionAdvanceOnStart ?? 0;
     const initialAv = baseAv * Math.max(0.05, 1 - startAdv / 100);
-    const startEp =
-      char.base.maxEp * (char.startEpRatio ?? 0.5) + (lc.epOnStart ?? 0);
+    const startEp = char.base.maxEp * (char.startEpRatio ?? 0.5) + (lc.epOnStart ?? 0);
 
     return {
       slotIndex: r.idx,
@@ -281,6 +368,9 @@ export function runSimulation(input: RunSimInput): SimResult {
       lc,
       relic,
       planar,
+      baseHp: char.base.hp + lc.baseHp,
+      baseAtk: char.base.atk + lc.baseAtk,
+      baseDef: char.base.def + lc.baseDef,
       stats,
       allMods,
       eidolonDmgMult,
@@ -301,7 +391,57 @@ export function runSimulation(input: RunSimInput): SimResult {
     };
   });
 
-  // 4. 戦闘状態初期化
+  // 動的バフ・デバフテーブル
+  const activeBuffs: ActiveBuff[] = [];
+
+  const applyDynamicBuffs = (sourceSlot: number, defs?: DynamicBuffDef[]) => {
+    if (!defs || defs.length === 0) return;
+    for (const def of defs) {
+      const existing = activeBuffs.find(
+        (b) => b.id === def.id && b.sourceSlot === sourceSlot,
+      );
+      const maxStacks = def.maxStacks ?? 1;
+      if (existing) {
+        existing.remainingTurns = Math.max(existing.remainingTurns, def.durationTurns);
+        existing.stacks = Math.min(maxStacks, existing.stacks + 1);
+      } else {
+        activeBuffs.push({
+          id: def.id,
+          label: def.label,
+          sourceSlot,
+          target: def.target,
+          remainingTurns: def.durationTurns,
+          stacks: 1,
+          maxStacks,
+          mods: def.mods,
+        });
+      }
+    }
+  };
+
+  const tickBuffsOnActorTurnEnd = (slotIndex: number) => {
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      const b = activeBuffs[i];
+      const shouldTick =
+        (b.target === "self" && b.sourceSlot === slotIndex) ||
+        (b.target === "carry" && slotIndex === 0) ||
+        (b.target === "team" && b.sourceSlot === slotIndex);
+      if (shouldTick) {
+        b.remainingTurns -= 1;
+        if (b.remainingTurns <= 0) activeBuffs.splice(i, 1);
+      }
+    }
+  };
+
+  const tickEnemyDebuffs = () => {
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].target === "enemy") {
+        activeBuffs[i].remainingTurns -= 1;
+        if (activeBuffs[i].remainingTurns <= 0) activeBuffs.splice(i, 1);
+      }
+    }
+  };
+
   const timeline: TimelineEvent[] = [];
   let currentAv = 0;
   let sp = Math.min(maxSp, settings.startSp);
@@ -312,7 +452,6 @@ export function runSimulation(input: RunSimInput): SimResult {
   let breakCount = 0;
   let enemyNextAv = 10000 / Math.max(50, settings.enemySpd);
 
-  // 愉悦（アッハタイム）管理：パーティ内に愉悦キャラがいる場合、80AVごとにアッハタイム発生
   const hasElationParty = actors.some(
     (a) => a.char.path === "elation" || a.char.elationSpec,
   );
@@ -326,6 +465,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     dmg: number,
     label: string,
     recordTimeline = true,
+    buffCount = 0,
   ) => {
     if (dmg <= 0) return;
     actor.totalDamage += dmg;
@@ -342,34 +482,34 @@ export function runSimulation(input: RunSimInput): SimResult {
         spAfter: sp,
         epAfter: Math.round(actor.ep),
         enemyBroken,
+        activeBuffCount: buffCount,
       });
     }
   };
 
   const applyToughness = (actor: ActorRuntime, toughness: number) => {
     if (toughness <= 0 || enemyBroken) return;
-    const eff = toughness * (1 + actor.stats.breakEff / 100);
-    enemyToughness -= eff;
+    const eff = getEffectiveModsAndStats(actor, activeBuffs);
+    const effTough = toughness * (1 + eff.breakEff / 100);
+    enemyToughness -= effTough;
     if (enemyToughness <= 0) {
       enemyToughness = 0;
       enemyBroken = true;
       breakCount += 1;
-      // 撃破ダメージ計上
-      const defMult = calcDefMult(settings.enemyLevel, actor.allMods.defIgnore ?? 0);
-      const resMult = calcResMult(settings.enemyBaseRes, actor.allMods.resPen ?? 0);
-      const vulnMult = 1 + (actor.allMods.vuln ?? 0) / 100;
+      const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
+      const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
+      const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
       const elemMult = ELEMENT_BREAK_MULT[actor.char.element];
       const maxToughMult = 0.5 + settings.enemyToughness / 120;
       const breakDmg =
         BREAK_BASE_DMG_LV80 *
         elemMult *
         maxToughMult *
-        (1 + actor.stats.be / 100) *
+        (1 + eff.be / 100) *
         defMult *
         resMult *
         vulnMult;
-      addDamage(actor, "break", breakDmg, "弱点撃破", true);
-      // 撃破による敵行動遅延 (+25% AV)
+      addDamage(actor, "break", breakDmg, "弱点撃破", true, eff.buffCount);
       enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.25;
     }
   };
@@ -386,16 +526,20 @@ export function runSimulation(input: RunSimInput): SimResult {
     spec: CharacterSkillSpec,
     isFromAllyTrigger = false,
   ) => {
-    const { mainDmg, superBreakDmg, trueDmg } = calcSkillDamage({
+    // 行動固有の動的バフ/デバフを先に付与（デバフ付与→ダメージ判定の順）
+    applyDynamicBuffs(actor.slotIndex, spec.appliesBuffs);
+
+    const { mainDmg, superBreakDmg, trueDmg, buffCount } = calcSkillDamage({
       actor,
       spec,
       settings,
       enemyBroken,
+      activeBuffs,
     });
 
     const totalHit = mainDmg + superBreakDmg + trueDmg;
     if (mainDmg > 0) {
-      addDamage(actor, spec.category, mainDmg, spec.label, true);
+      addDamage(actor, spec.category, mainDmg, spec.label, true, buffCount);
     } else if (totalHit <= 0 && !isFromAllyTrigger) {
       timeline.push({
         av: Number(currentAv.toFixed(1)),
@@ -408,35 +552,33 @@ export function runSimulation(input: RunSimInput): SimResult {
         spAfter: sp,
         epAfter: Math.round(actor.ep),
         enemyBroken,
+        activeBuffCount: buffCount,
       });
     }
 
     if (superBreakDmg > 0) {
-      addDamage(actor, "superBreak", superBreakDmg, `${spec.label}(超撃破)`, mainDmg <= 0);
+      addDamage(actor, "superBreak", superBreakDmg, `${spec.label}(超撃破)`, mainDmg <= 0, buffCount);
     }
     if (trueDmg > 0) {
-      addDamage(actor, "trueDmg", trueDmg, `${spec.label}(確定)`, false);
+      addDamage(actor, "trueDmg", trueDmg, `${spec.label}(確定)`, false, buffCount);
     }
 
     applyToughness(actor, spec.toughness);
     gainEp(actor, spec.epGain + (isFromAllyTrigger ? 0 : (actor.lc.epOnAction ?? 0)));
 
-    // 特殊必殺スタック加算
     if (actor.char.specialUltStacks && !isFromAllyTrigger) {
       actor.specialStacks += 1;
     }
 
-    // 持続ダメージ起爆
     if (spec.triggersDotDetonate && spec.triggersDotDetonate > 0) {
       for (const a of actors) {
         if (a.char.dotSpec) {
-          const detDmg = calcDotDamage(a, settings, enemyBroken, spec.triggersDotDetonate);
+          const detDmg = calcDotDamage(a, settings, enemyBroken, activeBuffs, spec.triggersDotDetonate);
           addDamage(a, "dot", detDmg, `${a.char.dotSpec.label}(起爆)`, true);
         }
       }
     }
 
-    // 行動順引き上げ
     if (spec.actionAdvanceSelf && spec.actionAdvanceSelf > 0) {
       const baseAv = 10000 / actor.stats.spd;
       actor.nextAv = Math.max(currentAv, actor.nextAv - baseAv * (spec.actionAdvanceSelf / 100));
@@ -456,7 +598,6 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
     }
 
-    // EP / SP 配布
     if (spec.energyToTarget && actors[0]) {
       gainEp(actors[0], spec.energyToTarget, true);
     }
@@ -471,31 +612,33 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   const triggerAllyReactions = (actingSlot: number, isUlt: boolean) => {
     for (const other of actors) {
-      // 特殊必殺スタック（黄泉/キャストリス等）
       if (other.slotIndex !== actingSlot && other.char.gainStackOnAllyAction) {
         other.specialStacks += other.char.gainStackOnAllyAction;
       }
-      // 味方攻撃ごとの付加ダメージ（トリビー・ロビン・ヒアンシー餅・爻光など）
       if (other.char.additionalPerAllyAction && (other.slotIndex !== actingSlot || isUlt)) {
         const { mainDmg, superBreakDmg, trueDmg } = calcSkillDamage({
           actor: other,
           spec: other.char.additionalPerAllyAction,
           settings,
           enemyBroken,
+          activeBuffs,
         });
-        addDamage(other, other.char.additionalPerAllyAction.category, mainDmg, other.char.additionalPerAllyAction.label, false);
+        addDamage(
+          other,
+          other.char.additionalPerAllyAction.category,
+          mainDmg,
+          other.char.additionalPerAllyAction.label,
+          false,
+        );
         if (superBreakDmg > 0) addDamage(other, "superBreak", superBreakDmg, "付加(超撃破)", false);
         if (trueDmg > 0) addDamage(other, "trueDmg", trueDmg, "付加(確定)", false);
       }
-      // 味方必殺連動の追撃（トリビー等）
       if (isUlt && other.char.fua?.trigger === "onAllyUltimate" && other.slotIndex !== actingSlot) {
         executeSkill(other, other.char.fua.spec, true);
       }
-      // 味方行動N回ごとの追撃（ダリア・カフカ・不死途・千治刃等）
       if (!isUlt && other.char.fua?.trigger === "everyNActions") {
         other.fuaCounter += 1;
-        const n = other.char.fua.everyN ?? 2;
-        if (other.fuaCounter >= n) {
+        if (other.fuaCounter >= (other.char.fua.everyN ?? 2)) {
           other.fuaCounter = 0;
           executeSkill(other, other.char.fua.spec, true);
         }
@@ -517,6 +660,33 @@ export function runSimulation(input: RunSimInput): SimResult {
     return a.maxEp > 0 && a.ep >= a.maxEp - 0.01;
   };
 
+  const triggerAhaTime = () => {
+    for (const a of actors) {
+      if (!a.char.elationSpec) continue;
+      const ahaSpec: CharacterSkillSpec = {
+        label: "アッハタイム",
+        category: "elation",
+        scaleStat: "elation",
+        multiplier: a.char.elationSpec.ahaTimeMultiplier,
+        aoe: true,
+        toughness: 15,
+        epGain: 10,
+        spDelta: 0,
+      };
+      const { mainDmg, trueDmg, buffCount } = calcSkillDamage({
+        actor: a,
+        spec: ahaSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+        isAhaTime: true,
+      });
+      addDamage(a, "elation", mainDmg, "アッハタイム", true, buffCount);
+      if (trueDmg > 0) addDamage(a, "trueDmg", trueDmg, "アッハ(確定)", false, buffCount);
+      gainEp(a, 10);
+    }
+  };
+
   const castReadyUlts = () => {
     let safety = 0;
     while (safety < 12) {
@@ -534,12 +704,10 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       executeSkill(ready, ready.char.ultimate, false);
 
-      // 必殺後SP回復（光円錐効果）
       if (ready.lc.spOnUlt) {
         sp = Math.min(maxSp, sp + ready.lc.spOnUlt);
         spGenerated += ready.lc.spOnUlt;
       }
-      // 鷹4セット 25%行動順引き上げ
       if (ready.relic.actionAdvanceOnUlt) {
         const baseAv = 10000 / ready.stats.spd;
         ready.nextAv = Math.max(
@@ -547,7 +715,6 @@ export function runSimulation(input: RunSimInput): SimResult {
           ready.nextAv - baseAv * (ready.relic.actionAdvanceOnUlt / 100),
         );
       }
-      // アッハタイム即時発動
       if (ready.char.ultimate.triggersElationTime && hasElationParty) {
         triggerAhaTime();
       }
@@ -555,48 +722,22 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
   };
 
-  const triggerAhaTime = () => {
-    for (const a of actors) {
-      if (!a.char.elationSpec) continue;
-      const ahaSpec: CharacterSkillSpec = {
-        label: "アッハタイム",
-        category: "elation",
-        scaleStat: "elation",
-        multiplier: a.char.elationSpec.ahaTimeMultiplier,
-        aoe: true,
-        toughness: 15,
-        epGain: 10,
-        spDelta: 0,
-      };
-      const { mainDmg, trueDmg } = calcSkillDamage({
-        actor: a,
-        spec: ahaSpec,
-        settings,
-        enemyBroken,
-        isAhaTime: true,
-      });
-      addDamage(a, "elation", mainDmg, "アッハタイム", true);
-      if (trueDmg > 0) addDamage(a, "trueDmg", trueDmg, "アッハ(確定)", false);
-      gainEp(a, 10);
-    }
-  };
-
-  // 5. 秘技フェーズ (AV = 0)
+  // 開幕バフ & 秘技フェーズ (AV = 0)
   for (const a of actors) {
+    applyDynamicBuffs(a.slotIndex, a.char.onStartBuffs);
     if (a.char.technique) {
       executeSkill(a, a.char.technique, true);
     }
   }
   castReadyUlts();
 
-  // 6. メインAVシミュレーションループ
+  // メインAVループ
   let iter = 0;
   const MAX_ITER = 600;
 
   while (iter < MAX_ITER) {
     iter += 1;
 
-    // 次に到来する最小AVを探す
     let minAv = Math.min(enemyNextAv, ahaTimeNextAv);
     for (const a of actors) {
       if (a.nextAv < minAv) minAv = a.nextAv;
@@ -606,7 +747,6 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (minAv > settings.totalAv + 0.001) break;
     currentAv = minAv;
 
-    // 優先度1: アッハタイム
     if (Math.abs(ahaTimeNextAv - currentAv) < 0.01) {
       triggerAhaTime();
       ahaTimeNextAv = currentAv + 80;
@@ -614,7 +754,6 @@ export function runSimulation(input: RunSimInput): SimResult {
       continue;
     }
 
-    // 優先度2: 定期召喚物 / 精霊（神君・龍霊・イカルン等）
     const periodicActor = actors.find((a) => Math.abs(a.periodicFuaAv - currentAv) < 0.01);
     if (periodicActor && periodicActor.char.fua?.periodicAv) {
       executeSkill(periodicActor, periodicActor.char.fua.spec, true);
@@ -623,7 +762,6 @@ export function runSimulation(input: RunSimInput): SimResult {
       continue;
     }
 
-    // 優先度3: キャラターン
     const nextActor = actors.find((a) => Math.abs(a.nextAv - currentAv) < 0.01);
     if (nextActor) {
       nextActor.actionCount += 1;
@@ -648,8 +786,7 @@ export function runSimulation(input: RunSimInput): SimResult {
                 ? sp >= Math.max(skillCost + 2, 3) || nextActor.actionCount === 1
                 : ai === "buffMaintain"
                   ? nextActor.actionCount % 3 === 1
-                  : // auto: スロット0は常にスキル優先、他はSP余裕時または初回
-                    nextActor.slotIndex === 0 || sp >= skillCost + 1 || nextActor.actionCount === 1;
+                  : nextActor.slotIndex === 0 || sp >= skillCost + 1 || nextActor.actionCount === 1;
 
         if (wantSkill && sp >= skillCost) {
           chosen = nextActor.char.skill;
@@ -658,7 +795,6 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       }
 
-      // SP収支更新
       if (chosen.spDelta > 0) {
         sp = Math.min(maxSp, sp + chosen.spDelta);
         spGenerated += chosen.spDelta;
@@ -668,35 +804,31 @@ export function runSimulation(input: RunSimInput): SimResult {
         spConsumed += spent;
       }
 
-      // 次ターンAVを先に設定（スキル内の自身行動順引き上げが反映されるように）
       nextActor.nextAv = currentAv + 10000 / nextActor.stats.spd;
 
       executeSkill(nextActor, chosen, false);
 
-      // 自身ターン連動追撃
       if (nextActor.char.fua?.trigger === "onOwnTurn") {
         executeSkill(nextActor, nextActor.char.fua.spec, true);
       }
 
       triggerAllyReactions(nextActor.slotIndex, false);
+      tickBuffsOnActorTurnEnd(nextActor.slotIndex);
       castReadyUlts();
       continue;
     }
 
-    // 優先度4: 敵ターン
     if (Math.abs(enemyNextAv - currentAv) < 0.01) {
       if (enemyBroken) {
         enemyBroken = false;
         enemyToughness = settings.enemyToughness;
       }
-      // 敵ターン開始時の持続ダメージ処理
       for (const a of actors) {
         if (a.char.dotSpec) {
-          const dotDmg = calcDotDamage(a, settings, enemyBroken, 1.0);
+          const dotDmg = calcDotDamage(a, settings, enemyBroken, activeBuffs, 1.0);
           addDamage(a, "dot", dotDmg, `${a.char.dotSpec.label}(敵ターン)`, true);
         }
       }
-      // 敵行動による味方被弾EP
       for (const a of actors) {
         gainEp(a, 10);
         if (a.char.fua?.trigger === "onEnemyHit") {
@@ -715,12 +847,12 @@ export function runSimulation(input: RunSimInput): SimResult {
         epAfter: 0,
         enemyBroken,
       });
+      tickEnemyDebuffs();
       enemyNextAv = currentAv + 10000 / Math.max(50, settings.enemySpd);
       castReadyUlts();
     }
   }
 
-  // 7. 結果集計
   const totalDamage = actors.reduce((acc, a) => acc + a.totalDamage, 0);
   const partyDpa = settings.totalAv > 0 ? totalDamage / settings.totalAv : 0;
 

@@ -17,9 +17,9 @@ export const ROSTER_B: CharacterDef[] = [
     selfMods: { cr: 24, cd: 60, atkPct: 40, elationPower: 60, defIgnore: 20 },
     elationSpec: {
       baseElationPower: 80,
-      elationCoeff: 2.1,
+      elationCoeff: 1.15,
       laughAvg: 18,
-      ahaTimeMultiplier: 5.5,
+      ahaTimeMultiplier: 3.4,
     },
     eidolons: {
       e1: { self: { elationPower: 40 }, dmgMult: 1.25, note: "サプライズBox回数増加＆愉悦度+40%" },
@@ -282,9 +282,9 @@ export const ROSTER_B: CharacterDef[] = [
     selfMods: { cr: 28, cd: 75, atkPct: 45, elationPower: 85, defIgnore: 18 },
     elationSpec: {
       baseElationPower: 95,
-      elationCoeff: 2.25,
+      elationCoeff: 1.05,
       laughAvg: 20,
-      ahaTimeMultiplier: 6.2,
+      ahaTimeMultiplier: 3.6,
     },
     eidolons: {
       e1: { dmgMult: 1.28, note: "追加攻撃回数＆倍率強化" },
@@ -353,9 +353,9 @@ export const ROSTER_B: CharacterDef[] = [
     selfMods: { cr: 24, cd: 65, atkPct: 40, elationPower: 65 },
     elationSpec: {
       baseElationPower: 75,
-      elationCoeff: 1.95,
+      elationCoeff: 1.25,
       laughAvg: 17,
-      ahaTimeMultiplier: 4.8,
+      ahaTimeMultiplier: 3.4,
     },
     eidolons: {
       e1: { dmgMult: 1.25, note: "強化通常倍率UP" },
@@ -410,9 +410,9 @@ export const ROSTER_B: CharacterDef[] = [
     selfMods: { cr: 26, cd: 60, atkPct: 35, elationPower: 65 },
     elationSpec: {
       baseElationPower: 75,
-      elationCoeff: 1.85,
-      laughAvg: 16,
-      ahaTimeMultiplier: 4.6,
+      elationCoeff: 2.35,
+      laughAvg: 18,
+      ahaTimeMultiplier: 6.2,
     },
     eidolons: {
       e1: { self: { cd: 40 }, dmgMult: 1.22, note: "会心ダメ+40%＆スキル強化" },
@@ -893,12 +893,12 @@ export const ROSTER_B: CharacterDef[] = [
       spDelta: 1,
     },
     skill: {
-      label: "カラドボルグ連射",
+      label: "カラドボルグ連射(3〜4発)",
       category: "skill",
       scaleStat: "atk",
-      multiplier: 8.8, // 1ターンでSP消費し複数連射する分を集約
-      toughness: 40,
-      epGain: 60,
+      multiplier: 24.0, // 花火SP供給下の1ターン3〜4連射合計倍率
+      toughness: 60,
+      epGain: 80,
       spDelta: -2,
     },
     ultimate: {
@@ -1022,7 +1022,7 @@ export const ROSTER_B: CharacterDef[] = [
       label: "支援スキル(自)",
       category: "skill",
       scaleStat: "atk",
-      multiplier: 4.8,
+      multiplier: 7.6,
       aoe: true,
       toughness: 20,
       epGain: 40,
@@ -1086,8 +1086,8 @@ export const ROSTER_B: CharacterDef[] = [
       label: "強化通常(3SP)",
       category: "enhancedBasic",
       scaleStat: "atk",
-      multiplier: 7.2,
-      blastRatio: 0.4,
+      multiplier: 14.5, // 強化後飲月：3SP強化通常＋龍魂倍率
+      blastRatio: 0.45,
       toughness: 40,
       epGain: 45,
       spDelta: -3,

@@ -117,6 +117,15 @@ export interface StatMods {
   elationCoeff?: number; // 愉悦係数加算
 }
 
+export interface DynamicBuffDef {
+  id: string;
+  label: string;
+  target: "self" | "carry" | "team" | "enemy";
+  durationTurns: number;
+  mods: StatMods;
+  maxStacks?: number;
+}
+
 export interface CharacterSkillSpec {
   label: string;
   category: DamageCategory;
@@ -142,6 +151,7 @@ export interface CharacterSkillSpec {
   spToParty?: number; // 必殺等でSP回復
   triggersDotDetonate?: number; // 持続ダメージ起爆率 (例: 0.75)
   triggersElationTime?: boolean; // アッハタイム発動
+  appliesBuffs?: DynamicBuffDef[]; // この行動で付与される動的バフ/デバフ
 }
 
 export interface CharacterDef {
@@ -213,6 +223,8 @@ export interface CharacterDef {
   specialUltStacks?: number;
   /** 味方行動で特殊スタックが貯まるか */
   gainStackOnAllyAction?: number;
+  /** 戦闘開始時（秘技・開幕）に付与される動的バフ/デバフ */
+  onStartBuffs?: DynamicBuffDef[];
   /** キャラ解説メモ */
   notes?: string;
 }
@@ -290,6 +302,7 @@ export interface TimelineEvent {
   spAfter: number;
   epAfter: number;
   enemyBroken: boolean;
+  activeBuffCount?: number;
 }
 
 export interface ComputedCharStats {

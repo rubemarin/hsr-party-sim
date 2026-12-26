@@ -13,7 +13,8 @@ const MERGED_CHARACTERS: CharacterDef[] = [...ROSTER_A, ...ROSTER_B].map((c) => 
       atk: ov.atk,
       def: ov.def,
       spd: ov.spd,
-      maxEp: ov.maxEp ?? c.base.maxEp,
+      // sp_need < 80 は特殊必殺スタック制（キュレネ24、愉悦キャラ等）のため通常EP上限で上書きしない
+      maxEp: ov.maxEp && ov.maxEp >= 80 ? ov.maxEp : c.base.maxEp,
     },
     basic:
       c.basic.category === "basic" && ov.basicParam0 && ov.basicParam0 >= 0.3 && ov.basicParam0 <= 3.0
