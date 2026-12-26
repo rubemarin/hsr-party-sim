@@ -36,7 +36,7 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
     baseAtk: 582,
     baseDef: 463,
     selfMods: { be: 60 },
-    teamBuffs: { dmgBonus: 32 },
+    teamBuffs: { breakDmgBonus: 32 },
     spOnUlt: 1,
     notes: "ダリア餅：撃破特攻+60%、撃破ダメ+32%、弱点付与時SP+1",
   },

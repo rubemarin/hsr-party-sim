@@ -107,6 +107,7 @@ export interface StatMods {
   err?: number; // EP回復効率 % (基礎100%に加算)
   healBonus?: number; // 治癒量 %
   dmgBonus?: number; // 全与ダメ %
+  breakDmgBonus?: number; // 撃破・超撃破専用与ダメUP %（ダリア餅等、通常与ダメ枠とは別）
   categoryDmgBonus?: Partial<Record<DamageCategory, number>>;
   breakEff?: number; // 弱点撃破効率 %
   superBreakMult?: number; // 超撃破転換率 %

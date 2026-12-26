@@ -226,17 +226,19 @@ function calcSkillDamage(params: {
       actor.eidolonDmgMult;
   }
 
-  // 超撃破ダメージ（敵撃破中、またはダリア等の非撃破時超撃破環境）
+  // 超撃破ダメージ（スタレWiki公式式：基礎値 × 削靭/10 × (1+撃破特攻) × 超撃破倍率 × (1+撃破与ダメ枠) × 防御 × 耐性 × 被ダメ）
   let superBreakDmg = 0;
   const totalSbMult = eff.superBreakMult + (spec.superBreakBonus ?? 0);
   const canSuperBreak = enemyBroken || totalSbMult >= 150;
   if (canSuperBreak && totalSbMult > 0 && spec.toughness > 0) {
     const effToughness = spec.toughness * (1 + eff.breakEff / 100);
+    const breakDmgMult = 1 + (eff.effMods.breakDmgBonus ?? 0) / 100;
     superBreakDmg =
       BREAK_BASE_DMG_LV80 *
       (effToughness / 10) *
       (1 + eff.be / 100) *
       (totalSbMult / 100) *
+      breakDmgMult *
       defMult *
       resMult *
       vulnMult *
@@ -460,7 +462,13 @@ export function runSimulation(input: RunSimInput): SimResult {
   let enemyToughness = settings.enemyToughness;
   let enemyBroken = false;
   let breakCount = 0;
+  let ruanMeiRebreakUsed = false;
   let enemyNextAv = 10000 / Math.max(50, settings.enemySpd);
+
+  // ロビン「協奏」カウントダウン（固定速度90 = 111.11AV、協奏中はロビン自身は行動せず味方攻撃に付加ダメ）
+  let robinConcertoEndAv = -1;
+  // ホタル「完全燃焼」カウントダウン（固定速度70 = 142.86AV、燃焼中は必殺発動不可）
+  let fireflyCombustionEndAv = -1;
 
   const hasElationParty = actors.some(
     (a) => a.char.path === "elation" || a.char.elationSpec,
@@ -511,6 +519,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
       const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
       const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
+      const breakDmgMult = 1 + (eff.effMods.breakDmgBonus ?? 0) / 100;
       const elemMult = ELEMENT_BREAK_MULT[actor.char.element];
       const maxToughMult = 0.5 + settings.enemyToughness / 120;
       const breakDmg =
@@ -518,11 +527,24 @@ export function runSimulation(input: RunSimInput): SimResult {
         elemMult *
         maxToughMult *
         (1 + eff.be / 100) *
+        breakDmgMult *
         defMult *
         resMult *
         vulnMult;
       addDamage(actor, "break", breakDmg, "弱点撃破", true, eff.buffCount);
-      enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.25;
+
+      // スタレWiki準拠：基本遅延25% ＋ 属性別追加遅延（量子もつれ20%×(1+BE) / 虚数禁錮30%×(1+BE) / 氷凍結50%）
+      const enemyBaseAv = 10000 / Math.max(50, settings.enemySpd);
+      let delayRatio = 0.25;
+      if (actor.char.element === "quantum") {
+        delayRatio += 0.2 * (1 + eff.be / 100);
+      } else if (actor.char.element === "imaginary") {
+        delayRatio += 0.3 * (1 + eff.be / 100);
+      } else if (actor.char.element === "ice") {
+        delayRatio += 0.5;
+      }
+      enemyNextAv += enemyBaseAv * delayRatio;
+      ruanMeiRebreakUsed = false;
     }
   };
 
@@ -631,7 +653,9 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (other.slotIndex !== actingSlot && other.char.gainStackOnAllyAction) {
         other.specialStacks += other.char.gainStackOnAllyAction;
       }
-      if (other.char.additionalPerAllyAction && (other.slotIndex !== actingSlot || isUlt)) {
+      // ロビンの協奏付加ダメは「協奏」カウントダウン中のみ発生（スタレWiki仕様）
+      const robinInactive = other.char.id === "robin" && currentAv > robinConcertoEndAv;
+      if (!robinInactive && other.char.additionalPerAllyAction && (other.slotIndex !== actingSlot || isUlt)) {
         const { mainDmg, superBreakDmg, trueDmg } = calcSkillDamage({
           actor: other,
           spec: other.char.additionalPerAllyAction,
@@ -670,6 +694,10 @@ export function runSimulation(input: RunSimInput): SimResult {
   };
 
   const canCastUlt = (a: ActorRuntime): boolean => {
+    // ホタル完全燃焼カウントダウン中（固定速度70 = 142.86AV）は必殺発動不可（スタレWiki仕様）
+    if (a.char.id === "firefly" && currentAv < fireflyCombustionEndAv) {
+      return false;
+    }
     if (a.char.specialUltStacks) {
       return a.specialStacks >= a.char.specialUltStacks;
     }
@@ -715,6 +743,14 @@ export function runSimulation(input: RunSimInput): SimResult {
         ready.ep = 0;
       }
       ready.ultCount += 1;
+      // 固定速度カウントダウン起動（ホタル: 速度70=142.86AV / ロビン: 速度90=111.11AV）
+      if (ready.char.id === "firefly") {
+        fireflyCombustionEndAv = currentAv + 10000 / 70;
+      }
+      if (ready.char.id === "robin") {
+        robinConcertoEndAv = currentAv + 10000 / 90;
+        ready.nextAv = robinConcertoEndAv;
+      }
       if (ready.char.enhancedChargesOnUlt) {
         ready.enhancedCharges = Math.max(ready.enhancedCharges, ready.char.enhancedChargesOnUlt);
       }
@@ -783,14 +819,19 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (nextActor) {
       nextActor.actionCount += 1;
       const ai = nextActor.slot.aiPolicy;
-      const hasEnhanced = Boolean(nextActor.char.enhancedSkill && nextActor.enhancedCharges > 0);
+      const inFireflyCombustion =
+        nextActor.char.id === "firefly" && currentAv < fireflyCombustionEndAv;
+      const hasEnhanced = Boolean(
+        nextActor.char.enhancedSkill &&
+          (nextActor.enhancedCharges > 0 || inFireflyCombustion),
+      );
 
       let chosen: CharacterSkillSpec = nextActor.char.basic;
       if (hasEnhanced && nextActor.char.enhancedSkill) {
         const cost = Math.max(0, -nextActor.char.enhancedSkill.spDelta);
         if (sp >= cost) {
           chosen = nextActor.char.enhancedSkill;
-          nextActor.enhancedCharges -= 1;
+          if (!inFireflyCombustion) nextActor.enhancedCharges -= 1;
         }
       } else {
         const skillCost = Math.max(0, -nextActor.char.skill.spDelta);
@@ -845,6 +886,28 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
 
     if (Math.abs(enemyNextAv - currentAv) < 0.01) {
+      // ルアン・メェイ「残梅」：撃破復帰時に1度だけ再遅延（20%×(1+BE)+10%）＆復帰阻止（スタレWiki仕様）
+      const ruanMei = actors.find((a) => a.char.id === "ruan_mei");
+      if (enemyBroken && ruanMei && !ruanMeiRebreakUsed) {
+        ruanMeiRebreakUsed = true;
+        const rmEff = getEffectiveModsAndStats(ruanMei, activeBuffs);
+        const rmDelay = 0.2 * (1 + rmEff.be / 100) + 0.1;
+        enemyNextAv = currentAv + (10000 / Math.max(50, settings.enemySpd)) * rmDelay;
+        const rmDef = calcDefMult(settings.enemyLevel, rmEff.effMods.defIgnore ?? 0);
+        const rmRes = calcResMult(settings.enemyBaseRes, rmEff.effMods.resPen ?? 0);
+        const rmVuln = 1 + (rmEff.effMods.vuln ?? 0) / 100;
+        const rmDmg =
+          BREAK_BASE_DMG_LV80 *
+          0.5 *
+          (0.5 + settings.enemyToughness / 120) *
+          (1 + rmEff.be / 100) *
+          rmDef *
+          rmRes *
+          rmVuln;
+        addDamage(ruanMei, "break", rmDmg, "残梅(撃破遅延)", true, rmEff.buffCount);
+        continue;
+      }
+
       if (enemyBroken) {
         enemyBroken = false;
         enemyToughness = settings.enemyToughness;

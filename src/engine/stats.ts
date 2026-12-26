@@ -37,6 +37,7 @@ export function mergeStatMods(list: (StatMods | undefined)[]): StatMods {
     out.err = (out.err ?? 0) + (m.err ?? 0);
     out.healBonus = (out.healBonus ?? 0) + (m.healBonus ?? 0);
     out.dmgBonus = (out.dmgBonus ?? 0) + (m.dmgBonus ?? 0);
+    out.breakDmgBonus = (out.breakDmgBonus ?? 0) + (m.breakDmgBonus ?? 0);
     out.breakEff = (out.breakEff ?? 0) + (m.breakEff ?? 0);
     out.superBreakMult = (out.superBreakMult ?? 0) + (m.superBreakMult ?? 0);
     out.defIgnore = (out.defIgnore ?? 0) + (m.defIgnore ?? 0);
