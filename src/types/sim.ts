@@ -325,6 +325,14 @@ export interface ComputedCharStats {
   resolvedMains: RelicMains;
 }
 
+export interface CharActionCounts {
+  normal: number;
+  skill: number;
+  ultimate: number;
+  fua: number;
+  spGenerated: number;
+}
+
 export interface CharSimSummary {
   slotIndex: number;
   charId: string;
@@ -335,6 +343,8 @@ export interface CharSimSummary {
   sharePct: number;
   actionCount: number;
   ultCount: number;
+  actionCounts: CharActionCounts;
+  roundDamages: Record<number, number>;
   breakdown: Partial<Record<DamageCategory, number>>;
   stats: ComputedCharStats;
 }

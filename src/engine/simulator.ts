@@ -55,6 +55,11 @@ interface ActorRuntime {
   enhancedCharges: number;
   actionCount: number;
   ultCount: number;
+  normalCount: number;
+  skillCount: number;
+  fuaCount: number;
+  spGenCount: number;
+  roundDamages: Record<number, number>;
   fuaCounter: number;
   periodicFuaAv: number;
   totalDamage: number;
@@ -381,6 +386,11 @@ export function runSimulation(input: RunSimInput): SimResult {
       enhancedCharges: 0,
       actionCount: 0,
       ultCount: 0,
+      normalCount: 0,
+      skillCount: 0,
+      fuaCount: 0,
+      spGenCount: 0,
+      roundDamages: {},
       fuaCounter: 0,
       periodicFuaAv:
         char.fua?.trigger === "periodicAv" && char.fua.periodicAv
@@ -468,12 +478,14 @@ export function runSimulation(input: RunSimInput): SimResult {
     buffCount = 0,
   ) => {
     if (dmg <= 0) return;
+    const rd = getRound(currentAv);
     actor.totalDamage += dmg;
+    actor.roundDamages[rd] = (actor.roundDamages[rd] ?? 0) + dmg;
     actor.breakdown[cat] = (actor.breakdown[cat] ?? 0) + dmg;
     if (recordTimeline) {
       timeline.push({
         av: Number(currentAv.toFixed(1)),
-        round: getRound(currentAv),
+        round: rd,
         actorSlot: actor.slotIndex,
         actorName: actor.char.name,
         actionLabel: label,
@@ -607,6 +619,10 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (spec.spToParty && spec.spToParty > 0) {
       sp = Math.min(maxSp, sp + spec.spToParty);
       spGenerated += spec.spToParty;
+      actor.spGenCount += spec.spToParty;
+    }
+    if (isFromAllyTrigger && (spec.category === "fua" || spec.category === "memo" || spec.category === "elation")) {
+      actor.fuaCount += 1;
     }
   };
 
@@ -707,6 +723,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (ready.lc.spOnUlt) {
         sp = Math.min(maxSp, sp + ready.lc.spOnUlt);
         spGenerated += ready.lc.spOnUlt;
+        ready.spGenCount += ready.lc.spOnUlt;
       }
       if (ready.relic.actionAdvanceOnUlt) {
         const baseAv = 10000 / ready.stats.spd;
@@ -798,10 +815,17 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (chosen.spDelta > 0) {
         sp = Math.min(maxSp, sp + chosen.spDelta);
         spGenerated += chosen.spDelta;
+        nextActor.spGenCount += chosen.spDelta;
       } else if (chosen.spDelta < 0) {
         const spent = Math.min(sp, -chosen.spDelta);
         sp -= spent;
         spConsumed += spent;
+      }
+
+      if (chosen.category === "basic" || chosen.category === "enhancedBasic") {
+        nextActor.normalCount += 1;
+      } else {
+        nextActor.skillCount += 1;
       }
 
       nextActor.nextAv = currentAv + 10000 / nextActor.stats.spd;
@@ -870,6 +894,14 @@ export function runSimulation(input: RunSimInput): SimResult {
     sharePct: totalDamage > 0 ? (a.totalDamage / totalDamage) * 100 : 0,
     actionCount: a.actionCount,
     ultCount: a.ultCount,
+    actionCounts: {
+      normal: a.normalCount,
+      skill: a.skillCount,
+      ultimate: a.ultCount,
+      fua: a.fuaCount,
+      spGenerated: a.spGenCount,
+    },
+    roundDamages: a.roundDamages,
     breakdown: a.breakdown,
     stats: a.stats,
   }));
