@@ -43,6 +43,13 @@ export function optimizePartySpeeds(params: {
   }));
   let bestRes = evalSlots(bestSlots);
 
+  // 元の入力時点で手動指定があるスロットだけを記録（最適化ループ内で書き込んだ targetSpdOverride で自分をスキップしないようにする）
+  const lockedSlots = slots.map(
+    (s) =>
+      respectManual &&
+      Boolean(s.manualSubRolls || (s.targetSpdOverride && s.targetSpdOverride > 0)),
+  );
+
   // 座標探索（1パスで誰も改善しなくなる＝収束するまで最大6パス実行）
   const maxSpdRoll = Math.min(22, settings.freeRolls);
 
@@ -50,11 +57,7 @@ export function optimizePartySpeeds(params: {
     let improvedInPass = false;
     for (let idx = 0; idx < bestSlots.length; idx++) {
       // 手動指定があるスロットは尊重してスキップ
-      if (
-        respectManual &&
-        (bestSlots[idx].manualSubRolls ||
-          (bestSlots[idx].targetSpdOverride && bestSlots[idx].targetSpdOverride! > 0))
-      ) {
+      if (lockedSlots[idx]) {
         continue;
       }
 
