@@ -8,7 +8,8 @@ import {
 } from "../data/nanokaAssets";
 import { CAVERN_RELICS, PLANAR_ORNAMENTS } from "../data/relics";
 import { ELEMENT_COLORS, PATH_LABELS } from "../engine/constants";
-import type { PathType, SubStatKey } from "../types/sim";
+import { maxFreeRollsForSub } from "../engine/stats";
+import type { PathType, RelicMains, SubStatKey } from "../types/sim";
 
 const PATH_ORDER: PathType[] = [
   "finality",
@@ -373,6 +374,7 @@ const SUB_EDIT_FIELDS: { key: SubStatKey; label: string }[] = [
 export function SubStatPickerModal({
   open,
   charName,
+  mains,
   maxFreeRolls,
   initialFreeRolls,
   isManual,
@@ -382,6 +384,7 @@ export function SubStatPickerModal({
 }: {
   open: boolean;
   charName: string;
+  mains: RelicMains;
   maxFreeRolls: number;
   initialFreeRolls: Partial<Record<SubStatKey, number>>;
   isManual: boolean;
@@ -438,6 +441,7 @@ export function SubStatPickerModal({
         <div className="grid grid-cols-3 gap-3 px-6 py-3">
           {SUB_EDIT_FIELDS.map(({ key, label }) => {
             const val = draft[key] ?? 0;
+            const cap = maxFreeRollsForSub(key, mains);
             return (
               <div
                 key={key}
@@ -448,15 +452,15 @@ export function SubStatPickerModal({
                 }`}
               >
                 <label className="absolute -top-2 left-2.5 bg-[#2b2d31] px-1 text-[10px] font-semibold text-slate-300">
-                  {label}
+                  {label} <span className="text-[9px] text-slate-500">/{cap}</span>
                 </label>
                 <input
                   type="number"
                   min={0}
-                  max={36}
+                  max={cap}
                   value={val}
                   onChange={(e) => {
-                    const next = Math.max(0, Math.min(36, Math.floor(Number(e.target.value) || 0)));
+                    const next = Math.max(0, Math.min(cap, Math.floor(Number(e.target.value) || 0)));
                     setDraft((prev) => ({ ...prev, [key]: next }));
                   }}
                   className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none"

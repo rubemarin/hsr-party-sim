@@ -156,8 +156,8 @@ function getMainMods(mains: RelicMains): StatMods {
   return m;
 }
 
-/** 各サブステの最大ロール上限（6部位 × 最大6 - メイン重複部位 × 6） */
-function maxRollsForSub(key: SubStatKey, mains: RelicMains): number {
+/** 各サブステの自由ロール個別上限：24 - (メインステータスと一致する部位数) × 4（頭HP実数・手ATK実数も1部位被り扱い） */
+export function maxFreeRollsForSub(key: SubStatKey, mains: RelicMains): number {
   let blocked = 0;
   if (key === "hpFlat") blocked += 1; // 頭
   if (key === "atkFlat") blocked += 1; // 手
@@ -165,7 +165,7 @@ function maxRollsForSub(key: SubStatKey, mains: RelicMains): number {
   if (mains.feet === key) blocked += 1;
   if (mains.orb === key) blocked += 1;
   if (mains.rope === key) blocked += 1;
-  return Math.max(0, (6 - blocked) * 5);
+  return Math.max(0, 24 - blocked * 4);
 }
 
 /**
@@ -214,11 +214,19 @@ export function computeCharStats(params: {
   subRolls.spd = 0;
 
   // 2. 自由ロール配分（手動指定があればそちらを優先、なければ自動最適化）
+  const freeAllocated: Partial<Record<SubStatKey, number>> = {};
+  const canAddFree = (k: SubStatKey) =>
+    (freeAllocated[k] ?? 0) < maxFreeRollsForSub(k, resolvedMains);
+  const addFree = (k: SubStatKey, count = 1) => {
+    freeAllocated[k] = (freeAllocated[k] ?? 0) + count;
+    subRolls[k] = (subRolls[k] ?? 0) + count;
+  };
+
   if (slot.manualSubRolls) {
     for (const [k, v] of Object.entries(slot.manualSubRolls)) {
       const key = k as SubStatKey;
-      const num = Math.max(0, Math.floor(v ?? 0));
-      subRolls[key] = (subRolls[key] ?? 0) + num;
+      const num = Math.max(0, Math.min(maxFreeRollsForSub(key, resolvedMains), Math.floor(v ?? 0)));
+      addFree(key, num);
     }
   } else {
   let free = Math.max(0, settings.freeRolls);
@@ -234,16 +242,14 @@ export function computeCharStats(params: {
 
   if (targetSpd > currentSpdNoSub && free > 0) {
     const needed = Math.ceil((targetSpd - currentSpdNoSub) / SUB_ROLL_AVG.spd);
-    const maxSpd = maxRollsForSub("spd", resolvedMains);
+    const maxSpd = maxFreeRollsForSub("spd", resolvedMains);
     const alloc = Math.min(free, needed, maxSpd);
-    subRolls.spd = (subRolls.spd ?? 0) + alloc;
+    addFree("spd", alloc);
     free -= alloc;
   }
 
   // 残りの自由ロールをアーキタイプ別に最適配分（1ロールずつ限界効用最大化）
-  const addSub = (k: SubStatKey) => {
-    subRolls[k] = (subRolls[k] ?? 0) + 1;
-  };
+  const addSub = (k: SubStatKey) => addFree(k, 1);
 
   const getCurrentStats = () => {
     const hpPct = (preSubMods.hpPct ?? 0) + (subRolls.hpPct ?? 0) * SUB_ROLL_AVG.hpPct;
@@ -274,14 +280,14 @@ export function computeCharStats(params: {
     if (arch === "superBreak") {
       // 撃破特攻最優先 → 速度 → 攻撃%
       const order: SubStatKey[] = ["be", "spd", "atkPct", "hpPct"];
-      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+      bestKey = order.find((k) => canAddFree(k)) ?? null;
     } else if (arch === "dot") {
       const cur = getCurrentStats();
-      if (cur.ehr < 120 && (subRolls.ehr ?? 0) < maxRollsForSub("ehr", resolvedMains)) {
+      if (cur.ehr < 120 && canAddFree("ehr")) {
         bestKey = "ehr";
       } else {
         const order: SubStatKey[] = ["atkPct", "spd", "ehr", "hpPct"];
-        bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+        bestKey = order.find((k) => canAddFree(k)) ?? null;
       }
     } else if (arch === "supportSpd") {
       // 目標速度は既に達成済みなので、残りは会心ダメ（サンデー/花火バフ参照）やHP%（フォフォ回復参照）へ配分
@@ -289,13 +295,13 @@ export function computeCharStats(params: {
         char.id === "huohuo"
           ? ["hpPct", "res", "defPct", "spd"]
           : ["cd", "hpPct", "defPct", "res"];
-      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+      bestKey = order.find((k) => canAddFree(k)) ?? null;
     } else if (arch === "supportHp") {
       const order: SubStatKey[] = ["hpPct", "spd", "cd", "cr"];
-      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+      bestKey = order.find((k) => canAddFree(k)) ?? null;
     } else if (arch === "supportAtk") {
       const order: SubStatKey[] = ["atkPct", "spd", "hpPct", "defPct"];
-      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+      bestKey = order.find((k) => canAddFree(k)) ?? null;
     } else {
       // 会心アタッカー（ATK / HP / DEF / 愉悦）: 期待ダメージ (mainStat * critMult) の限界増分が最大のサブステを選ぶ
       const scaleKey: SubStatKey =
@@ -303,7 +309,7 @@ export function computeCharStats(params: {
       const candidates: SubStatKey[] = ["cr", "cd", scaleKey];
       let bestGain = -1;
       for (const k of candidates) {
-        if ((subRolls[k] ?? 0) >= maxRollsForSub(k, resolvedMains)) continue;
+        if (!canAddFree(k)) continue;
         const cur = getCurrentStats();
         const baseMain = scaleKey === "hpPct" ? cur.hp : scaleKey === "defPct" ? cur.def : cur.atk;
         const baseCrit = 1 + (Math.min(100, cur.cr) / 100) * (cur.cd / 100);
@@ -327,7 +333,7 @@ export function computeCharStats(params: {
       }
       if (!bestKey) {
         const fallback: SubStatKey[] = ["spd", "atkFlat", "hpPct"];
-        bestKey = fallback.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+        bestKey = fallback.find((k) => canAddFree(k)) ?? null;
       }
     }
 

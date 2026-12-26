@@ -11,6 +11,7 @@ import type {
 } from "../types/sim";
 import { SUB_ROLL_AVG } from "./constants";
 import { runSimulation } from "./simulator";
+import { maxFreeRollsForSub } from "./stats";
 
 export interface StatsOptResult {
   slots: PartySlotConfig[];
@@ -133,11 +134,13 @@ export function optimizePartyStats(params: {
   }
 
   // ② 速度ブレークポイント＆サブステ最適化（収束するまで最大6パス）
-  const maxSpdRoll = Math.min(22, settings.freeRolls);
-
   for (let pass = 0; pass < 6; pass++) {
     let improvedInPass = false;
     for (let idx = 0; idx < bestSlots.length; idx++) {
+      const maxSpdRoll = Math.min(
+        settings.freeRolls,
+        maxFreeRollsForSub("spd", bestSlots[idx].mains),
+      );
       const zeroSlots = bestSlots.map((s, i) =>
         i === idx ? { ...s, targetSpdOverride: 1 } : s,
       );

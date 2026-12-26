@@ -30,7 +30,7 @@ import type { PartySlotConfig, SavedTeam, SimSettings } from "./types/sim";
 type ViewTab = "calc" | "lc" | "eidolon" | "compare" | "database";
 
 const STORAGE_TEAMS_KEY = "hsr-party-sim:saved-teams:v1";
-const STORAGE_SETTINGS_KEY = "hsr-party-sim:settings:v1";
+const STORAGE_SETTINGS_KEY = "hsr-party-sim:settings:v2";
 
 const DEFAULT_SETTINGS: SimSettings = {
   totalAv: 250, // 裏庭2R (0R=150AV + 1R=100AV)
@@ -39,10 +39,10 @@ const DEFAULT_SETTINGS: SimSettings = {
   enemySpd: 160,
   enemyBaseRes: 0,
   enemyToughness: 300,
-  fixedRollsPerStat: 2, // 固定2×11
-  freeRolls: 26, // 自由26
-  autoOptimizeMains: true,
-  autoOptimizeSpeed: true, // デフォルトで速度ブレークポイント自動最適化ON
+  fixedRollsPerStat: 2, // 速度除く全11種 固定2ずつ
+  freeRolls: 24, // 自由ロール24（個別上限: 24 - メイン被り数×4）
+  autoOptimizeMains: false,
+  autoOptimizeSpeed: false,
   startSp: 3,
   maxSp: 5,
 };

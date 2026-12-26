@@ -519,6 +519,7 @@ export function PartySetup({
           <SubStatPickerModal
             open={openModal.kind === "substat"}
             charName={activeChar?.name ?? activeSlot.charId}
+            mains={activeSlot.mains}
             maxFreeRolls={freeRolls}
             isManual={Boolean(activeSlot.manualSubRolls)}
             initialFreeRolls={(() => {
