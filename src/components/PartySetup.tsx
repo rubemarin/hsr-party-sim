@@ -121,7 +121,7 @@ export function PartySetup({
       relicId: build?.relicId ?? slot.relicId,
       planarId: build?.planarId ?? slot.planarId,
       mains: build?.mains ? { ...build.mains } : { ...nextChar.defaultMains },
-      aiPolicy: nextChar.defaultAI,
+      aiPolicy: "auto",
       targetSpdOverride: undefined,
       manualSubRolls: undefined,
     });

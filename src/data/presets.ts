@@ -17,7 +17,7 @@ function slot(
     relicId,
     planarId,
     mains: opts?.mains ?? (c ? { ...c.defaultMains } : { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" }),
-    aiPolicy: opts?.aiPolicy ?? (c?.defaultAI ?? "auto"),
+    aiPolicy: opts?.aiPolicy ?? "auto",
     targetSpdOverride: opts?.targetSpdOverride,
   };
 }

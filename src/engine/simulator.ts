@@ -794,14 +794,16 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       } else {
         const skillCost = Math.max(0, -nextActor.char.skill.spDelta);
+        // "auto" の場合はキャラの本来の役割（defaultAI）とSP状況から自動判断する
+        const effectiveAi = ai === "auto" ? nextActor.char.defaultAI : ai;
         const wantSkill =
-          ai === "alwaysSkill"
+          effectiveAi === "alwaysSkill"
             ? true
-            : ai === "alwaysBasic"
+            : effectiveAi === "alwaysBasic"
               ? false
-              : ai === "spPositive"
+              : effectiveAi === "spPositive"
                 ? sp >= Math.max(skillCost + 2, 3) || nextActor.actionCount === 1
-                : ai === "buffMaintain"
+                : effectiveAi === "buffMaintain"
                   ? nextActor.actionCount % 3 === 1
                   : nextActor.slotIndex === 0 || sp >= skillCost + 1 || nextActor.actionCount === 1;
 
