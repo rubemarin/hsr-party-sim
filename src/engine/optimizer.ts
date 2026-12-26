@@ -1,0 +1,103 @@
+import type {
+  CharacterDef,
+  LightConeDef,
+  PartySlotConfig,
+  RelicSetDef,
+  SimSettings,
+} from "../types/sim";
+import { SUB_ROLL_AVG } from "./constants";
+import { runSimulation } from "./simulator";
+
+export interface SpeedOptResult {
+  slots: PartySlotConfig[];
+  beforeDpa: number;
+  afterDpa: number;
+  changes: { charName: string; beforeSpd: number; afterSpd: number; beforeAct: number; afterAct: number }[];
+}
+
+/**
+ * 現在のパーティ・総AV条件で、各キャラの速度ロールを探索し、
+ * 「行動回数が増えるor変わらないギリギリ」でパーティDPAが最大化する最適速度を算出する。
+ */
+export function optimizePartySpeeds(params: {
+  slots: PartySlotConfig[];
+  settings: SimSettings;
+  getChar: (id: string) => CharacterDef | undefined;
+  getLc: (id: string) => LightConeDef | undefined;
+  getRelic: (id: string) => RelicSetDef | undefined;
+}): SpeedOptResult {
+  const { slots, settings, getChar, getLc, getRelic } = params;
+
+  const evalSlots = (candidate: PartySlotConfig[]) =>
+    runSimulation({ slots: candidate, settings, getChar, getLc, getRelic });
+
+  const initialRes = evalSlots(slots);
+  const beforeDpa = initialRes.partyDpa;
+
+  // 手動サブステを解除し、現在の速度から最適化を開始
+  let bestSlots: PartySlotConfig[] = slots.map((s) => ({
+    ...s,
+    mains: { ...s.mains },
+    manualSubRolls: undefined,
+  }));
+  let bestRes = evalSlots(bestSlots);
+
+  // 2パスの座標探索（各スロットのSPDロール 0〜min(22, freeRolls) を全探索）
+  const maxSpdRoll = Math.min(22, settings.freeRolls);
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (let idx = 0; idx < bestSlots.length; idx++) {
+      // まず SPDロール=0 のときの基準戦闘中速度を測る
+      const zeroSlots = bestSlots.map((s, i) =>
+        i === idx ? { ...s, targetSpdOverride: 1 } : s,
+      );
+      const zeroRes = evalSlots(zeroSlots);
+      const zeroSpd = zeroRes.charSummaries[idx]?.stats.spd ?? 100;
+
+      let localBestTarget = bestSlots[idx].targetSpdOverride;
+      let localBestDpa = bestRes.partyDpa;
+      let localBestSpdRoll = bestRes.charSummaries[idx]?.stats.subRolls.spd ?? 0;
+
+      for (let r = 0; r <= maxSpdRoll; r++) {
+        // rロールちょうどの目標戦闘中速度を指定
+        const target = r === 0 ? 1 : Number((zeroSpd + r * SUB_ROLL_AVG.spd - 0.05).toFixed(2));
+        const trialSlots = bestSlots.map((s, i) =>
+          i === idx ? { ...s, targetSpdOverride: target } : s,
+        );
+        const trialRes = evalSlots(trialSlots);
+        const trialSpdRoll = trialRes.charSummaries[idx]?.stats.subRolls.spd ?? 0;
+
+        // DPAが上回るか、同点ならより少ないSPDロール（ギリギリ）を採用
+        if (
+          trialRes.partyDpa > localBestDpa ||
+          (trialRes.partyDpa === localBestDpa && trialSpdRoll < localBestSpdRoll)
+        ) {
+          localBestDpa = trialRes.partyDpa;
+          localBestTarget = target;
+          localBestSpdRoll = trialSpdRoll;
+          bestRes = trialRes;
+        }
+      }
+
+      bestSlots = bestSlots.map((s, i) =>
+        i === idx ? { ...s, targetSpdOverride: localBestTarget } : s,
+      );
+    }
+  }
+
+  const finalRes = evalSlots(bestSlots);
+  const changes = finalRes.charSummaries.map((c, idx) => ({
+    charName: c.charName,
+    beforeSpd: initialRes.charSummaries[idx]?.stats.preCombatSpd ?? 0,
+    afterSpd: c.stats.preCombatSpd,
+    beforeAct: initialRes.charSummaries[idx]?.actionCount ?? 0,
+    afterAct: c.actionCount,
+  }));
+
+  return {
+    slots: bestSlots,
+    beforeDpa,
+    afterDpa: finalRes.partyDpa,
+    changes,
+  };
+}

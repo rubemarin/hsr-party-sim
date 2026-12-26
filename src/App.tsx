@@ -23,6 +23,7 @@ import { getCharacterById } from "./data/characters";
 import { getLightConeById } from "./data/lightCones";
 import { PRESET_TEAMS } from "./data/presets";
 import { getRelicById } from "./data/relics";
+import { optimizePartySpeeds } from "./engine/optimizer";
 import { runSimulation } from "./engine/simulator";
 import type { PartySlotConfig, SavedTeam, SimSettings } from "./types/sim";
 
@@ -73,6 +74,7 @@ export default function App() {
   const [teamName, setTeamName] = useState(PRESET_TEAMS[0].name);
   const [slots, setSlots] = useState<PartySlotConfig[]>(PRESET_TEAMS[0].slots);
   const [saveToast, setSaveToast] = useState("");
+  const [speedOptToast, setSpeedOptToast] = useState("");
 
   useEffect(() => {
     try {
@@ -114,6 +116,24 @@ export default function App() {
 
   const handleChangeSlot = (index: number, next: PartySlotConfig) => {
     setSlots((prev) => prev.map((s, i) => (i === index ? next : s)));
+  };
+
+  const handleOptimizeSpeeds = () => {
+    const opt = optimizePartySpeeds({
+      slots,
+      settings,
+      getChar: getCharacterById,
+      getLc: getLightConeById,
+      getRelic: getRelicById,
+    });
+    setSlots(opt.slots);
+    const diff = opt.afterDpa - opt.beforeDpa;
+    setSpeedOptToast(
+      diff > 0
+        ? `速度最適化完了！(DPA +${diff.toLocaleString()})`
+        : "すでに最適速度です！",
+    );
+    setTimeout(() => setSpeedOptToast(""), 3500);
   };
 
   const handleLoadTeam = (team: SavedTeam) => {
@@ -270,6 +290,8 @@ export default function App() {
               fixedRollsPerStat={settings.fixedRollsPerStat}
               freeRolls={settings.freeRolls}
               onChangeSlot={handleChangeSlot}
+              onOptimizeSpeeds={handleOptimizeSpeeds}
+              speedOptToast={speedOptToast}
               autoOptimizeMains={settings.autoOptimizeMains}
               resolvedMainsList={result.charSummaries.map((c) => c.stats.resolvedMains)}
               onToggleAutoOptimizeMains={(next) =>

@@ -21,7 +21,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "whereabouts_should_dreams_rest",
     relicId: "iron_cavalry",
     planarId: "kalpagni",
-    targetSpd: 256.7,
+    targetSpd: 240.5, // 250AV 7回行動ギリギリ（7ロール節約してBreakへ）
     mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
   },
   fugue: {
@@ -35,7 +35,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "never_forget_her_flame",
     relicId: "iron_cavalry",
     planarId: "kalpagni",
-    targetSpd: 188.2,
+    targetSpd: 201.0, // 250AV 5回行動ライン
     mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
   },
   lingsha: {
@@ -51,14 +51,14 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "into_the_unreachable_veil",
     relicId: "scholar",
     planarId: "banana",
-    targetSpd: 108.6,
+    targetSpd: 120.1, // 250AV 4回行動ライン
     mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
   },
   anaxa: {
     lcId: "life_should_be_cast_to_flames",
     relicId: "genius",
     planarId: "izumo",
-    targetSpd: 135.8,
+    targetSpd: 120.5, // 250AV 3回行動ギリギリ（6ロール節約）
     mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
   },
   tribbie: {
@@ -95,7 +95,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "if_time_were_a_flower",
     relicId: "savior",
     planarId: "amphoreus",
-    targetSpd: 169.2,
+    targetSpd: 160.1, // 250AV 4回行動ギリギリ（4ロール節約）
     mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
   },
   cyrene: {
@@ -137,7 +137,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "to_evernights_stars",
     relicId: "savior",
     planarId: "bone_collection",
-    targetSpd: 137.3,
+    targetSpd: 120.5, // 250AV 3回行動ギリギリ（8ロール節約・大幅DPA増）
     mains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "hpPct" },
   },
 
@@ -146,7 +146,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "why_does_the_ocean_sing",
     relicId: "prisoner",
     planarId: "drunken_sea",
-    targetSpd: 144.6,
+    targetSpd: 160.1, // +1ロールで250AV 4回行動ライン
     mains: { body: "ehr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
   },
   kafka: {
@@ -154,7 +154,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     superimpose: 5,
     relicId: "eagle",
     planarId: "lushaka",
-    targetSpd: 162.6,
+    targetSpd: 171.0, // 鷹4セット込み 250AV 5回行動ライン
     mains: { body: "atkPct", feet: "spd", orb: "elemDmg", rope: "err" },
   },
   black_swan: {
@@ -198,7 +198,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "colors_for_tomorrow",
     relicId: "valkyrie",
     planarId: "broken_keel",
-    targetSpd: 172.5,
+    targetSpd: 160.5, // 250AV 4回行動ギリギリ（5ロール節約）
     mains: { body: "heal", feet: "spd", orb: "defPct", rope: "err" },
   },
   feiyin: {
@@ -212,14 +212,14 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "dazzling_world",
     relicId: "magical_girl",
     planarId: "stream_heaven",
-    targetSpd: 116.2,
+    targetSpd: 120.5, // +1ロールで250AV 3回行動ライン（大幅DPA増）
     mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
   },
   aventurine_summer: {
     lcId: "to_the_summer_of_splashing_waves",
     relicId: "magical_girl",
     planarId: "punklorde",
-    targetSpd: 226.4,
+    targetSpd: 200.5, // 250AV 5回行動ギリギリ（12ロール節約・大幅DPA増）
     mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
   },
 
@@ -263,7 +263,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "uncrowned_coronation",
     relicId: "scholar",
     planarId: "space_lab",
-    targetSpd: 168.1,
+    targetSpd: 170.5, // +1ロールで250AV 5回行動ライン
     mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
   },
   gilgamesh: {
@@ -298,7 +298,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "brighter_than_the_sun",
     relicId: "heretic",
     planarId: "stream_heaven",
-    targetSpd: 106.6,
+    targetSpd: 102.0, // 低速維持（2ロール節約）
     mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
   },
   acheron: {
