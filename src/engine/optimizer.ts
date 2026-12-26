@@ -43,10 +43,11 @@ export function optimizePartySpeeds(params: {
   }));
   let bestRes = evalSlots(bestSlots);
 
-  // 2パスの座標探索（各スロットのSPDロール 0〜min(22, freeRolls) を全探索）
+  // 座標探索（1パスで誰も改善しなくなる＝収束するまで最大6パス実行）
   const maxSpdRoll = Math.min(22, settings.freeRolls);
 
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 6; pass++) {
+    let improvedInPass = false;
     for (let idx = 0; idx < bestSlots.length; idx++) {
       // 手動指定があるスロットは尊重してスキップ
       if (
@@ -64,7 +65,8 @@ export function optimizePartySpeeds(params: {
       const zeroRes = evalSlots(zeroSlots);
       const zeroSpd = zeroRes.charSummaries[idx]?.stats.spd ?? 100;
 
-      let localBestTarget = bestSlots[idx].targetSpdOverride;
+      const prevTarget = bestSlots[idx].targetSpdOverride;
+      let localBestTarget = prevTarget;
       let localBestDpa = bestRes.partyDpa;
       let localBestSpdRoll = bestRes.charSummaries[idx]?.stats.subRolls.spd ?? 0;
 
@@ -89,10 +91,14 @@ export function optimizePartySpeeds(params: {
         }
       }
 
-      bestSlots = bestSlots.map((s, i) =>
-        i === idx ? { ...s, targetSpdOverride: localBestTarget } : s,
-      );
+      if (localBestTarget !== prevTarget) {
+        improvedInPass = true;
+        bestSlots = bestSlots.map((s, i) =>
+          i === idx ? { ...s, targetSpdOverride: localBestTarget } : s,
+        );
+      }
     }
+    if (!improvedInPass) break;
   }
 
   const finalRes = evalSlots(bestSlots);
