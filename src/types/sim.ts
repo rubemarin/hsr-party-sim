@@ -1,0 +1,348 @@
+export type ElementType =
+  | "physical"
+  | "fire"
+  | "ice"
+  | "lightning"
+  | "wind"
+  | "quantum"
+  | "imaginary";
+
+export type PathType =
+  | "destruction"
+  | "hunt"
+  | "erudition"
+  | "harmony"
+  | "nihility"
+  | "preservation"
+  | "abundance"
+  | "remembrance"
+  | "elation";
+
+export type BodyMainStat = "cr" | "cd" | "atkPct" | "hpPct" | "defPct" | "ehr" | "heal";
+export type FeetMainStat = "spd" | "atkPct" | "hpPct" | "defPct";
+export type OrbMainStat = "elemDmg" | "atkPct" | "hpPct" | "defPct";
+export type RopeMainStat = "err" | "be" | "atkPct" | "hpPct" | "defPct";
+
+export interface RelicMains {
+  body: BodyMainStat;
+  feet: FeetMainStat;
+  orb: OrbMainStat;
+  rope: RopeMainStat;
+}
+
+export type SubStatKey =
+  | "hpFlat"
+  | "atkFlat"
+  | "defFlat"
+  | "hpPct"
+  | "atkPct"
+  | "defPct"
+  | "spd"
+  | "cr"
+  | "cd"
+  | "ehr"
+  | "res"
+  | "be";
+
+export type DamageCategory =
+  | "basic"
+  | "enhancedBasic"
+  | "skill"
+  | "enhancedSkill"
+  | "ultimate"
+  | "fua"
+  | "dot"
+  | "break"
+  | "superBreak"
+  | "additional"
+  | "memo"
+  | "elation"
+  | "technique"
+  | "trueDmg";
+
+export type ScaleStat = "atk" | "hp" | "def" | "break" | "elation";
+
+export type BuildArchetype =
+  | "critAtk"
+  | "critHp"
+  | "critDef"
+  | "superBreak"
+  | "dot"
+  | "elationAtk"
+  | "elationDef"
+  | "supportSpd"
+  | "supportHp"
+  | "supportAtk";
+
+export type ActionAIPolicy =
+  | "alwaysSkill"
+  | "spPositive"
+  | "alwaysBasic"
+  | "buffMaintain"
+  | "auto";
+
+export interface BaseStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  maxEp: number;
+}
+
+export interface StatMods {
+  hpPct?: number;
+  hpFlat?: number;
+  atkPct?: number;
+  atkFlat?: number;
+  defPct?: number;
+  defFlat?: number;
+  spdFlat?: number;
+  spdPct?: number;
+  cr?: number;
+  cd?: number;
+  be?: number; // 撃破特攻 %
+  ehr?: number; // 効果命中 %
+  effRes?: number; // 効果抵抗 %
+  err?: number; // EP回復効率 % (基礎100%に加算)
+  healBonus?: number; // 治癒量 %
+  dmgBonus?: number; // 全与ダメ %
+  categoryDmgBonus?: Partial<Record<DamageCategory, number>>;
+  breakEff?: number; // 弱点撃破効率 %
+  superBreakMult?: number; // 超撃破転換率 %
+  defIgnore?: number; // 防御無視/防御ダウン %
+  resPen?: number; // 属性耐性貫通/ダウン %
+  vuln?: number; // 被ダメUP %
+  trueDmgMult?: number; // 確定ダメージ追加倍率 %
+  elationPower?: number; // 愉悦度 %
+  elationCoeff?: number; // 愉悦係数加算
+}
+
+export interface CharacterSkillSpec {
+  label: string;
+  category: DamageCategory;
+  scaleStat: ScaleStat;
+  multiplier: number; // 1.0 = 100% (単体基準倍率)
+  blastRatio?: number; // 拡散時の隣接倍率比 (例: 0.5)
+  aoe?: boolean; // 全体攻撃か
+  bounceHits?: number; // バウンス回数
+  toughness: number; // 削靭値 (通常10, スキル20, 必殺30等)
+  epGain: number; // 基礎EP獲得
+  spDelta: number; // SP収支 (+1, -1, 0, -2, -3 等)
+  hits?: number;
+  extraDmgPct?: number;
+  extraCr?: number;
+  extraCd?: number;
+  extraDefIgnore?: number;
+  superBreakBonus?: number; // スキル固有の超撃破転換率 (%)
+  actionAdvanceSelf?: number; // 自身の行動順引き上げ (0〜100%)
+  actionAdvanceTarget?: number; // 味方(メインアタッカー)の行動順引き上げ (0〜100%)
+  actionAdvanceParty?: number; // 味方全体の行動順引き上げ (0〜100%)
+  energyToTarget?: number; // 味方へのEP配布
+  energyToParty?: number; // 味方全体へのEP配布
+  spToParty?: number; // 必殺等でSP回復
+  triggersDotDetonate?: number; // 持続ダメージ起爆率 (例: 0.75)
+  triggersElationTime?: boolean; // アッハタイム発動
+}
+
+export interface CharacterDef {
+  id: string;
+  name: string;
+  element: ElementType;
+  path: PathType;
+  rarity: 4 | 5;
+  releaseOrder: number; // 新しいキャラほど大きい数値
+  archetype: BuildArchetype;
+  base: BaseStats;
+  targetSpd?: number; // サブステ自動最適化時の目標速度
+  defaultMains: RelicMains;
+  defaultAI: ActionAIPolicy;
+  /** トレース・パッシブの常時自己ステ */
+  selfMods: StatMods;
+  /** パーティ全体またはメインアタッカーへの常時/高稼働バフ・敵デバフ */
+  teamBuffs?: StatMods;
+  /** メインアタッカー（スロット0）限定バフ（サンデー/花火/ケリュドラ等） */
+  carryBuffs?: StatMods;
+  /** 凸効果（E1〜E6の累積追加ステ・倍率補正） */
+  eidolons?: {
+    e1?: { self?: StatMods; team?: StatMods; carry?: StatMods; dmgMult?: number; note: string };
+    e2?: { self?: StatMods; team?: StatMods; carry?: StatMods; dmgMult?: number; note: string };
+    e4?: { self?: StatMods; team?: StatMods; carry?: StatMods; dmgMult?: number; note: string };
+    e6?: { self?: StatMods; team?: StatMods; carry?: StatMods; dmgMult?: number; note: string };
+  };
+  /** 基本行動定義 */
+  technique?: CharacterSkillSpec;
+  basic: CharacterSkillSpec;
+  skill: CharacterSkillSpec;
+  enhancedSkill?: CharacterSkillSpec;
+  ultimate: CharacterSkillSpec;
+  /** 追加攻撃 / 召喚物 / 精霊スキル / 付加ダメのトリガー定義 */
+  fua?: {
+    spec: CharacterSkillSpec;
+    trigger:
+      | "onOwnTurn"
+      | "onAllyAction"
+      | "onAllyUltimate"
+      | "onEnemyHit"
+      | "periodicAv"
+      | "everyNActions";
+    everyN?: number; // N回ごとに発動
+    periodicAv?: number; // 固定AVごと（神君・龍霊・精霊等）
+    maxPerCycle?: number;
+  };
+  /** 付加ダメージ（味方攻撃ごとに追加発生：トリビー・ロビン・ヒアンシー餅・爻光等） */
+  additionalPerAllyAction?: CharacterSkillSpec;
+  /** 持続ダメージ（敵ターン開始時に発生） */
+  dotSpec?: {
+    label: string;
+    multiplier: number; // ATK倍率
+    stacks?: number;
+    defIgnore?: number;
+  };
+  /** 愉悦・アッハタイム固有スペック */
+  elationSpec?: {
+    baseElationPower: number;
+    elationCoeff: number;
+    laughAvg: number;
+    ahaTimeMultiplier: number;
+  };
+  /** 必殺技後に強化スキル/強化通常を何回撃てるか */
+  enhancedChargesOnUlt?: number;
+  /** 戦闘開始時EP率（デフォルト0.5） */
+  startEpRatio?: number;
+  /** 特殊EP制（黄泉/キャストリス/ファイノン等：行動回数で必殺貯まる） */
+  specialUltStacks?: number;
+  /** 味方行動で特殊スタックが貯まるか */
+  gainStackOnAllyAction?: number;
+  /** キャラ解説メモ */
+  notes?: string;
+}
+
+export interface LightConeDef {
+  id: string;
+  name: string;
+  path: PathType;
+  rarity: 4 | 5;
+  baseHp: number;
+  baseAtk: number;
+  baseDef: number;
+  /** S1基準の自己効果 */
+  selfMods: StatMods;
+  /** S1基準のパーティバフ・敵デバフ */
+  teamBuffs?: StatMods;
+  /** 重畳ランク(S1→S5)で何倍になるか（デフォルト: S5で1.67倍相当の線形補間） */
+  superimposeScale?: number;
+  /** 行動時EP回復など */
+  epOnAction?: number;
+  epOnStart?: number;
+  spOnUlt?: number;
+  notes?: string;
+}
+
+export interface RelicSetDef {
+  id: string;
+  name: string;
+  kind: "cavern" | "planar";
+  selfMods: StatMods;
+  teamBuffs?: StatMods;
+  /** 必殺技使用時の行動順引き上げ（鷹4セット: 25%） */
+  actionAdvanceOnUlt?: number;
+  /** 戦闘開始時の行動順引き上げ（ウェンワーク: 40%） */
+  actionAdvanceOnStart?: number;
+  /** スロット0へのATKバフ（ルサカ: 12%） */
+  firstSlotAtkPct?: number;
+  notes?: string;
+}
+
+export interface PartySlotConfig {
+  charId: string;
+  eidolon: number; // 0〜6
+  lcId: string;
+  superimpose: number; // 1〜5
+  relicId: string;
+  planarId: string;
+  mains: RelicMains;
+  aiPolicy: ActionAIPolicy;
+  targetSpdOverride?: number; // 0または未指定なら自動
+}
+
+export interface SimSettings {
+  totalAv: number; // デフォルト 250 (裏庭2R)
+  enemyCount: number; // 1〜5 (デフォルト 1)
+  enemyLevel: number; // デフォルト 90
+  enemySpd: number; // デフォルト 160
+  enemyBaseRes: number; // デフォルト 0 (弱点一致想定) / 20 (非弱点)
+  enemyToughness: number; // デフォルト 300
+  fixedRollsPerStat: number; // デフォルト 2 (固定2×11)
+  freeRolls: number; // デフォルト 26
+  autoOptimizeMains: boolean;
+  startSp: number; // デフォルト 3
+  maxSp: number; // デフォルト 5
+}
+
+export interface TimelineEvent {
+  av: number;
+  round: number; // 0R (0-150), 1R (150-250), 2R (250-350)...
+  actorSlot: number; // 0-3, -1 = 敵, -2 = アッハタイム
+  actorName: string;
+  actionLabel: string;
+  category: DamageCategory | "enemy" | "buff";
+  damage: number;
+  spAfter: number;
+  epAfter: number;
+  enemyBroken: boolean;
+}
+
+export interface ComputedCharStats {
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  cr: number;
+  cd: number;
+  dmgBonus: number;
+  be: number;
+  ehr: number;
+  err: number;
+  breakEff: number;
+  superBreakMult: number;
+  elationPower: number;
+  subRolls: Partial<Record<SubStatKey, number>>;
+  resolvedMains: RelicMains;
+}
+
+export interface CharSimSummary {
+  slotIndex: number;
+  charId: string;
+  charName: string;
+  element: ElementType;
+  totalDamage: number;
+  dpa: number;
+  sharePct: number;
+  actionCount: number;
+  ultCount: number;
+  breakdown: Partial<Record<DamageCategory, number>>;
+  stats: ComputedCharStats;
+}
+
+export interface SimResult {
+  totalDamage: number;
+  totalAv: number;
+  partyDpa: number;
+  charSummaries: CharSimSummary[];
+  timeline: TimelineEvent[];
+  spGenerated: number;
+  spConsumed: number;
+  breakCount: number;
+  warnings: string[];
+}
+
+export interface SavedTeam {
+  id: string;
+  name: string;
+  category?: "uraniwa2r" | "custom";
+  sheetRefDpa?: number; // スプレッドシート記載の参考DPA
+  asagiUrl?: string;
+  updatedAt?: string;
+  slots: PartySlotConfig[];
+  notes?: string;
+}

@@ -1,0 +1,373 @@
+import type {
+  CharacterDef,
+  ComputedCharStats,
+  LightConeDef,
+  PartySlotConfig,
+  RelicMains,
+  RelicSetDef,
+  SimSettings,
+  StatMods,
+  SubStatKey,
+} from "../types/sim";
+import {
+  FIXED_SUB_KEYS,
+  HANDS_ATK_FLAT,
+  HEAD_HP_FLAT,
+  MAIN_STAT_VALUES,
+  SUB_ROLL_AVG,
+} from "./constants";
+
+export function mergeStatMods(list: (StatMods | undefined)[]): StatMods {
+  const out: StatMods = { categoryDmgBonus: {} };
+  for (const m of list) {
+    if (!m) continue;
+    out.hpPct = (out.hpPct ?? 0) + (m.hpPct ?? 0);
+    out.hpFlat = (out.hpFlat ?? 0) + (m.hpFlat ?? 0);
+    out.atkPct = (out.atkPct ?? 0) + (m.atkPct ?? 0);
+    out.atkFlat = (out.atkFlat ?? 0) + (m.atkFlat ?? 0);
+    out.defPct = (out.defPct ?? 0) + (m.defPct ?? 0);
+    out.defFlat = (out.defFlat ?? 0) + (m.defFlat ?? 0);
+    out.spdFlat = (out.spdFlat ?? 0) + (m.spdFlat ?? 0);
+    out.spdPct = (out.spdPct ?? 0) + (m.spdPct ?? 0);
+    out.cr = (out.cr ?? 0) + (m.cr ?? 0);
+    out.cd = (out.cd ?? 0) + (m.cd ?? 0);
+    out.be = (out.be ?? 0) + (m.be ?? 0);
+    out.ehr = (out.ehr ?? 0) + (m.ehr ?? 0);
+    out.effRes = (out.effRes ?? 0) + (m.effRes ?? 0);
+    out.err = (out.err ?? 0) + (m.err ?? 0);
+    out.healBonus = (out.healBonus ?? 0) + (m.healBonus ?? 0);
+    out.dmgBonus = (out.dmgBonus ?? 0) + (m.dmgBonus ?? 0);
+    out.breakEff = (out.breakEff ?? 0) + (m.breakEff ?? 0);
+    out.superBreakMult = (out.superBreakMult ?? 0) + (m.superBreakMult ?? 0);
+    out.defIgnore = (out.defIgnore ?? 0) + (m.defIgnore ?? 0);
+    out.resPen = (out.resPen ?? 0) + (m.resPen ?? 0);
+    out.vuln = (out.vuln ?? 0) + (m.vuln ?? 0);
+    out.trueDmgMult = (out.trueDmgMult ?? 0) + (m.trueDmgMult ?? 0);
+    out.elationPower = (out.elationPower ?? 0) + (m.elationPower ?? 0);
+    out.elationCoeff = (out.elationCoeff ?? 0) + (m.elationCoeff ?? 0);
+    if (m.categoryDmgBonus) {
+      for (const [k, v] of Object.entries(m.categoryDmgBonus)) {
+        const key = k as keyof NonNullable<StatMods["categoryDmgBonus"]>;
+        out.categoryDmgBonus![key] = (out.categoryDmgBonus![key] ?? 0) + (v ?? 0);
+      }
+    }
+  }
+  return out;
+}
+
+export function scaleLcMods(mods: StatMods | undefined, superimpose: number, scale = 1.67): StatMods | undefined {
+  if (!mods) return undefined;
+  const s = Math.max(1, Math.min(5, superimpose));
+  const factor = 1 + ((scale - 1) * (s - 1)) / 4;
+  const out: StatMods = {};
+  for (const [k, v] of Object.entries(mods)) {
+    if (typeof v === "number") {
+      (out as Record<string, number>)[k] = v * factor;
+    } else if (k === "categoryDmgBonus" && v && typeof v === "object") {
+      const cat: Record<string, number> = {};
+      for (const [ck, cv] of Object.entries(v)) {
+        if (typeof cv === "number") cat[ck] = cv * factor;
+      }
+      out.categoryDmgBonus = cat;
+    }
+  }
+  return out;
+}
+
+export function getEidolonMods(char: CharacterDef, eidolon: number): {
+  self: StatMods;
+  team: StatMods;
+  carry: StatMods;
+  dmgMult: number;
+} {
+  const selfList: (StatMods | undefined)[] = [];
+  const teamList: (StatMods | undefined)[] = [];
+  const carryList: (StatMods | undefined)[] = [];
+  let dmgMult = 1.0;
+
+  if (char.eidolons) {
+    if (eidolon >= 1 && char.eidolons.e1) {
+      selfList.push(char.eidolons.e1.self);
+      teamList.push(char.eidolons.e1.team);
+      carryList.push(char.eidolons.e1.carry);
+      if (char.eidolons.e1.dmgMult) dmgMult *= char.eidolons.e1.dmgMult;
+    }
+    if (eidolon >= 2 && char.eidolons.e2) {
+      selfList.push(char.eidolons.e2.self);
+      teamList.push(char.eidolons.e2.team);
+      carryList.push(char.eidolons.e2.carry);
+      if (char.eidolons.e2.dmgMult) dmgMult *= char.eidolons.e2.dmgMult;
+    }
+    if (eidolon >= 4 && char.eidolons.e4) {
+      selfList.push(char.eidolons.e4.self);
+      teamList.push(char.eidolons.e4.team);
+      carryList.push(char.eidolons.e4.carry);
+      if (char.eidolons.e4.dmgMult) dmgMult *= char.eidolons.e4.dmgMult;
+    }
+    if (eidolon >= 6 && char.eidolons.e6) {
+      selfList.push(char.eidolons.e6.self);
+      teamList.push(char.eidolons.e6.team);
+      carryList.push(char.eidolons.e6.carry);
+      if (char.eidolons.e6.dmgMult) dmgMult *= char.eidolons.e6.dmgMult;
+    }
+  }
+  // E3 / E5 軌跡Lv+2相当の標準補正（キャラ固有定義がなくても自然な凸伸びを再現）
+  if (eidolon >= 3) dmgMult *= 1.06;
+  if (eidolon >= 5) dmgMult *= 1.06;
+
+  return {
+    self: mergeStatMods(selfList),
+    team: mergeStatMods(teamList),
+    carry: mergeStatMods(carryList),
+    dmgMult,
+  };
+}
+
+function getMainMods(mains: RelicMains): StatMods {
+  const m: StatMods = {
+    hpFlat: HEAD_HP_FLAT,
+    atkFlat: HANDS_ATK_FLAT,
+  };
+  // Body
+  if (mains.body === "cr") m.cr = (m.cr ?? 0) + MAIN_STAT_VALUES.body.cr;
+  if (mains.body === "cd") m.cd = (m.cd ?? 0) + MAIN_STAT_VALUES.body.cd;
+  if (mains.body === "atkPct") m.atkPct = (m.atkPct ?? 0) + MAIN_STAT_VALUES.body.atkPct;
+  if (mains.body === "hpPct") m.hpPct = (m.hpPct ?? 0) + MAIN_STAT_VALUES.body.hpPct;
+  if (mains.body === "defPct") m.defPct = (m.defPct ?? 0) + MAIN_STAT_VALUES.body.defPct;
+  if (mains.body === "ehr") m.ehr = (m.ehr ?? 0) + MAIN_STAT_VALUES.body.ehr;
+  if (mains.body === "heal") m.healBonus = (m.healBonus ?? 0) + MAIN_STAT_VALUES.body.heal;
+  // Feet
+  if (mains.feet === "spd") m.spdFlat = (m.spdFlat ?? 0) + MAIN_STAT_VALUES.feet.spd;
+  if (mains.feet === "atkPct") m.atkPct = (m.atkPct ?? 0) + MAIN_STAT_VALUES.feet.atkPct;
+  if (mains.feet === "hpPct") m.hpPct = (m.hpPct ?? 0) + MAIN_STAT_VALUES.feet.hpPct;
+  if (mains.feet === "defPct") m.defPct = (m.defPct ?? 0) + MAIN_STAT_VALUES.feet.defPct;
+  // Orb
+  if (mains.orb === "elemDmg") m.dmgBonus = (m.dmgBonus ?? 0) + MAIN_STAT_VALUES.orb.elemDmg;
+  if (mains.orb === "atkPct") m.atkPct = (m.atkPct ?? 0) + MAIN_STAT_VALUES.orb.atkPct;
+  if (mains.orb === "hpPct") m.hpPct = (m.hpPct ?? 0) + MAIN_STAT_VALUES.orb.hpPct;
+  if (mains.orb === "defPct") m.defPct = (m.defPct ?? 0) + MAIN_STAT_VALUES.orb.defPct;
+  // Rope
+  if (mains.rope === "err") m.err = (m.err ?? 0) + MAIN_STAT_VALUES.rope.err;
+  if (mains.rope === "be") m.be = (m.be ?? 0) + MAIN_STAT_VALUES.rope.be;
+  if (mains.rope === "atkPct") m.atkPct = (m.atkPct ?? 0) + MAIN_STAT_VALUES.rope.atkPct;
+  if (mains.rope === "hpPct") m.hpPct = (m.hpPct ?? 0) + MAIN_STAT_VALUES.rope.hpPct;
+  if (mains.rope === "defPct") m.defPct = (m.defPct ?? 0) + MAIN_STAT_VALUES.rope.defPct;
+  return m;
+}
+
+/** 各サブステの最大ロール上限（6部位 × 最大6 - メイン重複部位 × 6） */
+function maxRollsForSub(key: SubStatKey, mains: RelicMains): number {
+  let blocked = 0;
+  if (key === "hpFlat") blocked += 1; // 頭
+  if (key === "atkFlat") blocked += 1; // 手
+  if (mains.body === key) blocked += 1;
+  if (mains.feet === key) blocked += 1;
+  if (mains.orb === key) blocked += 1;
+  if (mains.rope === key) blocked += 1;
+  return Math.max(0, (6 - blocked) * 5);
+}
+
+/**
+ * サブステ自動配分（固定ロール2×11 + 自由ロール26）
+ * 速度目標があれば先に満たし、残りをビルド種別に応じて最適配分する。
+ */
+export function computeCharStats(params: {
+  slotIndex: number;
+  slot: PartySlotConfig;
+  char: CharacterDef;
+  lc: LightConeDef;
+  relic: RelicSetDef;
+  planar: RelicSetDef;
+  partyMods: StatMods;
+  settings: SimSettings;
+}): { stats: ComputedCharStats; allMods: StatMods; eidolonDmgMult: number } {
+  const { slot, char, lc, relic, planar, partyMods, settings } = params;
+
+  const resolvedMains: RelicMains = settings.autoOptimizeMains
+    ? { ...char.defaultMains }
+    : { ...slot.mains };
+
+  const baseHp = char.base.hp + lc.baseHp;
+  const baseAtk = char.base.atk + lc.baseAtk;
+  const baseDef = char.base.def + lc.baseDef;
+  const baseSpd = char.base.spd;
+
+  const lcSelf = scaleLcMods(lc.selfMods, slot.superimpose, lc.superimposeScale);
+  const eid = getEidolonMods(char, slot.eidolon);
+  const mainMods = getMainMods(resolvedMains);
+
+  const preSubMods = mergeStatMods([
+    char.selfMods,
+    lcSelf,
+    relic.selfMods,
+    planar.selfMods,
+    eid.self,
+    mainMods,
+    partyMods,
+  ]);
+
+  // 1. 固定ロール（速度除く11種）
+  const subRolls: Partial<Record<SubStatKey, number>> = {};
+  for (const k of FIXED_SUB_KEYS) {
+    subRolls[k] = settings.fixedRollsPerStat;
+  }
+  subRolls.spd = 0;
+
+  // 2. 自由ロール配分
+  let free = Math.max(0, settings.freeRolls);
+
+  // 目標速度（オーバーライド優先、なければキャラ規定値）
+  const targetSpd =
+    slot.targetSpdOverride && slot.targetSpdOverride > 0
+      ? slot.targetSpdOverride
+      : (char.targetSpd ?? 0);
+
+  const currentSpdNoSub =
+    baseSpd * (1 + (preSubMods.spdPct ?? 0) / 100) + (preSubMods.spdFlat ?? 0);
+
+  if (targetSpd > currentSpdNoSub && free > 0) {
+    const needed = Math.ceil((targetSpd - currentSpdNoSub) / SUB_ROLL_AVG.spd);
+    const maxSpd = maxRollsForSub("spd", resolvedMains);
+    const alloc = Math.min(free, needed, maxSpd);
+    subRolls.spd = (subRolls.spd ?? 0) + alloc;
+    free -= alloc;
+  }
+
+  // 残りの自由ロールをアーキタイプ別に最適配分（1ロールずつ限界効用最大化）
+  const addSub = (k: SubStatKey) => {
+    subRolls[k] = (subRolls[k] ?? 0) + 1;
+  };
+
+  const getCurrentStats = () => {
+    const hpPct = (preSubMods.hpPct ?? 0) + (subRolls.hpPct ?? 0) * SUB_ROLL_AVG.hpPct;
+    const hpFlat = (preSubMods.hpFlat ?? 0) + (subRolls.hpFlat ?? 0) * SUB_ROLL_AVG.hpFlat;
+    const atkPct = (preSubMods.atkPct ?? 0) + (subRolls.atkPct ?? 0) * SUB_ROLL_AVG.atkPct;
+    const atkFlat = (preSubMods.atkFlat ?? 0) + (subRolls.atkFlat ?? 0) * SUB_ROLL_AVG.atkFlat;
+    const defPct = (preSubMods.defPct ?? 0) + (subRolls.defPct ?? 0) * SUB_ROLL_AVG.defPct;
+    const defFlat = (preSubMods.defFlat ?? 0) + (subRolls.defFlat ?? 0) * SUB_ROLL_AVG.defFlat;
+    const cr = 5 + (preSubMods.cr ?? 0) + (subRolls.cr ?? 0) * SUB_ROLL_AVG.cr;
+    const cd = 50 + (preSubMods.cd ?? 0) + (subRolls.cd ?? 0) * SUB_ROLL_AVG.cd;
+    const be = (preSubMods.be ?? 0) + (subRolls.be ?? 0) * SUB_ROLL_AVG.be;
+    const ehr = (preSubMods.ehr ?? 0) + (subRolls.ehr ?? 0) * SUB_ROLL_AVG.ehr;
+    return {
+      hp: baseHp * (1 + hpPct / 100) + hpFlat,
+      atk: baseAtk * (1 + atkPct / 100) + atkFlat,
+      def: baseDef * (1 + defPct / 100) + defFlat,
+      cr,
+      cd,
+      be,
+      ehr,
+    };
+  };
+
+  while (free > 0) {
+    let bestKey: SubStatKey | null = null;
+    const arch = char.archetype;
+
+    if (arch === "superBreak") {
+      // 撃破特攻最優先 → 速度 → 攻撃%
+      const order: SubStatKey[] = ["be", "spd", "atkPct", "hpPct"];
+      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+    } else if (arch === "dot") {
+      const cur = getCurrentStats();
+      if (cur.ehr < 120 && (subRolls.ehr ?? 0) < maxRollsForSub("ehr", resolvedMains)) {
+        bestKey = "ehr";
+      } else {
+        const order: SubStatKey[] = ["atkPct", "spd", "ehr", "hpPct"];
+        bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+      }
+    } else if (arch === "supportSpd") {
+      const order: SubStatKey[] = ["spd", "cd", "hpPct", "defPct"];
+      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+    } else if (arch === "supportHp") {
+      const order: SubStatKey[] = ["hpPct", "spd", "cd", "cr"];
+      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+    } else if (arch === "supportAtk") {
+      const order: SubStatKey[] = ["atkPct", "spd", "hpPct", "defPct"];
+      bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+    } else {
+      // 会心アタッカー（ATK / HP / DEF / 愉悦）: 期待ダメージ (mainStat * critMult) の限界増分が最大のサブステを選ぶ
+      const scaleKey: SubStatKey =
+        arch === "critHp" ? "hpPct" : arch === "critDef" || arch === "elationDef" ? "defPct" : "atkPct";
+      const candidates: SubStatKey[] = ["cr", "cd", scaleKey];
+      let bestGain = -1;
+      for (const k of candidates) {
+        if ((subRolls[k] ?? 0) >= maxRollsForSub(k, resolvedMains)) continue;
+        const cur = getCurrentStats();
+        const baseMain = scaleKey === "hpPct" ? cur.hp : scaleKey === "defPct" ? cur.def : cur.atk;
+        const baseCrit = 1 + (Math.min(100, cur.cr) / 100) * (cur.cd / 100);
+        const curScore = baseMain * baseCrit;
+
+        let nextMain = baseMain;
+        let nextCr = cur.cr;
+        let nextCd = cur.cd;
+        if (k === "cr") nextCr += SUB_ROLL_AVG.cr;
+        if (k === "cd") nextCd += SUB_ROLL_AVG.cd;
+        if (k === "hpPct") nextMain += (baseHp * SUB_ROLL_AVG.hpPct) / 100;
+        if (k === "atkPct") nextMain += (baseAtk * SUB_ROLL_AVG.atkPct) / 100;
+        if (k === "defPct") nextMain += (baseDef * SUB_ROLL_AVG.defPct) / 100;
+
+        const nextCrit = 1 + (Math.min(100, nextCr) / 100) * (nextCd / 100);
+        const gain = nextMain * nextCrit - curScore;
+        if (gain > bestGain) {
+          bestGain = gain;
+          bestKey = k;
+        }
+      }
+      if (!bestKey) {
+        const fallback: SubStatKey[] = ["spd", "atkFlat", "hpPct"];
+        bestKey = fallback.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
+      }
+    }
+
+    if (!bestKey) break;
+    addSub(bestKey);
+    free -= 1;
+  }
+
+  // 最終ステータス集計
+  const subMods: StatMods = {
+    hpFlat: (subRolls.hpFlat ?? 0) * SUB_ROLL_AVG.hpFlat,
+    atkFlat: (subRolls.atkFlat ?? 0) * SUB_ROLL_AVG.atkFlat,
+    defFlat: (subRolls.defFlat ?? 0) * SUB_ROLL_AVG.defFlat,
+    hpPct: (subRolls.hpPct ?? 0) * SUB_ROLL_AVG.hpPct,
+    atkPct: (subRolls.atkPct ?? 0) * SUB_ROLL_AVG.atkPct,
+    defPct: (subRolls.defPct ?? 0) * SUB_ROLL_AVG.defPct,
+    spdFlat: (subRolls.spd ?? 0) * SUB_ROLL_AVG.spd,
+    cr: (subRolls.cr ?? 0) * SUB_ROLL_AVG.cr,
+    cd: (subRolls.cd ?? 0) * SUB_ROLL_AVG.cd,
+    ehr: (subRolls.ehr ?? 0) * SUB_ROLL_AVG.ehr,
+    effRes: (subRolls.res ?? 0) * SUB_ROLL_AVG.res,
+    be: (subRolls.be ?? 0) * SUB_ROLL_AVG.be,
+  };
+
+  const allMods = mergeStatMods([preSubMods, subMods]);
+
+  const finalHp = baseHp * (1 + (allMods.hpPct ?? 0) / 100) + (allMods.hpFlat ?? 0);
+  const finalAtk = baseAtk * (1 + (allMods.atkPct ?? 0) / 100) + (allMods.atkFlat ?? 0);
+  const finalDef = baseDef * (1 + (allMods.defPct ?? 0) / 100) + (allMods.defFlat ?? 0);
+  const finalSpd = Math.max(
+    50,
+    baseSpd * (1 + (allMods.spdPct ?? 0) / 100) + (allMods.spdFlat ?? 0),
+  );
+
+  const stats: ComputedCharStats = {
+    hp: finalHp,
+    atk: finalAtk,
+    def: finalDef,
+    spd: finalSpd,
+    cr: Math.min(100, 5 + (allMods.cr ?? 0)),
+    cd: 50 + (allMods.cd ?? 0),
+    dmgBonus: allMods.dmgBonus ?? 0,
+    be: allMods.be ?? 0,
+    ehr: allMods.ehr ?? 0,
+    err: 100 + (allMods.err ?? 0),
+    breakEff: allMods.breakEff ?? 0,
+    superBreakMult: allMods.superBreakMult ?? 0,
+    elationPower: (char.elationSpec?.baseElationPower ?? 0) + (allMods.elationPower ?? 0),
+    subRolls,
+    resolvedMains,
+  };
+
+  return { stats, allMods, eidolonDmgMult: eid.dmgMult };
+}
