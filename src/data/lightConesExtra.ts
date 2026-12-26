@@ -118,10 +118,13 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "baseAtk": 582,
     "baseDef": 397,
     "selfMods": {
-      "hpPct": 30,
+      "hpPct": 30
+    },
+    "teamBuffs": {
       "spdPct": 20
     },
-    "notes": "装備キャラの最大HP+30%。装備キャラが必殺技を発動した後、味方のSPを1回復する。戦闘に入る時、装備キャラの行動順を30%早め、装備キャラに「新たな歌声」を付与、2ターン継続。"
+    "spOnUlt": 1,
+    "notes": "装備キャラの最大HP+30%。必殺技後味方SP+1。戦闘開始時行動順30%前進＆2T味方全体速度+20%。"
   },
   {
     "id": "lc_23043",
@@ -379,7 +382,10 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "selfMods": {
       "atkPct": 24
     },
-    "notes": "装備キャラの攻撃力+24%。装備キャラが攻撃を行った後、異なる敵に攻撃が命中するごとにEPを3.0回復する。1回の攻撃で、この効果を通して最大で3回EPを回復できる。装備キャラが必"
+    "teamBuffs": {
+      "spdFlat": 12
+    },
+    "notes": "装備キャラの攻撃力+24%。攻撃命中時EP回復。必殺技発動後、味方全体の速度+12（1T）。"
   },
   {
     "id": "lc_23007",

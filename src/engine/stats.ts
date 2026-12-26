@@ -189,16 +189,20 @@ export function computeCharStats(params: {
   const baseHp = char.base.hp + lc.baseHp;
   const baseAtk = char.base.atk + lc.baseAtk;
   const baseDef = char.base.def + lc.baseDef;
-  const baseSpd = char.base.spd;
-
   const lcSelf = scaleLcMods(lc.selfMods, slot.superimpose, lc.superimposeScale);
+  // 基礎速度+12系光円錐（アグライア餅・ファイノン餅・星神アッハ餅）は基礎速度そのものに加算する
+  const lcBaseSpdBonus = lcSelf?.spdFlat ?? 0;
+  const baseSpd = char.base.spd + lcBaseSpdBonus;
+  const lcSelfNoBaseSpd: StatMods | undefined = lcSelf
+    ? { ...lcSelf, spdFlat: 0 }
+    : undefined;
   const eid = getEidolonMods(char, slot.eidolon);
   const mainMods = getMainMods(resolvedMains);
 
   const preSubMods = mergeStatMods([
     char.traceSpd ? { spdFlat: char.traceSpd } : undefined,
     char.selfMods,
-    lcSelf,
+    lcSelfNoBaseSpd,
     relic.selfMods,
     planar.selfMods,
     eid.self,
@@ -382,7 +386,6 @@ export function computeCharStats(params: {
     (lcSelf?.spdPct ?? 0) + relicPreCombatSpdPct + (planar.selfMods.spdPct ?? 0);
   const preCombatSpdFlat =
     (char.traceSpd ?? 0) +
-    (lcSelf?.spdFlat ?? 0) +
     (mainMods.spdFlat ?? 0) +
     (subMods.spdFlat ?? 0);
   const preCombatSpd = Math.max(
