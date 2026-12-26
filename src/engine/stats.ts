@@ -285,7 +285,11 @@ export function computeCharStats(params: {
         bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
       }
     } else if (arch === "supportSpd") {
-      const order: SubStatKey[] = ["spd", "cd", "hpPct", "defPct"];
+      // 目標速度は既に達成済みなので、残りは会心ダメ（サンデー/花火バフ参照）やHP%（フォフォ回復参照）へ配分
+      const order: SubStatKey[] =
+        char.id === "huohuo"
+          ? ["hpPct", "res", "defPct", "spd"]
+          : ["cd", "hpPct", "defPct", "res"];
       bestKey = order.find((k) => (subRolls[k] ?? 0) < maxRollsForSub(k, resolvedMains)) ?? null;
     } else if (arch === "supportHp") {
       const order: SubStatKey[] = ["hpPct", "spd", "cd", "cr"];

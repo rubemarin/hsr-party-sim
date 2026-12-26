@@ -407,7 +407,7 @@ export const ROSTER_B: CharacterDef[] = [
     targetSpd: 145,
     defaultMains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
     defaultAI: "alwaysSkill",
-    selfMods: { cr: 26, cd: 60, atkPct: 35, elationPower: 65 },
+    selfMods: { cr: 26, cd: 60, atkPct: 35, spdPct: 30, elationPower: 65 }, // 必殺で速度+30%(4T)
     elationSpec: {
       baseElationPower: 75,
       elationCoeff: 2.35,

@@ -4,6 +4,28 @@ import { NANOKA_CHAR_OVERRIDES } from "../nanokaOverrides";
 import { ROSTER_A } from "./rosterA";
 import { ROSTER_B } from "./rosterB";
 
+/** nanoka.cc v4.8.51 ステータスボーナス小軌跡（SpeedDelta） */
+const TRACE_SPD_MAP: Record<string, number> = {
+  dahlia: 5,
+  danheng_terravox: 5,
+  hyacine: 14,
+  fugue: 14,
+  firefly: 5,
+  the_herta: 5,
+  phainon: 5,
+  mydei: 5,
+  robin_summer: 14,
+  cyrene: 9,
+  hysilens: 14,
+  silverwolf_999: 9,
+  feiyin: 5,
+  yaoguang: 9,
+  aeon_aha: 5,
+  aventurine_summer: 9,
+  huohuo: 5,
+  pearl: 9,
+};
+
 const MERGED_CHARACTERS: CharacterDef[] = [...ROSTER_A, ...ROSTER_B].map((c) => {
   const ov = NANOKA_CHAR_OVERRIDES[c.id];
   const build = CHAR_DEFAULT_BUILDS[c.id];
@@ -19,6 +41,7 @@ const MERGED_CHARACTERS: CharacterDef[] = [...ROSTER_A, ...ROSTER_B].map((c) => 
           maxEp: ov.maxEp && ov.maxEp >= 80 ? ov.maxEp : c.base.maxEp,
         }
       : c.base,
+    traceSpd: TRACE_SPD_MAP[c.id] ?? c.traceSpd,
     targetSpd: build?.targetSpd ?? c.targetSpd,
     defaultMains: build?.mains ?? c.defaultMains,
     basic:
