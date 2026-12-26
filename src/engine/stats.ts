@@ -197,6 +197,7 @@ export function computeCharStats(params: {
   const mainMods = getMainMods(resolvedMains);
 
   const preSubMods = mergeStatMods([
+    char.traceSpd ? { spdFlat: char.traceSpd } : undefined,
     char.selfMods,
     lcSelf,
     relic.selfMods,
@@ -359,11 +360,25 @@ export function computeCharStats(params: {
     baseSpd * (1 + (allMods.spdPct ?? 0) / 100) + (allMods.spdFlat ?? 0),
   );
 
+  // 戦闘前速度（ステータス画面表示用：基礎速度 + 軌跡速度 + 光円錐/遺物/オーナメントの常時速度 + 速度靴 + サブステ速度）
+  const preCombatSpdPct =
+    (lcSelf?.spdPct ?? 0) + (relic.selfMods.spdPct ?? 0) + (planar.selfMods.spdPct ?? 0);
+  const preCombatSpdFlat =
+    (char.traceSpd ?? 0) +
+    (lcSelf?.spdFlat ?? 0) +
+    (mainMods.spdFlat ?? 0) +
+    (subMods.spdFlat ?? 0);
+  const preCombatSpd = Math.max(
+    50,
+    baseSpd * (1 + preCombatSpdPct / 100) + preCombatSpdFlat,
+  );
+
   const stats: ComputedCharStats = {
     hp: finalHp,
     atk: finalAtk,
     def: finalDef,
     spd: finalSpd,
+    preCombatSpd,
     cr: Math.min(100, 5 + (allMods.cr ?? 0)),
     cd: 50 + (allMods.cd ?? 0),
     dmgBonus: allMods.dmgBonus ?? 0,

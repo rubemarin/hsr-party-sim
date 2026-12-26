@@ -11,6 +11,7 @@ export const ROSTER_A: CharacterDef[] = [
     releaseOrder: 230,
     archetype: "superBreak",
     base: { hp: 814, atk: 523, def: 776, spd: 104, maxEp: 240 },
+    traceSpd: 5,
     targetSpd: 165,
     defaultMains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
     defaultAI: "alwaysSkill",
@@ -97,6 +98,7 @@ export const ROSTER_A: CharacterDef[] = [
     releaseOrder: 270,
     archetype: "superBreak",
     base: { hp: 1125, atk: 582, def: 557, spd: 102, maxEp: 130 },
+    traceSpd: 14,
     targetSpd: 161,
     defaultMains: { body: "ehr", feet: "spd", orb: "hpPct", rope: "err" },
     defaultAI: "buffMaintain",
@@ -152,14 +154,18 @@ export const ROSTER_A: CharacterDef[] = [
     releaseOrder: 380,
     archetype: "superBreak",
     base: { hp: 1086, atk: 640, def: 509, spd: 106, maxEp: 130 },
+    traceSpd: 5,
     targetSpd: 188,
     defaultMains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
     defaultAI: "spPositive",
-    selfMods: { be: 90, breakEff: 50, spdFlat: 15 },
+    selfMods: { be: 90, breakEff: 50, spdPct: 30 }, // 昇格6軌跡：速度+30%
     teamBuffs: {
       be: 124.6,
       breakEff: 50,
       superBreakMult: 60,
+    },
+    carryBuffs: {
+      spdPct: 30, // 昇格6軌跡：舞踏パートナー（メインアタッカー）速度+30%
     },
     eidolons: {
       e1: { team: { superBreakMult: 40 }, note: "味方全体の超撃破倍率+40%" },

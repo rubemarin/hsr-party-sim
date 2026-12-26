@@ -163,7 +163,9 @@ export interface CharacterDef {
   releaseOrder: number; // 新しいキャラほど大きい数値
   archetype: BuildArchetype;
   base: BaseStats;
-  targetSpd?: number; // サブステ自動最適化時の目標速度
+  /** ステータス画面（戦闘前）に常時加算される軌跡速度ボーナス */
+  traceSpd?: number;
+  targetSpd?: number; // サブステ自動最適化時の目標速度（戦闘中基準）
   defaultMains: RelicMains;
   defaultAI: ActionAIPolicy;
   /** トレース・パッシブの常時自己ステ */
@@ -311,7 +313,8 @@ export interface ComputedCharStats {
   hp: number;
   atk: number;
   def: number;
-  spd: number;
+  spd: number; // 戦闘中速度（バフ込み）
+  preCombatSpd: number; // 戦闘前速度（ステータス画面表示）
   cr: number;
   cd: number;
   dmgBonus: number;

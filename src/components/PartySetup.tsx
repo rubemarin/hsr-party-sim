@@ -397,10 +397,17 @@ export function PartySetup({
                 )}
               </div>
 
-              {/* ⑥ Speed 表示 & 追加設定 */}
+              {/* ⑥ Speed 表示（戦闘前速度） & 追加設定 */}
               <div className="mt-auto border-t border-slate-800/80 pt-2 text-center">
-                <div className="text-xs font-bold text-slate-200">
-                  Speed {summary ? summary.stats.spd.toFixed(2) : "-"}
+                <div
+                  className="text-xs font-bold text-slate-200"
+                  title={
+                    summary
+                      ? `戦闘前速度: ${summary.stats.preCombatSpd.toFixed(2)} / 戦闘中速度: ${summary.stats.spd.toFixed(2)}`
+                      : undefined
+                  }
+                >
+                  Speed {summary ? summary.stats.preCombatSpd.toFixed(2) : "-"}
                 </div>
 
                 <button
