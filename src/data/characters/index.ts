@@ -1,6 +1,7 @@
 import type { CharacterDef } from "../../types/sim";
 import { CHAR_DEFAULT_BUILDS } from "../defaultBuilds";
 import { EXTRA_CHAR_DEFAULT_BUILDS } from "../defaultBuildsExtra";
+import { getCharReleaseRank } from "../nanokaAssets";
 import { NANOKA_CHAR_OVERRIDES } from "../nanokaOverrides";
 import { ROSTER_A } from "./rosterA";
 import { ROSTER_B } from "./rosterB";
@@ -57,8 +58,9 @@ const MERGED_CHARACTERS: CharacterDef[] = [...ROSTER_A, ...ROSTER_B, ...ROSTER_C
   };
 });
 
+// 実装順（新しいキャラが先頭＝左上）
 export const ALL_CHARACTERS: CharacterDef[] = MERGED_CHARACTERS.sort(
-  (a, b) => b.releaseOrder - a.releaseOrder,
+  (a, b) => getCharReleaseRank(a.id) - getCharReleaseRank(b.id),
 );
 
 const CHAR_MAP = new Map<string, CharacterDef>(ALL_CHARACTERS.map((c) => [c.id, c]));

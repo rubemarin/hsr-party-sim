@@ -1,5 +1,6 @@
 import type { LightConeDef } from "../types/sim";
 import { LIGHT_CONES_EXTRA } from "./lightConesExtra";
+import { getLcReleaseKey } from "./nanokaAssets";
 import { NANOKA_LC_OVERRIDES } from "./nanokaOverrides";
 
 const RAW_LIGHT_CONES: LightConeDef[] = [
@@ -545,16 +546,19 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
   },
 ];
 
-export const LIGHT_CONES: LightConeDef[] = [...RAW_LIGHT_CONES, ...LIGHT_CONES_EXTRA].map((lc) => {
-  const ov = NANOKA_LC_OVERRIDES[lc.id];
-  if (!ov) return lc;
-  return {
-    ...lc,
-    baseHp: ov.baseHp,
-    baseAtk: ov.baseAtk,
-    baseDef: ov.baseDef,
-  };
-});
+// 実装順（新しい光円錐が先頭＝左上）
+export const LIGHT_CONES: LightConeDef[] = [...RAW_LIGHT_CONES, ...LIGHT_CONES_EXTRA]
+  .map((lc) => {
+    const ov = NANOKA_LC_OVERRIDES[lc.id];
+    if (!ov) return lc;
+    return {
+      ...lc,
+      baseHp: ov.baseHp,
+      baseAtk: ov.baseAtk,
+      baseDef: ov.baseDef,
+    };
+  })
+  .sort((a, b) => getLcReleaseKey(b.id) - getLcReleaseKey(a.id));
 
 const LC_MAP = new Map<string, LightConeDef>(LIGHT_CONES.map((lc) => [lc.id, lc]));
 

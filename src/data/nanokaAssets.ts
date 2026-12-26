@@ -140,6 +140,49 @@ export const RELIC_NANOKA_FIGURES: Record<string, string> = {
   falling_star_port: "71058",
 };
 
+/** hsr.nanoka.cc/character の最新実装順（先頭＝最新） */
+const CHAR_RELEASE_ORDER_NANOKA_IDS: string[] = [
+  "1602", "1601", "8012", "1515", "1514", "1513", "1512", "1511", "1510",
+  "1509", "1508", "1507", "1506", "1505", "8010", "1504", "1503", "1502", "1501",
+  "1321", "1415", "1414", "1413", "1412", "1410", "1015", "1014", "1408", "1406",
+  "1409", "1405", "1407", "1404", "1403", "1402", "1401", "8008",
+  "1225", "1313", "1317", "1222", "1220", "1223", "1218", "1221", "1224", "1314",
+  "1310", "1315", "1309", "8006", "1304", "1301", "1308", "1312", "1306", "1307",
+  "1305", "1214", "1303", "1215", "1302", "1217", "1112", "1210", "1212", "1110",
+  "1208", "1213", "1005", "1111", "1205", "1203", "1207", "1006", "1204",
+  "8004", "8002", "1001", "1002", "1003", "1004", "1008", "1009", "1013",
+  "1101", "1102", "1103", "1104", "1105", "1106", "1107", "1108", "1109",
+  "1201", "1202", "1206", "1209", "1211",
+];
+
+const CHAR_ORDER_RANK = new Map<string, number>(
+  CHAR_RELEASE_ORDER_NANOKA_IDS.map((id, idx) => [id, idx]),
+);
+
+/** キャラの実装順ランク（小さいほど新しい） */
+export function getCharReleaseRank(charId: string): number {
+  const nid = CHAR_NANOKA_IDS[charId] ?? EXTRA_CHAR_NANOKA_IDS[charId];
+  if (!nid) return 9999;
+  return CHAR_ORDER_RANK.get(nid) ?? 9999;
+}
+
+/** 光円錐の実装順キー（大きいほど新しい：23070→23000、24xxxは同世代相当に配置） */
+export function getLcReleaseKey(lcId: string): number {
+  const nid = LC_NANOKA_IDS[lcId] ?? EXTRA_LC_NANOKA_IDS[lcId];
+  if (!nid) return 0;
+  const n = Number(nid);
+  // 24006(愉悦ヘルタ)〜24000(星神)、23070〜23000(★5限定/恒常)、22xxx(イベント★4)、21xxx(ガチャ★4)
+  if (n >= 24000) return 23000 + (n - 24000) * 10; // ヘルタショップ光円錐を登場時期付近に配置
+  return n;
+}
+
+/** 遺物・オーナメントの実装順キー（小さいほど古い、大きいほど新しい＝右下が最新） */
+export function getRelicReleaseKey(relicId: string): number {
+  if (relicId === "spd_2_2") return 99999; // 汎用2+2は右下末尾
+  const fig = RELIC_NANOKA_FIGURES[relicId] ?? EXTRA_RELIC_NANOKA_FIGURES[relicId];
+  return fig ? Number(fig) : 99998;
+}
+
 export function getNanokaCharIcon(charId: string): string | null {
   const id = CHAR_NANOKA_IDS[charId] ?? EXTRA_CHAR_NANOKA_IDS[charId];
   return id ? `https://static.nanoka.cc/assets/hsr/avatarroundicon/${id}.webp` : null;

@@ -1,4 +1,5 @@
 import type { RelicSetDef } from "../types/sim";
+import { getRelicReleaseKey } from "./nanokaAssets";
 import { RELICS_EXTRA } from "./relicsExtra";
 
 const BASE_CAVERN_RELICS: RelicSetDef[] = [
@@ -299,15 +300,16 @@ const BASE_PLANAR_ORNAMENTS: RelicSetDef[] = [
   },
 ];
 
+// 実装順（古いものが左上、最も新しいものが右下）
 export const CAVERN_RELICS: RelicSetDef[] = [
   ...BASE_CAVERN_RELICS,
   ...RELICS_EXTRA.filter((r) => r.kind === "cavern"),
-];
+].sort((a, b) => getRelicReleaseKey(a.id) - getRelicReleaseKey(b.id));
 
 export const PLANAR_ORNAMENTS: RelicSetDef[] = [
   ...BASE_PLANAR_ORNAMENTS,
   ...RELICS_EXTRA.filter((r) => r.kind === "planar"),
-];
+].sort((a, b) => getRelicReleaseKey(a.id) - getRelicReleaseKey(b.id));
 
 export const ALL_RELICS: RelicSetDef[] = [...CAVERN_RELICS, ...PLANAR_ORNAMENTS];
 
