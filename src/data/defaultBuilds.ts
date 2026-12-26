@@ -89,7 +89,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "may_rainbows_stay_in_the_sky",
     relicId: "valkyrie",
     planarId: "giant_tree",
-    targetSpd: 216.2,
+    targetSpd: 200.1,
     mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
   },
   robin_summer: {
@@ -131,7 +131,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     lcId: "make_farewells_more_beautiful",
     relicId: "poet",
     planarId: "bone_collection",
-    targetSpd: 90.0,
+    targetSpd: 0,
     mains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "hpPct" },
   },
   evernight: {

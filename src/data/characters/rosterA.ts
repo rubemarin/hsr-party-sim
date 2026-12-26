@@ -1030,10 +1030,10 @@ export const ROSTER_A: CharacterDef[] = [
     releaseOrder: 325,
     archetype: "critHp",
     base: { hp: 1629, atk: 523, def: 485, spd: 95, maxEp: 100 },
-    targetSpd: 90,
+    targetSpd: 0, // 詩人4pc（戦闘前速度95未満）維持のため速度サブステ不要
     defaultMains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "hpPct" },
     defaultAI: "alwaysSkill",
-    selfMods: { cr: 18.7, cd: 13.3, dmgBonus: 74.4 },
+    selfMods: { cr: 18.7, cd: 13.3, dmgBonus: 74.4, spdPct: 40 }, // 昇格軌跡：HP50%以上で戦闘中速度+40%
     teamBuffs: { resPen: 20, dmgBonus: 10 },
     eidolons: {
       e1: { dmgMult: 1.3, note: "死竜ブレスのダメージ+30%〜40%" },

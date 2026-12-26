@@ -297,7 +297,8 @@ export function computeCharStats(params: {
           : ["cd", "hpPct", "defPct", "res"];
       bestKey = order.find((k) => canAddFree(k)) ?? null;
     } else if (arch === "supportHp") {
-      const order: SubStatKey[] = ["hpPct", "spd", "cd", "cr"];
+      // 目標速度は既に達成済みなので、残りはHP%→会心ダメ→会心率→効果抵抗へ配分（不要な速度過剰振りを防止）
+      const order: SubStatKey[] = ["hpPct", "cd", "cr", "res", "defPct"];
       bestKey = order.find((k) => canAddFree(k)) ?? null;
     } else if (arch === "supportAtk") {
       const order: SubStatKey[] = ["atkPct", "spd", "hpPct", "defPct"];
@@ -388,6 +389,14 @@ export function computeCharStats(params: {
     50,
     baseSpd * (1 + preCombatSpdPct / 100) + preCombatSpdFlat,
   );
+
+  // 亡国の悲哀を詠う詩人4pc：戦闘前速度 95未満でCR+32%、110未満でCR+20%、110以上でCR+0%
+  if (relic.id === "poet") {
+    const poetCrLoss = preCombatSpd >= 110 ? 32 : preCombatSpd >= 95 ? 12 : 0;
+    if (poetCrLoss > 0) {
+      allMods.cr = (allMods.cr ?? 0) - poetCrLoss;
+    }
+  }
 
   const stats: ComputedCharStats = {
     hp: finalHp,
