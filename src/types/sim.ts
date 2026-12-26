@@ -337,6 +337,8 @@ export interface CharActionCounts {
   ultimate: number;
   fua: number;
   spGenerated: number;
+  spConsumed: number;
+  spNet: number;
 }
 
 export interface CharSimSummary {

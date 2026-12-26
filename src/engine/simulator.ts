@@ -59,6 +59,7 @@ interface ActorRuntime {
   skillCount: number;
   fuaCount: number;
   spGenCount: number;
+  spConsumedCount: number;
   roundDamages: Record<number, number>;
   fuaCounter: number;
   periodicFuaAv: number;
@@ -392,6 +393,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       skillCount: 0,
       fuaCount: 0,
       spGenCount: 0,
+      spConsumedCount: 0,
       roundDamages: {},
       fuaCounter: 0,
       periodicFuaAv:
@@ -863,6 +865,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         const spent = Math.min(sp, -chosen.spDelta);
         sp -= spent;
         spConsumed += spent;
+        nextActor.spConsumedCount += spent;
       }
 
       if (chosen.category === "basic" || chosen.category === "enhancedBasic") {
@@ -965,6 +968,8 @@ export function runSimulation(input: RunSimInput): SimResult {
       ultimate: a.ultCount,
       fua: a.fuaCount,
       spGenerated: a.spGenCount,
+      spConsumed: a.spConsumedCount,
+      spNet: a.spGenCount - a.spConsumedCount,
     },
     roundDamages: a.roundDamages,
     breakdown: a.breakdown,

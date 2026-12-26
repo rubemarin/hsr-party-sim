@@ -6,7 +6,7 @@ const ACTION_SERIES = [
   { key: "normal" as const, label: "normal", color: "#16a34a" },
   { key: "skill" as const, label: "skill", color: "#ea580c" },
   { key: "ultimate" as const, label: "ultimate", color: "#0284c7" },
-  { key: "spGenerated" as const, label: "sp", color: "#facc15" },
+  { key: "spNet" as const, label: "sp", color: "#facc15" },
   { key: "fua" as const, label: "follow_up", color: "#c026d3" },
 ];
 
@@ -27,7 +27,7 @@ export function SimCharts({ result }: { result: SimResult }) {
   // ===== 1. アクションチャート計算 =====
   const maxActionVal = Math.max(
     4,
-    ...chars.flatMap((c) => ACTION_SERIES.map((s) => c.actionCounts[s.key])),
+    ...chars.flatMap((c) => ACTION_SERIES.map((s) => Math.abs(c.actionCounts[s.key]))),
   );
   const actionYMax = niceMax(maxActionVal, 4);
   const actionTicks = [0, 1, 2, 3, 4].map((i) => Math.round((actionYMax * i) / 4));
@@ -76,23 +76,42 @@ export function SimCharts({ result }: { result: SimResult }) {
                 >
                   {ACTION_SERIES.map((s) => {
                     const val = c.actionCounts[s.key];
-                    const hPct = actionYMax > 0 ? (val / actionYMax) * 100 : 0;
+                    const absVal = Math.abs(val);
+                    const hPct = actionYMax > 0 ? (absVal / actionYMax) * 100 : 0;
+                    const isSp = s.key === "spNet";
+                    const barColor = isSp ? (val < 0 ? "#f87171" : "#facc15") : s.color;
+                    const labelText = isSp
+                      ? val > 0
+                        ? `+${val}`
+                        : `${val}`
+                      : `${val}`;
+                    const tooltip = isSp
+                      ? `${c.charName} - SP収支: ${val > 0 ? `+${val}` : val} (生成 +${c.actionCounts.spGenerated} / 消費 -${c.actionCounts.spConsumed})`
+                      : `${c.charName} - ${s.label}: ${val}回`;
                     return (
                       <div
                         key={s.key}
-                        title={`${c.charName} - ${s.label}: ${val}回`}
+                        title={tooltip}
                         className="group relative flex h-full w-4 flex-col justify-end sm:w-6"
                       >
-                        {val > 0 && (
-                          <span className="mb-0.5 text-center font-mono text-[9px] font-bold text-slate-200">
-                            {val}
+                        {absVal > 0 && (
+                          <span
+                            className={`mb-0.5 text-center font-mono text-[9px] font-bold ${
+                              isSp
+                                ? val < 0
+                                  ? "text-rose-400"
+                                  : "text-yellow-300"
+                                : "text-slate-200"
+                            }`}
+                          >
+                            {labelText}
                           </span>
                         )}
                         <div
                           className="w-full rounded-t-[2px] transition-all"
                           style={{
-                            height: `${Math.max(val > 0 ? 3 : 0, hPct)}%`,
-                            backgroundColor: s.color,
+                            height: `${Math.max(absVal > 0 ? 3 : 0, hPct)}%`,
+                            backgroundColor: barColor,
                           }}
                         />
                       </div>
@@ -121,15 +140,28 @@ export function SimCharts({ result }: { result: SimResult }) {
 
         {/* 凡例 */}
         <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold">
-          {ACTION_SERIES.map((s) => (
-            <div key={s.key} className="flex items-center gap-1.5">
-              <span
-                className="inline-block h-2.5 w-2.5 rounded-[2px]"
-                style={{ backgroundColor: s.color }}
-              />
-              <span style={{ color: s.color }}>{s.label}</span>
-            </div>
-          ))}
+          {ACTION_SERIES.map((s) =>
+            s.key === "spNet" ? (
+              <div key={s.key} className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#facc15]" />
+                  <span className="text-[#facc15]">sp(+)</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#f87171]" />
+                  <span className="text-[#f87171]">sp(-)</span>
+                </div>
+              </div>
+            ) : (
+              <div key={s.key} className="flex items-center gap-1.5">
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-[2px]"
+                  style={{ backgroundColor: s.color }}
+                />
+                <span style={{ color: s.color }}>{s.label}</span>
+              </div>
+            ),
+          )}
         </div>
       </div>
 
