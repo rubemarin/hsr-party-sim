@@ -1,23 +1,32 @@
 import type { CharacterDef } from "../../types/sim";
+import { CHAR_DEFAULT_BUILDS } from "../defaultBuilds";
 import { NANOKA_CHAR_OVERRIDES } from "../nanokaOverrides";
 import { ROSTER_A } from "./rosterA";
 import { ROSTER_B } from "./rosterB";
 
 const MERGED_CHARACTERS: CharacterDef[] = [...ROSTER_A, ...ROSTER_B].map((c) => {
   const ov = NANOKA_CHAR_OVERRIDES[c.id];
-  if (!ov) return c;
+  const build = CHAR_DEFAULT_BUILDS[c.id];
   return {
     ...c,
-    base: {
-      hp: ov.hp,
-      atk: ov.atk,
-      def: ov.def,
-      spd: ov.spd,
-      // sp_need < 80 は特殊必殺スタック制（キュレネ24、愉悦キャラ等）のため通常EP上限で上書きしない
-      maxEp: ov.maxEp && ov.maxEp >= 80 ? ov.maxEp : c.base.maxEp,
-    },
+    base: ov
+      ? {
+          hp: ov.hp,
+          atk: ov.atk,
+          def: ov.def,
+          spd: ov.spd,
+          // sp_need < 80 は特殊必殺スタック制（キュレネ24、愉悦キャラ等）のため通常EP上限で上書きしない
+          maxEp: ov.maxEp && ov.maxEp >= 80 ? ov.maxEp : c.base.maxEp,
+        }
+      : c.base,
+    targetSpd: build?.targetSpd ?? c.targetSpd,
+    defaultMains: build?.mains ?? c.defaultMains,
     basic:
-      c.basic.category === "basic" && ov.basicParam0 && ov.basicParam0 >= 0.3 && ov.basicParam0 <= 3.0
+      ov &&
+      c.basic.category === "basic" &&
+      ov.basicParam0 &&
+      ov.basicParam0 >= 0.3 &&
+      ov.basicParam0 <= 3.0
         ? { ...c.basic, multiplier: ov.basicParam0 }
         : c.basic,
   };

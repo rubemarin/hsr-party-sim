@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, ImagePlus, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 import { getCharacterById } from "../data/characters";
+import { getDefaultBuild } from "../data/defaultBuilds";
 import { getLightConeById, LIGHT_CONES } from "../data/lightCones";
 import { getRelicById } from "../data/relics";
 import {
@@ -105,13 +106,20 @@ export function PartySetup({
     const slot = slots[idx];
     const nextChar = getCharacterById(nextCharId);
     if (!nextChar) return;
+    const build = getDefaultBuild(nextCharId);
     const matchingLc = LIGHT_CONES.find((item) => item.path === nextChar.path);
+    // Asagi準拠：キャラ変更時に推奨光円錐・推奨遺物・推奨オーナメント・推奨メインステ・推奨サブステ最適化へ自動切替
     onChangeSlot(idx, {
       ...slot,
       charId: nextCharId,
-      lcId: matchingLc ? matchingLc.id : slot.lcId,
-      mains: { ...nextChar.defaultMains },
+      lcId: build?.lcId ?? (matchingLc ? matchingLc.id : slot.lcId),
+      superimpose: build?.superimpose ?? 1,
+      relicId: build?.relicId ?? slot.relicId,
+      planarId: build?.planarId ?? slot.planarId,
+      mains: build?.mains ? { ...build.mains } : { ...nextChar.defaultMains },
       aiPolicy: nextChar.defaultAI,
+      targetSpdOverride: undefined,
+      manualSubRolls: undefined,
     });
   };
 
