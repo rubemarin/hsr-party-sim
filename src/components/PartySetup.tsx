@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronUp, ImagePlus, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
-import { ALL_CHARACTERS, getCharacterById } from "../data/characters";
+import { getCharacterById } from "../data/characters";
 import { getLightConeById, LIGHT_CONES } from "../data/lightCones";
-import { CAVERN_RELICS, getRelicById, PLANAR_ORNAMENTS } from "../data/relics";
+import { getRelicById } from "../data/relics";
 import {
   BODY_MAIN_LABELS,
   ELEMENT_COLORS,
@@ -25,6 +25,11 @@ import type {
 } from "../types/sim";
 import { CharacterAvatar } from "./CharacterAvatar";
 import { LightConeBanner, RelicIcon } from "./MediaSlots";
+import {
+  CharacterPickerModal,
+  LightConePickerModal,
+  RelicPickerModal,
+} from "./PickerModals";
 
 interface Props {
   slots: PartySlotConfig[];
@@ -59,7 +64,7 @@ const SUB_GRID_ORDER: { key: SubStatKey; short: string }[] = [
   { key: "be", short: "Break" },
 ];
 
-type OpenPicker =
+type OpenModal =
   | { slot: number; kind: "char" | "lc" | "planar" | "cavern" }
   | null;
 
@@ -72,7 +77,7 @@ export function PartySetup({
   resolvedMainsList,
   onToggleAutoOptimizeMains,
 }: Props) {
-  const [openPicker, setOpenPicker] = useState<OpenPicker>(null);
+  const [openModal, setOpenModal] = useState<OpenModal>(null);
   const [relicExpanded, setRelicExpanded] = useState<boolean[]>([true, true, true, true]);
   const [extraExpanded, setExtraExpanded] = useState<boolean[]>([false, false, false, false]);
   const charFileRefs = useRef<(HTMLInputElement | null)[]>([null, null, null, null]);
@@ -93,13 +98,30 @@ export function PartySetup({
     e.target.value = "";
   };
 
+  const handleCharChange = (idx: number, nextCharId: string) => {
+    const slot = slots[idx];
+    const nextChar = getCharacterById(nextCharId);
+    if (!nextChar) return;
+    const matchingLc = LIGHT_CONES.find((item) => item.path === nextChar.path);
+    onChangeSlot(idx, {
+      ...slot,
+      charId: nextCharId,
+      lcId: matchingLc ? matchingLc.id : slot.lcId,
+      mains: { ...nextChar.defaultMains },
+      aiPolicy: nextChar.defaultAI,
+    });
+  };
+
+  const activeSlot = openModal ? slots[openModal.slot] : null;
+  const activeChar = activeSlot ? getCharacterById(activeSlot.charId) : undefined;
+
   return (
     <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-white">パーティ編成</h2>
           <p className="text-[11px] text-slate-400">
-            キャラ・光円錐・遺物アイコンをクリックして変更できます（1枠目がメインアタッカー）
+            キャラ・光円錐・遺物アイコンをクリックして画像一覧から選択できます（1枠目がメインアタッカー）
           </p>
         </div>
 
@@ -126,30 +148,6 @@ export function PartySetup({
           const mains = resolvedMainsList[idx] ?? slot.mains;
           const elemColor = char ? ELEMENT_COLORS[char.element] : "#94a3b8";
 
-          const samePathLcs = LIGHT_CONES.filter((item) => !char || item.path === char.path);
-          const otherLcs = LIGHT_CONES.filter((item) => char && item.path !== char.path);
-
-          const isPicker = (kind: NonNullable<OpenPicker>["kind"]) =>
-            openPicker?.slot === idx && openPicker.kind === kind;
-
-          const togglePicker = (kind: NonNullable<OpenPicker>["kind"]) =>
-            setOpenPicker((prev) =>
-              prev?.slot === idx && prev.kind === kind ? null : { slot: idx, kind },
-            );
-
-          const handleCharChange = (nextCharId: string) => {
-            const nextChar = getCharacterById(nextCharId);
-            if (!nextChar) return;
-            const matchingLc = LIGHT_CONES.find((item) => item.path === nextChar.path);
-            onChangeSlot(idx, {
-              ...slot,
-              charId: nextCharId,
-              lcId: matchingLc ? matchingLc.id : slot.lcId,
-              mains: { ...nextChar.defaultMains },
-              aiPolicy: nextChar.defaultAI,
-            });
-          };
-
           return (
             <div
               key={idx}
@@ -162,7 +160,7 @@ export function PartySetup({
                   <div className="group relative shrink-0">
                     <button
                       type="button"
-                      onClick={() => togglePicker("char")}
+                      onClick={() => setOpenModal({ slot: idx, kind: "char" })}
                       title="キャラ・星魂を変更"
                       className="block rounded-full transition hover:ring-2 hover:ring-sky-400"
                     >
@@ -171,7 +169,7 @@ export function PartySetup({
                     <button
                       type="button"
                       onClick={() => charFileRefs.current[idx]?.click()}
-                      title={`キャラ画像を設定 (${char.id}.png / .webp)`}
+                      title={`キャラ画像を手動設定 (${char.id}.png / .webp)`}
                       className="absolute -bottom-1 -right-1 rounded-full bg-slate-950/90 p-0.5 text-sky-300 opacity-0 ring-1 ring-slate-700 transition hover:bg-sky-500 hover:text-slate-950 group-hover:opacity-100"
                     >
                       <ImagePlus className="h-2.5 w-2.5" />
@@ -190,7 +188,7 @@ export function PartySetup({
 
                 <button
                   type="button"
-                  onClick={() => togglePicker("char")}
+                  onClick={() => setOpenModal({ slot: idx, kind: "char" })}
                   className="min-w-0 flex-1 text-left hover:opacity-85"
                 >
                   <div className="truncate text-xs font-bold text-sky-200 sm:text-sm">
@@ -207,90 +205,13 @@ export function PartySetup({
                 </button>
               </div>
 
-              {/* キャラ選択ドロワー */}
-              {isPicker("char") && (
-                <div className="space-y-1.5 rounded-lg border border-sky-500/40 bg-slate-950 p-2">
-                  <div className="flex gap-1.5">
-                    <select
-                      aria-label={`スロット${idx + 1} キャラクター`}
-                      value={slot.charId}
-                      onChange={(e) => handleCharChange(e.target.value)}
-                      className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
-                    >
-                      {ALL_CHARACTERS.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({ELEMENT_LABELS[c.element]}/{PATH_LABELS[c.path]})
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={`スロット${idx + 1} 星魂`}
-                      value={slot.eidolon}
-                      onChange={(e) =>
-                        onChangeSlot(idx, { ...slot, eidolon: Number(e.target.value) })
-                      }
-                      className="w-16 rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-xs font-bold text-amber-300"
-                    >
-                      {[0, 1, 2, 3, 4, 5, 6].map((e) => (
-                        <option key={e} value={e}>
-                          E{e}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
               {/* ② 光円錐バナー枠 */}
               {lc && (
                 <LightConeBanner
                   lc={lc}
                   superimpose={slot.superimpose}
-                  onClickSelect={() => togglePicker("lc")}
+                  onClickSelect={() => setOpenModal({ slot: idx, kind: "lc" })}
                 />
-              )}
-
-              {/* 光円錐選択ドロワー */}
-              {isPicker("lc") && (
-                <div className="flex gap-1.5 rounded-lg border border-sky-500/40 bg-slate-950 p-2">
-                  <select
-                    aria-label={`スロット${idx + 1} 光円錐`}
-                    value={slot.lcId}
-                    onChange={(e) => onChangeSlot(idx, { ...slot, lcId: e.target.value })}
-                    className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
-                  >
-                    <optgroup label="同運命の光円錐">
-                      {samePathLcs.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                    {otherLcs.length > 0 && (
-                      <optgroup label="他運命の光円錐">
-                        {otherLcs.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name} ({PATH_LABELS[item.path]})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                  <select
-                    aria-label={`スロット${idx + 1} 重畳ランク`}
-                    value={slot.superimpose}
-                    onChange={(e) =>
-                      onChangeSlot(idx, { ...slot, superimpose: Number(e.target.value) })
-                    }
-                    className="w-14 rounded border border-slate-700 bg-slate-900 px-1 py-1 text-xs font-semibold text-sky-300"
-                  >
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <option key={s} value={s}>
-                        S{s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               )}
 
               {/* ③ 遺物・オーナメント（画像アイコンのみ・名前非表示） */}
@@ -315,61 +236,24 @@ export function PartySetup({
                     {/* オーナメント1個 + トンネル遺物2個（Asagiスタイル） */}
                     <div className="flex items-center justify-around py-1">
                       {planar && (
-                        <RelicIcon relic={planar} onClick={() => togglePicker("planar")} />
+                        <RelicIcon
+                          relic={planar}
+                          onClick={() => setOpenModal({ slot: idx, kind: "planar" })}
+                        />
                       )}
                       {cavern && (
                         <>
-                          <RelicIcon relic={cavern} onClick={() => togglePicker("cavern")} />
-                          <RelicIcon relic={cavern} onClick={() => togglePicker("cavern")} />
+                          <RelicIcon
+                            relic={cavern}
+                            onClick={() => setOpenModal({ slot: idx, kind: "cavern" })}
+                          />
+                          <RelicIcon
+                            relic={cavern}
+                            onClick={() => setOpenModal({ slot: idx, kind: "cavern" })}
+                          />
                         </>
                       )}
                     </div>
-
-                    {/* オーナメント選択ドロワー */}
-                    {isPicker("planar") && (
-                      <div className="rounded-lg border border-sky-500/40 bg-slate-950 p-2">
-                        <label className="mb-1 block text-[10px] text-slate-400">
-                          次元界オーナメントを変更
-                        </label>
-                        <select
-                          value={slot.planarId}
-                          onChange={(e) => {
-                            onChangeSlot(idx, { ...slot, planarId: e.target.value });
-                            setOpenPicker(null);
-                          }}
-                          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
-                        >
-                          {PLANAR_ORNAMENTS.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-
-                    {/* トンネル遺物選択ドロワー */}
-                    {isPicker("cavern") && (
-                      <div className="rounded-lg border border-sky-500/40 bg-slate-950 p-2">
-                        <label className="mb-1 block text-[10px] text-slate-400">
-                          トンネル遺物を変更
-                        </label>
-                        <select
-                          value={slot.relicId}
-                          onChange={(e) => {
-                            onChangeSlot(idx, { ...slot, relicId: e.target.value });
-                            setOpenPicker(null);
-                          }}
-                          className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
-                        >
-                          {CAVERN_RELICS.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
 
                     {/* ④ Main Status (胴/脚/珠/縄) */}
                     <div>
@@ -460,7 +344,7 @@ export function PartySetup({
                       </div>
                     </div>
 
-                    {/* ⑤ Sub Status 12マス（自由ロール振分ありはオレンジハイライト） */}
+                    {/* ⑤ Sub Status 12マス */}
                     <div>
                       <div className="mb-1 text-[10px] font-semibold text-slate-400">
                         Sub Status
@@ -558,6 +442,52 @@ export function PartySetup({
           );
         })}
       </div>
+
+      {/* ビジュアル選択モーダル群（キャラ・光円錐・遺物/オーナメント） */}
+      {openModal && activeSlot && (
+        <>
+          <CharacterPickerModal
+            open={openModal.kind === "char"}
+            currentCharId={activeSlot.charId}
+            currentEidolon={activeSlot.eidolon}
+            usedCharIds={slots.map((s) => s.charId)}
+            onSelect={(charId) => handleCharChange(openModal.slot, charId)}
+            onChangeEidolon={(eidolon) =>
+              onChangeSlot(openModal.slot, { ...activeSlot, eidolon })
+            }
+            onClose={() => setOpenModal(null)}
+          />
+
+          <LightConePickerModal
+            open={openModal.kind === "lc"}
+            charPath={activeChar?.path}
+            currentLcId={activeSlot.lcId}
+            currentSuperimpose={activeSlot.superimpose}
+            onSelect={(lcId) => onChangeSlot(openModal.slot, { ...activeSlot, lcId })}
+            onChangeSuperimpose={(superimpose) =>
+              onChangeSlot(openModal.slot, { ...activeSlot, superimpose })
+            }
+            onClose={() => setOpenModal(null)}
+          />
+
+          <RelicPickerModal
+            open={openModal.kind === "planar" || openModal.kind === "cavern"}
+            kind={openModal.kind === "planar" ? "planar" : "cavern"}
+            currentRelicId={
+              openModal.kind === "planar" ? activeSlot.planarId : activeSlot.relicId
+            }
+            onSelect={(id) =>
+              onChangeSlot(
+                openModal.slot,
+                openModal.kind === "planar"
+                  ? { ...activeSlot, planarId: id }
+                  : { ...activeSlot, relicId: id },
+              )
+            }
+            onClose={() => setOpenModal(null)}
+          />
+        </>
+      )}
     </section>
   );
 }
