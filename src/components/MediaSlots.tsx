@@ -1,5 +1,10 @@
 import { ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import {
+  getNanokaLcBanner,
+  getNanokaLcIconFallback,
+  getNanokaRelicIcon,
+} from "../data/nanokaAssets";
 import type { LightConeDef, RelicSetDef } from "../types/sim";
 
 const CUSTOM_LC_PREFIX = "hsr-party-sim:lc-img:";
@@ -37,17 +42,22 @@ export function LightConeBanner({
   const [customUrl, setCustomUrl] = useState<string | null>(() =>
     getStoredImg(CUSTOM_LC_PREFIX, lc.id),
   );
-  const [extIdx, setExtIdx] = useState(0);
-  const [staticFailed, setStaticFailed] = useState(false);
+  const [srcIdx, setSrcIdx] = useState(0);
 
-  const exts = ["webp", "png", "jpg"];
   const baseUrl = import.meta.env.BASE_URL || "/";
-  const staticUrl = `${baseUrl}images/lightcones/${lc.id}.${exts[extIdx]}`;
+  const nanokaBanner = getNanokaLcBanner(lc.id);
+  const nanokaFallback = getNanokaLcIconFallback(lc.id);
+  const candidates = [
+    ...(nanokaBanner ? [nanokaBanner] : []),
+    ...(nanokaFallback ? [nanokaFallback] : []),
+    `${baseUrl}images/lightcones/${lc.id}.webp`,
+    `${baseUrl}images/lightcones/${lc.id}.png`,
+    `${baseUrl}images/lightcones/${lc.id}.jpg`,
+  ];
 
   useEffect(() => {
     setCustomUrl(getStoredImg(CUSTOM_LC_PREFIX, lc.id));
-    setExtIdx(0);
-    setStaticFailed(false);
+    setSrcIdx(0);
   }, [lc.id]);
 
   useEffect(() => {
@@ -61,15 +71,14 @@ export function LightConeBanner({
     return () => window.removeEventListener(MEDIA_CHANGE_EVENT, onChanged);
   }, [lc.id]);
 
-  const imgSrc = customUrl || (!staticFailed ? staticUrl : null);
+  const imgSrc = customUrl || candidates[srcIdx] || null;
 
   const handleImgError = () => {
     if (customUrl) {
       setCustomUrl(null);
       return;
     }
-    if (extIdx < exts.length - 1) setExtIdx((i) => i + 1);
-    else setStaticFailed(true);
+    setSrcIdx((i) => i + 1);
   };
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -166,17 +175,20 @@ export function RelicIcon({
   const [customUrl, setCustomUrl] = useState<string | null>(() =>
     getStoredImg(CUSTOM_RELIC_PREFIX, relic.id),
   );
-  const [extIdx, setExtIdx] = useState(0);
-  const [staticFailed, setStaticFailed] = useState(false);
+  const [srcIdx, setSrcIdx] = useState(0);
 
-  const exts = ["webp", "png", "jpg"];
   const baseUrl = import.meta.env.BASE_URL || "/";
-  const staticUrl = `${baseUrl}images/relics/${relic.id}.${exts[extIdx]}`;
+  const nanokaRelic = getNanokaRelicIcon(relic.id);
+  const candidates = [
+    ...(nanokaRelic ? [nanokaRelic] : []),
+    `${baseUrl}images/relics/${relic.id}.webp`,
+    `${baseUrl}images/relics/${relic.id}.png`,
+    `${baseUrl}images/relics/${relic.id}.jpg`,
+  ];
 
   useEffect(() => {
     setCustomUrl(getStoredImg(CUSTOM_RELIC_PREFIX, relic.id));
-    setExtIdx(0);
-    setStaticFailed(false);
+    setSrcIdx(0);
   }, [relic.id]);
 
   useEffect(() => {
@@ -190,7 +202,7 @@ export function RelicIcon({
     return () => window.removeEventListener(MEDIA_CHANGE_EVENT, onChanged);
   }, [relic.id]);
 
-  const imgSrc = customUrl || (!staticFailed ? staticUrl : null);
+  const imgSrc = customUrl || candidates[srcIdx] || null;
   const accent = hashColor(relic.id);
 
   const handleImgError = () => {
@@ -198,8 +210,7 @@ export function RelicIcon({
       setCustomUrl(null);
       return;
     }
-    if (extIdx < exts.length - 1) setExtIdx((i) => i + 1);
-    else setStaticFailed(true);
+    setSrcIdx((i) => i + 1);
   };
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

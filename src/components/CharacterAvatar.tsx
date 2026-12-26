@@ -1,5 +1,6 @@
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { getNanokaCharIcon } from "../data/nanokaAssets";
 import { ELEMENT_COLORS, ELEMENT_LABELS, PATH_LABELS } from "../engine/constants";
 import type { CharacterDef } from "../types/sim";
 
@@ -44,17 +45,20 @@ export function CharacterAvatar({
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [customUrl, setCustomUrl] = useState<string | null>(() => getCustomImage(char.id));
-  const [staticExtIdx, setStaticExtIdx] = useState(0);
-  const [staticFailed, setStaticFailed] = useState(false);
+  const [srcIdx, setSrcIdx] = useState(0);
 
-  const exts = ["webp", "png", "jpg"];
   const baseUrl = import.meta.env.BASE_URL || "/";
-  const staticUrl = `${baseUrl}images/characters/${char.id}.${exts[staticExtIdx]}`;
+  const nanokaUrl = getNanokaCharIcon(char.id);
+  const candidates = [
+    ...(nanokaUrl ? [nanokaUrl] : []),
+    `${baseUrl}images/characters/${char.id}.webp`,
+    `${baseUrl}images/characters/${char.id}.png`,
+    `${baseUrl}images/characters/${char.id}.jpg`,
+  ];
 
   useEffect(() => {
     setCustomUrl(getCustomImage(char.id));
-    setStaticExtIdx(0);
-    setStaticFailed(false);
+    setSrcIdx(0);
   }, [char.id]);
 
   useEffect(() => {
@@ -68,7 +72,7 @@ export function CharacterAvatar({
     return () => window.removeEventListener(IMG_CHANGE_EVENT, onChanged);
   }, [char.id]);
 
-  const imgSrc = customUrl || (!staticFailed ? staticUrl : null);
+  const imgSrc = customUrl || candidates[srcIdx] || null;
   const elemColor = ELEMENT_COLORS[char.element];
 
   const handleImgError = () => {
@@ -76,11 +80,7 @@ export function CharacterAvatar({
       setCustomUrl(null);
       return;
     }
-    if (staticExtIdx < exts.length - 1) {
-      setStaticExtIdx((i) => i + 1);
-    } else {
-      setStaticFailed(true);
-    }
+    setSrcIdx((i) => i + 1);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

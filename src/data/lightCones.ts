@@ -1,6 +1,7 @@
 import type { LightConeDef } from "../types/sim";
+import { NANOKA_LC_OVERRIDES } from "./nanokaOverrides";
 
-export const LIGHT_CONES: LightConeDef[] = [
+const RAW_LIGHT_CONES: LightConeDef[] = [
   {
     id: "whereabouts_should_dreams_rest",
     name: "夢が帰り着く場所",
@@ -542,6 +543,17 @@ export const LIGHT_CONES: LightConeDef[] = [
     notes: "ヘルタショップ記憶S5想定：速度+12%、味方与ダメ+16%",
   },
 ];
+
+export const LIGHT_CONES: LightConeDef[] = RAW_LIGHT_CONES.map((lc) => {
+  const ov = NANOKA_LC_OVERRIDES[lc.id];
+  if (!ov) return lc;
+  return {
+    ...lc,
+    baseHp: ov.baseHp,
+    baseAtk: ov.baseAtk,
+    baseDef: ov.baseDef,
+  };
+});
 
 const LC_MAP = new Map<string, LightConeDef>(LIGHT_CONES.map((lc) => [lc.id, lc]));
 
