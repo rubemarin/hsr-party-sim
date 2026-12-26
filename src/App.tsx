@@ -262,7 +262,6 @@ export default function App() {
                 {PRESET_TEAMS.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
-                    {t.sheetRefDpa ? ` [参考DPA: ${t.sheetRefDpa.toLocaleString()}]` : ""}
                   </option>
                 ))}
               </select>
