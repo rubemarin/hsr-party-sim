@@ -142,6 +142,11 @@ export const RELIC_NANOKA_FIGURES: Record<string, string> = {
 
 export function getNanokaCharIcon(charId: string): string | null {
   const id = CHAR_NANOKA_IDS[charId] ?? EXTRA_CHAR_NANOKA_IDS[charId];
+  return id ? `https://static.nanoka.cc/assets/hsr/avatarroundicon/${id}.webp` : null;
+}
+
+export function getNanokaCharIconFallback(charId: string): string | null {
+  const id = CHAR_NANOKA_IDS[charId] ?? EXTRA_CHAR_NANOKA_IDS[charId];
   return id ? `https://static.nanoka.cc/assets/hsr/avatarshopicon/${id}.webp` : null;
 }
 

@@ -1,6 +1,6 @@
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { getNanokaCharIcon } from "../data/nanokaAssets";
+import { getNanokaCharIcon, getNanokaCharIconFallback } from "../data/nanokaAssets";
 import { ELEMENT_COLORS, ELEMENT_LABELS, PATH_LABELS } from "../engine/constants";
 import type { CharacterDef } from "../types/sim";
 
@@ -49,8 +49,10 @@ export function CharacterAvatar({
 
   const baseUrl = import.meta.env.BASE_URL || "/";
   const nanokaUrl = getNanokaCharIcon(char.id);
+  const nanokaFallback = getNanokaCharIconFallback(char.id);
   const candidates = [
     ...(nanokaUrl ? [nanokaUrl] : []),
+    ...(nanokaFallback ? [nanokaFallback] : []),
     `${baseUrl}images/characters/${char.id}.webp`,
     `${baseUrl}images/characters/${char.id}.png`,
     `${baseUrl}images/characters/${char.id}.jpg`,
@@ -113,7 +115,7 @@ export function CharacterAvatar({
             src={imgSrc}
             alt={char.name}
             onError={handleImgError}
-            className="h-full w-full object-cover object-top"
+            className="h-full w-full scale-110 object-cover object-center"
           />
         ) : (
           <span>{char.name.slice(0, 1)}</span>
@@ -138,7 +140,7 @@ export function CharacterAvatar({
             src={imgSrc}
             alt={char.name}
             onError={handleImgError}
-            className="h-full w-full object-cover object-top"
+            className="h-full w-full scale-110 object-cover object-center"
           />
         ) : (
           <span style={{ color: elemColor }}>{char.name.slice(0, 2)}</span>

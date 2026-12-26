@@ -113,7 +113,7 @@ export function CharacterPickerModal({
                             src={icon}
                             alt={c.name}
                             loading="lazy"
-                            className="h-full w-full object-cover object-top"
+                            className="h-full w-full scale-110 object-cover object-center"
                           />
                         ) : (
                           <span className="text-xs font-bold text-white">
