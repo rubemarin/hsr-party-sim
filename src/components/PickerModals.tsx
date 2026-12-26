@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ALL_CHARACTERS } from "../data/characters";
 import { LIGHT_CONES } from "../data/lightCones";
 import {
@@ -8,7 +8,7 @@ import {
 } from "../data/nanokaAssets";
 import { CAVERN_RELICS, PLANAR_ORNAMENTS } from "../data/relics";
 import { ELEMENT_COLORS, PATH_LABELS } from "../engine/constants";
-import type { PathType } from "../types/sim";
+import type { PathType, SubStatKey } from "../types/sim";
 
 const PATH_ORDER: PathType[] = [
   "elation",
@@ -347,6 +347,163 @@ export function RelicPickerModal({
           >
             CLOSE
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===== 4. Set Relic Sub Status モーダル（Asagi風 3×4 手動ロール入力） ===== */
+const SUB_EDIT_FIELDS: { key: SubStatKey; label: string }[] = [
+  { key: "atkFlat", label: "ATK" },
+  { key: "atkPct", label: "ATK%" },
+  { key: "hpFlat", label: "HP" },
+  { key: "hpPct", label: "HP%" },
+  { key: "defFlat", label: "DEF" },
+  { key: "defPct", label: "DEF%" },
+  { key: "spd", label: "SPD" },
+  { key: "cd", label: "C Dmg" },
+  { key: "cr", label: "C Rate" },
+  { key: "ehr", label: "HIT" },
+  { key: "res", label: "RES" },
+  { key: "be", label: "Break" },
+];
+
+export function SubStatPickerModal({
+  open,
+  charName,
+  maxFreeRolls,
+  initialFreeRolls,
+  isManual,
+  onSave,
+  onResetAuto,
+  onClose,
+}: {
+  open: boolean;
+  charName: string;
+  maxFreeRolls: number;
+  initialFreeRolls: Partial<Record<SubStatKey, number>>;
+  isManual: boolean;
+  onSave: (rolls: Partial<Record<SubStatKey, number>>) => void;
+  onResetAuto: () => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<Record<SubStatKey, number>>(() => {
+    const init = {} as Record<SubStatKey, number>;
+    for (const f of SUB_EDIT_FIELDS) init[f.key] = initialFreeRolls[f.key] ?? 0;
+    return init;
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const init = {} as Record<SubStatKey, number>;
+    for (const f of SUB_EDIT_FIELDS) init[f.key] = initialFreeRolls[f.key] ?? 0;
+    setDraft(init);
+  }, [open, initialFreeRolls]);
+
+  if (!open) return null;
+
+  const used = Object.values(draft).reduce((a, b) => a + b, 0);
+  const left = maxFreeRolls - used;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-700 bg-[#2b2d31] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-6 pt-5 pb-3">
+          <h2 className="text-lg font-bold text-white">
+            Set Relic Sub Status{" "}
+            <span className="text-sm font-normal text-slate-400">({charName})</span>
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-200">
+            サブステータスの上昇回数を入力してください。（実数値ではなくロール数）
+            <br />
+            全体で {maxFreeRolls} 回の自由ロールを割り振ることが出来ます。
+          </p>
+          <div
+            className={`mt-2.5 text-sm font-bold ${
+              left < 0 ? "text-rose-400" : left === 0 ? "text-emerald-400" : "text-slate-100"
+            }`}
+          >
+            {left} times left
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 px-6 py-3">
+          {SUB_EDIT_FIELDS.map(({ key, label }) => {
+            const val = draft[key] ?? 0;
+            return (
+              <div
+                key={key}
+                className={`relative rounded-md border px-3 pb-2 pt-3 ${
+                  val > 0
+                    ? "border-orange-400/80 bg-[#24262a]"
+                    : "border-slate-600/80 bg-[#2b2d31]"
+                }`}
+              >
+                <label className="absolute -top-2 left-2.5 bg-[#2b2d31] px-1 text-[10px] font-semibold text-slate-300">
+                  {label}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={36}
+                  value={val}
+                  onChange={(e) => {
+                    const next = Math.max(0, Math.min(36, Math.floor(Number(e.target.value) || 0)));
+                    setDraft((prev) => ({ ...prev, [key]: next }));
+                  }}
+                  className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none"
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/80 px-6 py-3">
+          <button
+            type="button"
+            onClick={() => {
+              onResetAuto();
+              onClose();
+            }}
+            className={`rounded px-2.5 py-1 text-xs font-bold ${
+              isManual
+                ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30"
+                : "text-slate-400 hover:bg-slate-700/60"
+            }`}
+          >
+            自動最適化に戻す
+          </button>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                onSave(draft);
+                onClose();
+              }}
+              className="rounded px-3 py-1 text-xs font-bold tracking-wider text-sky-400 hover:bg-slate-700/60"
+            >
+              SAVE AND CLOSE
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const zeros = {} as Record<SubStatKey, number>;
+                for (const f of SUB_EDIT_FIELDS) zeros[f.key] = 0;
+                setDraft(zeros);
+              }}
+              className="rounded px-3 py-1 text-xs font-bold tracking-wider text-sky-400 hover:bg-slate-700/60"
+            >
+              RESET
+            </button>
+          </div>
         </div>
       </div>
     </div>

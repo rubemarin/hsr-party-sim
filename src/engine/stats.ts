@@ -213,7 +213,14 @@ export function computeCharStats(params: {
   }
   subRolls.spd = 0;
 
-  // 2. 自由ロール配分
+  // 2. 自由ロール配分（手動指定があればそちらを優先、なければ自動最適化）
+  if (slot.manualSubRolls) {
+    for (const [k, v] of Object.entries(slot.manualSubRolls)) {
+      const key = k as SubStatKey;
+      const num = Math.max(0, Math.floor(v ?? 0));
+      subRolls[key] = (subRolls[key] ?? 0) + num;
+    }
+  } else {
   let free = Math.max(0, settings.freeRolls);
 
   // 目標速度（オーバーライド優先、なければキャラ規定値）
@@ -323,6 +330,7 @@ export function computeCharStats(params: {
     if (!bestKey) break;
     addSub(bestKey);
     free -= 1;
+  }
   }
 
   // 最終ステータス集計

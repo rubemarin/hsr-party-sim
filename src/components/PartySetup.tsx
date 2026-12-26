@@ -29,12 +29,14 @@ import {
   CharacterPickerModal,
   LightConePickerModal,
   RelicPickerModal,
+  SubStatPickerModal,
 } from "./PickerModals";
 
 interface Props {
   slots: PartySlotConfig[];
   charSummaries: CharSimSummary[];
   fixedRollsPerStat: number;
+  freeRolls: number;
   onChangeSlot: (index: number, next: PartySlotConfig) => void;
   autoOptimizeMains: boolean;
   resolvedMainsList: RelicMains[];
@@ -65,13 +67,14 @@ const SUB_GRID_ORDER: { key: SubStatKey; short: string }[] = [
 ];
 
 type OpenModal =
-  | { slot: number; kind: "char" | "lc" | "planar" | "cavern" }
+  | { slot: number; kind: "char" | "lc" | "planar" | "cavern" | "substat" }
   | null;
 
 export function PartySetup({
   slots,
   charSummaries,
   fixedRollsPerStat,
+  freeRolls,
   onChangeSlot,
   autoOptimizeMains,
   resolvedMainsList,
@@ -262,7 +265,7 @@ export function PartySetup({
                       </div>
                       <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
                         <div>
-                          <div className="text-[9px] text-slate-500">胴</div>
+                          <div className="text-[9px] text-slate-400">胴</div>
                           <select
                             disabled={autoOptimizeMains}
                             value={mains.body}
@@ -272,17 +275,17 @@ export function PartySetup({
                                 mains: { ...slot.mains, body: e.target.value as BodyMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-transparent py-0.5 text-[11px] font-medium text-slate-100 focus:border-sky-400 focus:outline-none disabled:opacity-75"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
                           >
                             {Object.entries(BODY_MAIN_LABELS).map(([k, v]) => (
-                              <option key={k} value={k} className="bg-slate-900">
+                              <option key={k} value={k} className="bg-slate-900 text-white">
                                 {v}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div>
-                          <div className="text-[9px] text-slate-500">脚</div>
+                          <div className="text-[9px] text-slate-400">脚</div>
                           <select
                             disabled={autoOptimizeMains}
                             value={mains.feet}
@@ -292,17 +295,17 @@ export function PartySetup({
                                 mains: { ...slot.mains, feet: e.target.value as FeetMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-transparent py-0.5 text-[11px] font-medium text-slate-100 focus:border-sky-400 focus:outline-none disabled:opacity-75"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
                           >
                             {Object.entries(FEET_MAIN_LABELS).map(([k, v]) => (
-                              <option key={k} value={k} className="bg-slate-900">
+                              <option key={k} value={k} className="bg-slate-900 text-white">
                                 {v}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div>
-                          <div className="text-[9px] text-slate-500">珠</div>
+                          <div className="text-[9px] text-slate-400">珠</div>
                           <select
                             disabled={autoOptimizeMains}
                             value={mains.orb}
@@ -312,17 +315,17 @@ export function PartySetup({
                                 mains: { ...slot.mains, orb: e.target.value as OrbMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-transparent py-0.5 text-[11px] font-medium text-slate-100 focus:border-sky-400 focus:outline-none disabled:opacity-75"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
                           >
                             {Object.entries(ORB_MAIN_LABELS).map(([k, v]) => (
-                              <option key={k} value={k} className="bg-slate-900">
+                              <option key={k} value={k} className="bg-slate-900 text-white">
                                 {v}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div>
-                          <div className="text-[9px] text-slate-500">縄</div>
+                          <div className="text-[9px] text-slate-400">縄</div>
                           <select
                             disabled={autoOptimizeMains}
                             value={mains.rope}
@@ -332,10 +335,10 @@ export function PartySetup({
                                 mains: { ...slot.mains, rope: e.target.value as RopeMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-transparent py-0.5 text-[11px] font-medium text-slate-100 focus:border-sky-400 focus:outline-none disabled:opacity-75"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
                           >
                             {Object.entries(ROPE_MAIN_LABELS).map(([k, v]) => (
-                              <option key={k} value={k} className="bg-slate-900">
+                              <option key={k} value={k} className="bg-slate-900 text-white">
                                 {v}
                               </option>
                             ))}
@@ -344,12 +347,24 @@ export function PartySetup({
                       </div>
                     </div>
 
-                    {/* ⑤ Sub Status 12マス */}
+                    {/* ⑤ Sub Status 12マス（タップで手動編集モーダルを開く） */}
                     <div>
-                      <div className="mb-1 text-[10px] font-semibold text-slate-400">
-                        Sub Status
+                      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-slate-400">
+                        <span>Sub Status</span>
+                        {slot.manualSubRolls ? (
+                          <span className="rounded bg-orange-500/20 px-1 py-0.2 text-[9px] text-orange-300">
+                            手動
+                          </span>
+                        ) : (
+                          <span className="text-[9px] text-slate-500">タップで変更</span>
+                        )}
                       </div>
-                      <div className="grid grid-cols-3 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setOpenModal({ slot: idx, kind: "substat" })}
+                        title="クリックしてサブステータスロール数を編集"
+                        className="grid w-full grid-cols-3 gap-1 rounded-md p-0.5 text-left transition hover:ring-1 hover:ring-sky-400/70"
+                      >
                         {SUB_GRID_ORDER.map(({ key, short }) => {
                           const total = summary?.stats.subRolls[key] ?? 0;
                           const freeAllocated =
@@ -358,18 +373,17 @@ export function PartySetup({
                           return (
                             <div
                               key={key}
-                              title={`合計 ${total} ロール（自由 +${freeAllocated}）`}
                               className={`truncate rounded px-1 py-1 text-center text-[10px] font-semibold ${
                                 highlighted
                                   ? "bg-orange-500 text-white shadow-sm"
-                                  : "bg-slate-800/90 text-slate-400"
+                                  : "bg-slate-800/90 text-slate-300"
                               }`}
                             >
                               {short} * {freeAllocated}
                             </div>
                           );
                         })}
-                      </div>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -483,6 +497,32 @@ export function PartySetup({
                   ? { ...activeSlot, planarId: id }
                   : { ...activeSlot, relicId: id },
               )
+            }
+            onClose={() => setOpenModal(null)}
+          />
+
+          <SubStatPickerModal
+            open={openModal.kind === "substat"}
+            charName={activeChar?.name ?? activeSlot.charId}
+            maxFreeRolls={freeRolls}
+            isManual={Boolean(activeSlot.manualSubRolls)}
+            initialFreeRolls={(() => {
+              if (activeSlot.manualSubRolls) return activeSlot.manualSubRolls;
+              const sum = charSummaries[openModal.slot];
+              const res: Partial<Record<SubStatKey, number>> = {};
+              if (sum) {
+                for (const { key } of SUB_GRID_ORDER) {
+                  const total = sum.stats.subRolls[key] ?? 0;
+                  res[key] = key === "spd" ? total : Math.max(0, total - fixedRollsPerStat);
+                }
+              }
+              return res;
+            })()}
+            onSave={(rolls) =>
+              onChangeSlot(openModal.slot, { ...activeSlot, manualSubRolls: rolls })
+            }
+            onResetAuto={() =>
+              onChangeSlot(openModal.slot, { ...activeSlot, manualSubRolls: undefined })
             }
             onClose={() => setOpenModal(null)}
           />

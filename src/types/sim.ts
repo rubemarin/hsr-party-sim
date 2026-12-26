@@ -275,6 +275,8 @@ export interface PartySlotConfig {
   mains: RelicMains;
   aiPolicy: ActionAIPolicy;
   targetSpdOverride?: number; // 0または未指定なら自動
+  /** 手動で指定した自由サブステロール数（未指定時は自動最適化） */
+  manualSubRolls?: Partial<Record<SubStatKey, number>>;
 }
 
 export interface SimSettings {

@@ -268,6 +268,7 @@ export default function App() {
               slots={slots}
               charSummaries={result.charSummaries}
               fixedRollsPerStat={settings.fixedRollsPerStat}
+              freeRolls={settings.freeRolls}
               onChangeSlot={handleChangeSlot}
               autoOptimizeMains={settings.autoOptimizeMains}
               resolvedMainsList={result.charSummaries.map((c) => c.stats.resolvedMains)}

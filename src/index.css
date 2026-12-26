@@ -1,8 +1,15 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
   body {
     font-family: "Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+  }
+  select option {
+    background-color: #0f172a;
+    color: #f8fafc;
   }
 }
 
