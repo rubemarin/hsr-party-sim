@@ -23,7 +23,7 @@ import { getCharacterById } from "./data/characters";
 import { getLightConeById } from "./data/lightCones";
 import { PRESET_TEAMS } from "./data/presets";
 import { getRelicById } from "./data/relics";
-import { optimizePartySpeeds } from "./engine/optimizer";
+import { optimizePartyStats } from "./engine/optimizer";
 import { runSimulation } from "./engine/simulator";
 import type { PartySlotConfig, SavedTeam, SimSettings } from "./types/sim";
 
@@ -83,8 +83,17 @@ export default function App() {
 
   const [activePresetId, setActivePresetId] = useState<string | null>(PRESET_TEAMS[0].id);
   const [teamName, setTeamName] = useState(PRESET_TEAMS[0].name);
-  const [slots, setSlots] = useState<PartySlotConfig[]>(PRESET_TEAMS[0].slots);
+  const [slots, setSlots] = useState<PartySlotConfig[]>(() =>
+    optimizePartyStats({
+      slots: PRESET_TEAMS[0].slots,
+      settings: DEFAULT_SETTINGS,
+      getChar: getCharacterById,
+      getLc: getLightConeById,
+      getRelic: getRelicById,
+    }).slots,
+  );
   const [saveToast, setSaveToast] = useState("");
+  const [optToast, setOptToast] = useState("");
 
   useEffect(() => {
     try {
@@ -102,28 +111,16 @@ export default function App() {
     }
   }, [savedTeams]);
 
-  const effectiveSlots = useMemo(() => {
-    if (!settings.autoOptimizeSpeed) return slots;
-    return optimizePartySpeeds({
-      slots,
-      settings,
-      getChar: getCharacterById,
-      getLc: getLightConeById,
-      getRelic: getRelicById,
-      respectManual: true,
-    }).slots;
-  }, [slots, settings]);
-
   const result = useMemo(
     () =>
       runSimulation({
-        slots: effectiveSlots,
+        slots,
         settings,
         getChar: getCharacterById,
         getLc: getLightConeById,
         getRelic: getRelicById,
       }),
-    [effectiveSlots, settings],
+    [slots, settings],
   );
 
   const allTeams = useMemo(
@@ -140,9 +137,35 @@ export default function App() {
     setSlots((prev) => prev.map((s, i) => (i === index ? next : s)));
   };
 
+  const handleOptimizeStats = () => {
+    const opt = optimizePartyStats({
+      slots,
+      settings,
+      getChar: getCharacterById,
+      getLc: getLightConeById,
+      getRelic: getRelicById,
+    });
+    setSlots(opt.slots);
+    const diff = opt.afterDpa - opt.beforeDpa;
+    setOptToast(
+      diff > 0
+        ? `ステータス最適化完了！(DPA +${diff.toLocaleString()})`
+        : "すでに最適ステータスです！",
+    );
+    setTimeout(() => setOptToast(""), 3500);
+  };
+
   const handleLoadTeam = (team: SavedTeam) => {
     setTeamName(team.name);
-    setSlots(team.slots.map((s) => ({ ...s, mains: { ...s.mains } })));
+    const loadedSlots = team.slots.map((s) => ({ ...s, mains: { ...s.mains } }));
+    const optimized = optimizePartyStats({
+      slots: loadedSlots,
+      settings,
+      getChar: getCharacterById,
+      getLc: getLightConeById,
+      getRelic: getRelicById,
+    });
+    setSlots(optimized.slots);
     setActivePresetId(team.category === "uraniwa2r" ? team.id : null);
     setActiveTab("calc");
   };
@@ -294,25 +317,9 @@ export default function App() {
               fixedRollsPerStat={settings.fixedRollsPerStat}
               freeRolls={settings.freeRolls}
               onChangeSlot={handleChangeSlot}
-              autoOptimizeSpeed={settings.autoOptimizeSpeed}
-              onToggleAutoOptimizeSpeed={(next) => {
-                setSettings((prev) => ({ ...prev, autoOptimizeSpeed: next }));
-                if (next) {
-                  // ONにした瞬間に手動の目標速度・手動サブステを解除し、4人全員を即座に自動最適化へ
-                  setSlots((prev) =>
-                    prev.map((s) => ({
-                      ...s,
-                      targetSpdOverride: undefined,
-                      manualSubRolls: undefined,
-                    })),
-                  );
-                }
-              }}
-              autoOptimizeMains={settings.autoOptimizeMains}
+              onOptimizeStats={handleOptimizeStats}
+              optToast={optToast}
               resolvedMainsList={result.charSummaries.map((c) => c.stats.resolvedMains)}
-              onToggleAutoOptimizeMains={(next) =>
-                setSettings((prev) => ({ ...prev, autoOptimizeMains: next }))
-              }
             />
 
             <DamageDashboard
@@ -328,11 +335,11 @@ export default function App() {
         )}
 
         {activeTab === "lc" && (
-          <LightConeComparePanel slots={effectiveSlots} settings={settings} />
+          <LightConeComparePanel slots={slots} settings={settings} />
         )}
 
         {activeTab === "eidolon" && (
-          <EidolonComparePanel slots={effectiveSlots} settings={settings} />
+          <EidolonComparePanel slots={slots} settings={settings} />
         )}
 
         {activeTab === "compare" && (

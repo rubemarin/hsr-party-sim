@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Gauge, ImagePlus, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, ImagePlus, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 import { getCharacterById } from "../data/characters";
 import { getDefaultBuild } from "../data/defaultBuilds";
@@ -39,11 +39,9 @@ interface Props {
   fixedRollsPerStat: number;
   freeRolls: number;
   onChangeSlot: (index: number, next: PartySlotConfig) => void;
-  autoOptimizeSpeed: boolean;
-  onToggleAutoOptimizeSpeed: (next: boolean) => void;
-  autoOptimizeMains: boolean;
+  onOptimizeStats: () => void;
+  optToast?: string;
   resolvedMainsList: RelicMains[];
-  onToggleAutoOptimizeMains: (next: boolean) => void;
 }
 
 const AI_LABELS: Record<ActionAIPolicy, string> = {
@@ -79,11 +77,9 @@ export function PartySetup({
   fixedRollsPerStat,
   freeRolls,
   onChangeSlot,
-  autoOptimizeSpeed,
-  onToggleAutoOptimizeSpeed,
-  autoOptimizeMains,
+  onOptimizeStats,
+  optToast,
   resolvedMainsList,
-  onToggleAutoOptimizeMains,
 }: Props) {
   const [openModal, setOpenModal] = useState<OpenModal>(null);
   const [relicExpanded, setRelicExpanded] = useState<boolean[]>([true, true, true, true]);
@@ -141,30 +137,18 @@ export function PartySetup({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label
-            title="現在の総AV条件で、行動回数が増える/維持できるギリギリの最高DPA速度へ常時自動最適化（手動編集したキャラは維持）"
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 hover:border-amber-400"
+          {optToast && (
+            <span className="text-xs font-semibold text-emerald-400">{optToast}</span>
+          )}
+          <button
+            type="button"
+            onClick={onOptimizeStats}
+            title="メインステ（胴・脚・珠・縄）と速度ブレークポイント＆サブステをパーティDPA最大になるよう一括最適化"
+            className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-sm transition hover:from-sky-400 hover:to-indigo-400 active:scale-[0.98]"
           >
-            <input
-              type="checkbox"
-              checked={autoOptimizeSpeed}
-              onChange={(e) => onToggleAutoOptimizeSpeed(e.target.checked)}
-              className="accent-amber-400"
-            />
-            <Gauge className="h-3.5 w-3.5 text-amber-300" />
-            <span>速度ブレークポイント自動最適化</span>
-          </label>
-
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 hover:border-sky-500/60">
-            <input
-              type="checkbox"
-              checked={autoOptimizeMains}
-              onChange={(e) => onToggleAutoOptimizeMains(e.target.checked)}
-              className="accent-sky-400"
-            />
-            <Sparkles className="h-3.5 w-3.5 text-sky-400" />
-            <span>メインステ自動最適化</span>
-          </label>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>ステータスの最適化</span>
+          </button>
         </div>
       </div>
 
@@ -295,7 +279,6 @@ export function PartySetup({
                         <div>
                           <div className="text-[9px] text-slate-400">胴</div>
                           <select
-                            disabled={autoOptimizeMains}
                             value={mains.body}
                             onChange={(e) =>
                               onChangeSlot(idx, {
@@ -303,7 +286,7 @@ export function PartySetup({
                                 mains: { ...slot.mains, body: e.target.value as BodyMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none"
                           >
                             {Object.entries(BODY_MAIN_LABELS).map(([k, v]) => (
                               <option key={k} value={k} className="bg-slate-900 text-white">
@@ -315,7 +298,6 @@ export function PartySetup({
                         <div>
                           <div className="text-[9px] text-slate-400">脚</div>
                           <select
-                            disabled={autoOptimizeMains}
                             value={mains.feet}
                             onChange={(e) =>
                               onChangeSlot(idx, {
@@ -323,7 +305,7 @@ export function PartySetup({
                                 mains: { ...slot.mains, feet: e.target.value as FeetMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none"
                           >
                             {Object.entries(FEET_MAIN_LABELS).map(([k, v]) => (
                               <option key={k} value={k} className="bg-slate-900 text-white">
@@ -335,7 +317,6 @@ export function PartySetup({
                         <div>
                           <div className="text-[9px] text-slate-400">珠</div>
                           <select
-                            disabled={autoOptimizeMains}
                             value={mains.orb}
                             onChange={(e) =>
                               onChangeSlot(idx, {
@@ -343,7 +324,7 @@ export function PartySetup({
                                 mains: { ...slot.mains, orb: e.target.value as OrbMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none"
                           >
                             {Object.entries(ORB_MAIN_LABELS).map(([k, v]) => (
                               <option key={k} value={k} className="bg-slate-900 text-white">
@@ -355,7 +336,6 @@ export function PartySetup({
                         <div>
                           <div className="text-[9px] text-slate-400">縄</div>
                           <select
-                            disabled={autoOptimizeMains}
                             value={mains.rope}
                             onChange={(e) =>
                               onChangeSlot(idx, {
@@ -363,7 +343,7 @@ export function PartySetup({
                                 mains: { ...slot.mains, rope: e.target.value as RopeMainStat },
                               })
                             }
-                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none disabled:opacity-80"
+                            className="w-full border-b border-slate-700 bg-[#14171f] py-0.5 text-[11px] font-medium text-white focus:border-sky-400 focus:outline-none"
                           >
                             {Object.entries(ROPE_MAIN_LABELS).map(([k, v]) => (
                               <option key={k} value={k} className="bg-slate-900 text-white">

@@ -183,9 +183,7 @@ export function computeCharStats(params: {
 }): { stats: ComputedCharStats; allMods: StatMods; eidolonDmgMult: number } {
   const { slot, char, lc, relic, planar, partyMods, settings } = params;
 
-  const resolvedMains: RelicMains = settings.autoOptimizeMains
-    ? { ...char.defaultMains }
-    : { ...slot.mains };
+  const resolvedMains: RelicMains = { ...slot.mains };
 
   const baseHp = char.base.hp + lc.baseHp;
   const baseAtk = char.base.atk + lc.baseAtk;
