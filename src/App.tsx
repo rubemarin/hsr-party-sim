@@ -24,6 +24,7 @@ import { getLightConeById } from "./data/lightCones";
 import { PRESET_TEAMS } from "./data/presets";
 import { getRelicById } from "./data/relics";
 import { runSimulation } from "./engine/simulator";
+import { optimizePartySubstats } from "./engine/substatOptimizer";
 import type { PartySlotConfig, SavedTeam, SimSettings } from "./types/sim";
 
 type ViewTab = "calc" | "lc" | "eidolon" | "compare" | "database";
@@ -86,6 +87,7 @@ export default function App() {
     PRESET_TEAMS[0].slots.map((s) => ({ ...s, mains: { ...s.mains } })),
   );
   const [saveToast, setSaveToast] = useState("");
+  const [subOptToast, setSubOptToast] = useState("");
 
   useEffect(() => {
     try {
@@ -127,6 +129,24 @@ export default function App() {
 
   const handleChangeSlot = (index: number, next: PartySlotConfig) => {
     setSlots((prev) => prev.map((s, i) => (i === index ? next : s)));
+  };
+
+  const handleOptimizeSubstats = () => {
+    const opt = optimizePartySubstats({
+      slots,
+      settings,
+      getChar: getCharacterById,
+      getLc: getLightConeById,
+      getRelic: getRelicById,
+    });
+    setSlots(opt.slots);
+    const diff = Math.round(opt.afterDpa - opt.beforeDpa);
+    setSubOptToast(
+      diff > 0
+        ? `サブステ最適化完了！(DPA +${diff.toLocaleString()})`
+        : "すでに最適サブステです！",
+    );
+    setTimeout(() => setSubOptToast(""), 3500);
   };
 
   const handleLoadTeam = (team: SavedTeam) => {
@@ -282,6 +302,8 @@ export default function App() {
               fixedRollsPerStat={settings.fixedRollsPerStat}
               freeRolls={settings.freeRolls}
               onChangeSlot={handleChangeSlot}
+              onOptimizeSubstats={handleOptimizeSubstats}
+              subOptToast={subOptToast}
               resolvedMainsList={result.charSummaries.map((c) => c.stats.resolvedMains)}
             />
 
