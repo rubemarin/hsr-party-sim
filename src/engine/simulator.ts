@@ -1220,9 +1220,8 @@ export function runSimulation(input: RunSimInput): SimResult {
         mods: { elationPower: a2Elat },
       });
     }
-    // 秘技「移りゆく時光」：開幕SP非消費で戦闘スキル自動発動（3T結界＋ネタ+3）
+    // 秘技「移りゆく時光」：開幕SP非消費で戦闘スキル自動発動（3T結界＋ネタ+3は全キャラ初期化後にaddLaughPool）
     applyYaoguangZone();
-    addLaughPool(3);
   }
   for (const a of actors) {
     if (a.lc.id === "when_she_decides_to_see") {
@@ -2542,11 +2541,10 @@ export function runSimulation(input: RunSimInput): SimResult {
         },
       });
     }
-    // 秘技「お日様ぽかぽか」：開幕全体治癒(HP30%+600 × 味方人数)＆味方最大HP+20%(2T)
+    // 秘技「お日様ぽかぽか」：開幕全体治癒(HP30%+600 × 味方人数、全キャラ初期化後にaddHyacineHeal)＆味方最大HP+20%(2T)
     applyDynamicBuffs(hyacineActor.slotIndex, [
       { id: "hyacine_tech_hp", label: "お日様ぽかぽか(味方HP+20%)", target: "team", durationTurns: 2, mods: { hpPct: 20 } },
     ]);
-    addHyacineHeal((hyacineActor.stats.hp * 0.3 + 600) * actors.length);
   }
 
   // === #31 アナイクス 動的状態（敵弱点数最大7・本質暴露5個以上与ダメ+30%＆SP0スキル2連発・A2 EP+30・A4知恵人数分岐・A6弱点数×4%防御無視・生命、焼滅すべし） ===
@@ -12547,6 +12545,14 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (a.char.technique) {
       executeSkill(a, a.char.technique, true);
     }
+  }
+  // 爻光 秘技「移りゆく時光」：開幕ネタ+3（全キャラ初期化後に実行）
+  if (yaoguangActor) {
+    addLaughPool(3);
+  }
+  // ヒアンシー 秘技「お日様ぽかぽか」：開幕全体治癒（全キャラ初期化後に実行しキャストリス新蕾にも連動）
+  if (hyacineActor) {
+    addHyacineHeal((hyacineActor.stats.hp * 0.3 + 600) * actors.length);
   }
   // 雲璃 秘技「後の先」：開幕即座に「看破・滅」（与ダメ+80%）
   if (yunliActor) {
