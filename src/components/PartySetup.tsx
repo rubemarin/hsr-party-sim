@@ -498,24 +498,6 @@ export function PartySetup({
                         />
                       </div>
                     )}
-                    <div>
-                      <label className="mb-0.5 block text-[10px] text-slate-400">
-                        目標速度 (0=自動)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={300}
-                        value={slot.targetSpdOverride ?? 0}
-                        onChange={(e) =>
-                          onChangeSlot(idx, {
-                            ...slot,
-                            targetSpdOverride: Number(e.target.value) || undefined,
-                          })
-                        }
-                        className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200"
-                      />
-                    </div>
                   </div>
                 )}
               </div>
