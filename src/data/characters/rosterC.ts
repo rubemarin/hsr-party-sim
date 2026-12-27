@@ -1575,26 +1575,31 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 28,
       "dmgBonus": 14.4,
-      "hpPct": 10,
-      "cr": 25
+      "hpPct": 10
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "「栄達」1層につきさらに会心ダメージ+4%（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "必殺技発動時、敵3体以上なら1T攻撃力+40%（動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "開幕「栄達」+2層＆累積上限+2（10→12層・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "必殺技発動時、敵の防御力30%無視（動的実装）"
       }
+    },
+    "technique": {
+      "label": "純粋で高潔なる宣言",
+      "category": "technique",
+      "scaleStat": "atk",
+      "multiplier": 0.8,
+      "aoe": true,
+      "toughness": 0,
+      "epGain": 0,
+      "spDelta": 0
     },
     "basic": {
       "label": "刹那の芬芳",
@@ -1619,9 +1624,9 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "「我」が授けし至上の勲章",
       "category": "ultimate",
       "scaleStat": "atk",
-      "multiplier": 5.5,
+      "multiplier": 2.8,
       "aoe": true,
-      "toughness": 30,
+      "toughness": 20,
       "epGain": 5,
       "spDelta": 0
     }
@@ -2128,30 +2133,23 @@ export const ROSTER_C: CharacterDef[] = [
       "orb": "hpPct",
       "rope": "err"
     },
-    "defaultAI": "spPositive",
+    "defaultAI": "alwaysSkill",
     "selfMods": {
       "atkPct": 28,
       "hpPct": 10
     },
-    "teamBuffs": {
-      "dmgBonus": 30
-    },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "必殺バフ持ち味方の敵撃破時、寒鴉行動順+15%"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "戦闘スキル発動後、1T自身の速度+20%（動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "必殺技の継続時間+1T（2T→3T・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "天賦「懲悪」の与ダメ+10%（30%→40%・動的実装）"
       }
     },
     "basic": {
@@ -2170,7 +2168,7 @@ export const ROSTER_C: CharacterDef[] = [
       "multiplier": 2.4,
       "toughness": 20,
       "epGain": 30,
-      "spDelta": 1
+      "spDelta": -1
     },
     "ultimate": {
       "label": "十王の勅令、遍く遵行せよ",
@@ -2180,10 +2178,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 0,
       "epGain": 5,
       "spDelta": 0
-    },
-    "carryBuffs": {
-      "atkPct": 60,
-      "spdFlat": 32
     }
   },
   {
@@ -2274,7 +2268,7 @@ export const ROSTER_C: CharacterDef[] = [
     "path": "destruction",
     "rarity": 5,
     "releaseOrder": 346,
-    "archetype": "critAtk",
+    "archetype": "critHp",
     "base": {
       "hp": 1436,
       "atk": 679,
@@ -2285,60 +2279,63 @@ export const ROSTER_C: CharacterDef[] = [
     "traceSpd": 9,
     "targetSpd": 135,
     "defaultMains": {
-      "body": "cd",
+      "body": "hpPct",
       "feet": "spd",
       "orb": "elemDmg",
-      "rope": "atkPct"
+      "rope": "hpPct"
     },
     "defaultAI": "alwaysSkill",
     "selfMods": {
-      "cr": 50,
       "cd": 37.3,
-      "hpPct": 10,
-      "atkPct": 180
+      "hpPct": 10
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "強化後：必殺/強化スキル時1T CD+36%＆主対象へ最大HP80%氷追加ダメ（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "必殺後、次強化スキル与ダメ+80%（動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "強化後：転魄中「月光」1層につきさらにCD+20%（44%→64%、最大+320%・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "強化後：転魄突入時朔望上限+1(5層)＆+2層、転魄中氷耐性貫通+30%（動的実装）"
       }
     },
     "basic": {
       "label": "流影穿",
       "category": "basic",
-      "scaleStat": "atk",
-      "multiplier": 1,
+      "scaleStat": "hp",
+      "multiplier": 0.5,
       "toughness": 10,
       "epGain": 20,
       "spDelta": 1
     },
     "skill": {
+      "label": "無罅の飛光",
+      "category": "skill",
+      "scaleStat": "hp",
+      "multiplier": 1.5,
+      "toughness": 20,
+      "epGain": 35,
+      "spDelta": -1
+    },
+    "enhancedSkill": {
       "label": "寒川映月",
       "category": "enhancedSkill",
-      "scaleStat": "atk",
-      "multiplier": 2.5,
+      "scaleStat": "hp",
+      "multiplier": 1.5,
       "blastRatio": 0.5,
       "toughness": 20,
-      "epGain": 30,
+      "epGain": 38,
       "spDelta": 0
     },
     "ultimate": {
       "label": "曇華生滅、夢瀉す天河",
       "category": "ultimate",
-      "scaleStat": "atk",
-      "multiplier": 3,
+      "scaleStat": "hp",
+      "multiplier": 1.8,
       "blastRatio": 0.5,
       "toughness": 20,
       "epGain": 5,
@@ -2449,21 +2446,26 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "戦闘スキル時、敵に2T効果抵抗-10%（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "燃焼敵へ通常/スキル付与時、燃焼倍率+40%（218.2%→258.2%・動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "自身の燃焼ダメ発動ごとにEP+2（動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "「火喰い」累積上限+1（3→4層＝最大被ダメ+28%・動的実装）"
       }
+    },
+    "technique": {
+      "label": "大道芸",
+      "category": "technique",
+      "scaleStat": "atk",
+      "multiplier": 2,
+      "toughness": 20,
+      "epGain": 0,
+      "spDelta": 0
     },
     "basic": {
       "label": "喝采満場",
@@ -2479,7 +2481,7 @@ export const ROSTER_C: CharacterDef[] = [
       "category": "skill",
       "scaleStat": "atk",
       "multiplier": 1.2,
-      "blastRatio": 0.33,
+      "blastRatio": 0.3333,
       "toughness": 20,
       "epGain": 30,
       "spDelta": -1
@@ -2492,16 +2494,12 @@ export const ROSTER_C: CharacterDef[] = [
       "aoe": true,
       "toughness": 20,
       "epGain": 5,
-      "spDelta": 0,
-      "triggersDotDetonate": 0.92
+      "spDelta": 0
     },
     "dotSpec": {
       "label": "燃焼",
-      "multiplier": 2.18,
+      "multiplier": 2.182,
       "stacks": 1
-    },
-    "teamBuffs": {
-      "vuln": 21
     }
   },
   {
@@ -2620,26 +2618,18 @@ export const ROSTER_C: CharacterDef[] = [
       "hpPct": 18,
       "effRes": 10
     },
-    "teamBuffs": {
-      "cr": 12,
-      "hpPct": 6
-    },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "「窮観の陣（鑑知）」中、味方全体の会心ダメージ+30%（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "「窮観の陣」中、戦闘不能回避1回（耐久効果）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "「窮観の陣」中、自身以外の味方被弾ごとにEP+5（動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "「窮観の陣」中、味方累計失HP(上限：符玄HP×120%)の200%分を必殺ダメ加算（動的実装）"
       }
     },
     "basic": {
@@ -2852,70 +2842,70 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "cr": 12,
       "hpPct": 28,
-      "effRes": 10,
-      "dmgBonus": 40
+      "effRes": 10
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "強化後：強化通常＆必殺の主対象へ累計失HPの150%分を追加加算（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "「地獄変」状態の時、会心率+15%（動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "残りHP50%以下移行で最大HP+20%（最大2層＝+40%・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "天賦チャージ上限5→4層＆天賦追撃倍率さらに+HP50%（130%→180%・動的実装）"
       }
     },
+    "technique": {
+      "label": "業途風",
+      "category": "technique",
+      "scaleStat": "hp",
+      "multiplier": 0.4,
+      "aoe": true,
+      "toughness": 20,
+      "epGain": 0,
+      "spDelta": 0
+    },
     "basic": {
+      "label": "支離剣",
+      "category": "basic",
+      "scaleStat": "hp",
+      "multiplier": 0.5,
+      "toughness": 10,
+      "epGain": 20,
+      "spDelta": 1
+    },
+    "enhancedBasic": {
       "label": "無間剣樹",
       "category": "enhancedBasic",
       "scaleStat": "hp",
-      "multiplier": 1.2,
+      "multiplier": 1.3,
       "blastRatio": 0.4,
       "toughness": 20,
       "epGain": 30,
       "spDelta": 0
     },
     "skill": {
-      "label": "無間剣樹",
+      "label": "地獄変→無間剣樹",
       "category": "enhancedBasic",
       "scaleStat": "hp",
-      "multiplier": 1.2,
+      "multiplier": 1.3,
       "blastRatio": 0.4,
       "toughness": 20,
       "epGain": 30,
-      "spDelta": 0
+      "spDelta": -1
     },
     "ultimate": {
       "label": "大辟万死",
       "category": "ultimate",
       "scaleStat": "hp",
-      "multiplier": 1.9,
+      "multiplier": 1.5,
       "blastRatio": 0.4,
       "toughness": 20,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "everyNActions",
-      "everyN": 3,
-      "spec": {
-        "label": "倏忽の恩賜(追撃)",
-        "category": "fua",
-        "scaleStat": "hp",
-        "multiplier": 1.25,
-        "aoe": true,
-        "toughness": 10,
-        "epGain": 10,
-        "spDelta": 0
-      }
     }
   },
   {
@@ -3182,38 +3172,21 @@ export const ROSTER_C: CharacterDef[] = [
     "defaultAI": "spPositive",
     "selfMods": {
       "cr": 12,
-      "dmgBonus": 22.4
-    },
-    "teamBuffs": {
-      "categoryDmgBonus": {
-        "fua": 50
-      }
+      "dmgBonus": 22.4,
+      "hpPct": 10
     },
     "eidolons": {
       "e1": {
-        "team": {
-          "cd": 50
-        },
-        "note": "負債証明状態の敵への追撃会心ダメ+50%"
+        "note": "負債証明敵へ追撃ごとに「強制執行」最大2層（追撃CD+25%/層＝+50%・動的実装）"
       },
       "e2": {
-        "self": {
-          "err": 15
-        },
-        "note": "カブ行動時トパーズEP+5"
+        "note": "カブ自身行動時、トパーズEP+5（動的実装）"
       },
       "e4": {
-        "self": {
-          "spdPct": 15
-        },
-        "note": "カブ行動時トパーズ行動順20%前進"
+        "note": "カブ自身行動時、トパーズ行動順+20%前進（動的実装）"
       },
       "e6": {
-        "self": {
-          "resPen": 10
-        },
-        "dmgMult": 1.35,
-        "note": "カブ強化回数+1＆炎耐性貫通+10%"
+        "note": "「心躍る上昇幅！」回数+1（2→3回）＆強化カブ炎耐性貫通+10%（動的実装）"
       }
     },
     "basic": {
@@ -3242,19 +3215,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 0,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "everyNActions",
-      "everyN": 2,
-      "spec": {
-        "label": "カブ追加攻撃",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 2.25,
-        "toughness": 20,
-        "epGain": 10,
-        "spDelta": 0
-      }
     }
   },
   {
@@ -3287,31 +3247,44 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "裂創敵へ行動時、2T自身の与ダメ+15%（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "物理弱点敵へスキル命中時、さらに「闘志」+1（動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "「闘志」1層につき攻撃力+5%（最大4層＝+20%・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "強化通常の裂創起爆に裂地拳1段毎+8%追加（期待計121%起爆・動的実装）"
       }
     },
+    "technique": {
+      "label": "先を行く者",
+      "category": "technique",
+      "scaleStat": "atk",
+      "multiplier": 0.5,
+      "toughness": 10,
+      "epGain": 0,
+      "spDelta": 0
+    },
     "basic": {
+      "label": "裂地拳",
+      "category": "basic",
+      "scaleStat": "atk",
+      "multiplier": 1,
+      "toughness": 10,
+      "epGain": 20,
+      "spDelta": 1
+    },
+    "enhancedBasic": {
       "label": "裂地砕天拳",
       "category": "enhancedBasic",
       "scaleStat": "atk",
-      "multiplier": 1.4,
+      "multiplier": 1.7,
       "toughness": 20,
       "epGain": 20,
-      "spDelta": 1,
-      "triggersDotDetonate": 0.85
+      "spDelta": 1
     },
     "skill": {
       "label": "裂創拳",
@@ -3335,9 +3308,6 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "裂創",
       "multiplier": 3.38,
       "stacks": 1
-    },
-    "teamBuffs": {
-      "vuln": 20
     }
   },
   {
@@ -3370,20 +3340,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "残りHP50%以下の味方へ治癒量+20%（耐久効果）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "「サバイバル反応」対象はデバフ1回抵抗（耐久効果）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "「サバイバル反応」獲得時、対象1T攻撃力+(リンクス最大HP×3%)（動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "「サバイバル反応」最大HP加算さらに+6%(計13.5%+200)＆効果抵抗+30%（動的実装）"
       }
     },
     "basic": {
