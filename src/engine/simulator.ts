@@ -416,9 +416,9 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (planar.firstSlotAtkPct && r.idx !== 0) {
       carryOnlyModsList.push({ atkPct: planar.firstSlotAtkPct });
     }
-    if (char.id === "sparkle") maxSp = Math.min(10, maxSp + (r.slot.eidolon >= 4 ? 3 : 2));
-    if (char.id === "rin_tohsaka") maxSp = Math.max(maxSp, 7);
-    if (char.id === "archer") maxSp = Math.min(10, maxSp + 2); // アーチャー A2「投影魔術」：最大SP+2
+    if (char.id === "sparkle") maxSp = Math.min(12, maxSp + (r.slot.eidolon >= 4 ? 3 : 2));
+    if (char.id === "rin_tohsaka") maxSp = Math.min(12, maxSp + 2);
+    if (char.id === "archer") maxSp = Math.min(12, maxSp + 2); // アーチャー A2「投影魔術」：最大SP+2
     if (lc.id === "dazzling_world") {
       const elCnt = resolved.filter((x) => x.char?.path === "elation").length;
       maxSp += Math.min(3, elCnt);
@@ -887,7 +887,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
     syncFeiyinDynamicBuffs();
     if (triggerEp) {
-      gainEp(feiyinActor, Math.min(100, amount), true, true, false);
+      gainEp(feiyinActor, Math.min(100, amount), false, true, false);
     }
   };
 
@@ -1647,6 +1647,15 @@ export function runSimulation(input: RunSimInput): SimResult {
     const cid = target.char.id;
     if (cid === "aglaea") {
       gainEp(target, 70, true);
+      if (aglaeaActor) {
+        const maxSpdStacks = aglaeaActor.slot.eidolon >= 4 ? 7 : 6;
+        aglaeaSpdStacks = maxSpdStacks;
+        syncAglaeaBuffs();
+        if (aglaeaGarmentActive && aglaeaGarmentAv < Infinity) {
+          const { gmSpd } = getAglaeaEffectiveSpds();
+          aglaeaGarmentAv = Math.min(aglaeaGarmentAv, currentAv + 10000 / Math.max(30, gmSpd));
+        }
+      }
       applyDynamicBuffs(target.slotIndex, [
         { id: "cyrene_poem_aglaea", label: "浪漫に捧ぐ詩(与ダメ+72%/防御無視36%)", target: "self", durationTurns: 99, mods: { dmgBonus: 72, defIgnore: 36 } },
       ]);
@@ -1660,6 +1669,26 @@ export function runSimulation(input: RunSimInput): SimResult {
       applyDynamicBuffs(target.slotIndex, [
         { id: "cyrene_poem_mydei", label: "紛争に捧ぐ詩(CD+200%)", target: "self", durationTurns: 1, mods: { cd: 200 } },
       ]);
+      if (mydeiActor && mydeiVendetta && !inMydeiGodslayer) {
+        inMydeiGodslayer = true;
+        const isE1 = mydeiActor.slot.eidolon >= 1;
+        executeSkill(
+          mydeiActor,
+          {
+            label: "神を殺め神となる(紛争の詩)",
+            category: "enhancedSkill",
+            scaleStat: "hp",
+            multiplier: isE1 ? 3.1 : 2.8,
+            aoe: isE1,
+            blastRatio: isE1 ? undefined : 0.6,
+            toughness: 30,
+            epGain: 10,
+            spDelta: 0,
+          },
+          true,
+        );
+        inMydeiGodslayer = false;
+      }
     } else if (cid === "castorice") {
       applyDynamicBuffs(target.slotIndex, [
         { id: "cyrene_poem_castorice", label: "生と死に捧ぐ詩(与ダメ+36%)", target: "self", durationTurns: 99, mods: { dmgBonus: 36 } },
@@ -2994,7 +3023,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   let aglaeaCountdownAv = Infinity; // 至高の姿カウントダウン(速度100=100AV)
   let aglaeaSpdStacks = 0; // ラフトラ速度層数（最大6 / E4:7）
   let aglaeaE2Stacks = 0; // E2防御無視14%×最大3層（他味方スキルでリセット）
-  let aglaeaGarmentAv = aglaeaActor ? 10000 / Math.max(30, aglaeaActor.stats.spd * 0.35) : Infinity;
+  let aglaeaGarmentAv = aglaeaActor ? 0 : Infinity; // 秘技で開幕召喚＆AV=0即行動
   const goldLcBrocadeStacks = actors.map(() => 0);
 
   const getAglaeaEffectiveSpds = (): { agSpd: number; gmSpd: number } => {
@@ -10272,7 +10301,16 @@ export function runSimulation(input: RunSimInput): SimResult {
         if (actor.slot.eidolon >= 2) {
           aglaeaE2Stacks = Math.min(3, aglaeaE2Stacks + 1);
         }
-        if (actor.slot.eidolon >= 4 && aglaeaGarmentActive) {
+        // 強化通常「剣先より千の口付けを」はラフトラとの連携攻撃：速度層数+1＆記憶精霊攻撃扱い
+        if (spec.category === "enhancedBasic" && aglaeaGarmentActive) {
+          const maxSpdStacks = actor.slot.eidolon >= 4 ? 7 : 6;
+          aglaeaSpdStacks = Math.min(maxSpdStacks, aglaeaSpdStacks + 1);
+          if (cyreneActor) addCyreneMemory(1, actor.slotIndex);
+          if (evernightActor) {
+            gainEp(evernightActor, 5, false);
+            addEvernightMemoria(1);
+          }
+        } else if (actor.slot.eidolon >= 4 && aglaeaGarmentActive) {
           aglaeaSpdStacks = Math.min(7, aglaeaSpdStacks + 1);
         }
         syncAglaeaBuffs();
@@ -11652,6 +11690,14 @@ export function runSimulation(input: RunSimInput): SimResult {
       const need = cyreneTransformed ? 12 : 24;
       return a.specialStacks >= need;
     }
+    // 銀狼LV.999：無敵プレイヤー変身中は必殺発動不可、通常時にシークレットスコア60以上で発動可能
+    if (a.char.id === "silverwolf_999") {
+      return !sw999Invincible && sw999SecretScore >= 60;
+    }
+    // 緋英：最大EP480（2ゲージストック可能）、必殺発動消費EPは240
+    if (a.char.id === "feiyin") {
+      return a.ep >= 240 - 0.01;
+    }
     // 雲璃：通常時はEP220以上の溢れ防止で「構え」発動（敵ターン被弾時はEP120で割り込み発動）
     if (a.char.id === "yunli") {
       return a.ep >= 220;
@@ -11890,6 +11936,10 @@ export function runSimulation(input: RunSimInput): SimResult {
           cyreneStories = 0;
           castDemiurgeFlowerArrow(true);
         }
+      } else if (ready.char.id === "silverwolf_999") {
+        // 銀狼LV.999：必殺発動時はスコア消費せず保持（無敵プレイヤー終了時にリセット）
+      } else if (ready.char.id === "feiyin") {
+        ready.ep = Math.max(0, ready.ep - 240);
       } else if (ready.char.id === "yunli") {
         ready.ep = Math.max(0, ready.ep - 120);
         yunliNextCounterUltCd = true;
@@ -13428,6 +13478,8 @@ export function runSimulation(input: RunSimInput): SimResult {
           } else {
             chosen = sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
           }
+        } else if (nextActor.char.id === "aglaea") {
+          chosen = !aglaeaGarmentActive && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
         } else if (nextActor.char.id === "ruan_mei") {
           chosen = rmSkillTurns <= 0 && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
         } else if (nextActor.char.id === "hanya") {
@@ -13600,31 +13652,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         pearlExtraTurnState = null;
       }
 
-      // アーチャー「回路接続」：1発目のスキルに続き、SPが2以上ある限り最大5発まで連続発動（E1は3発目後にSP+2）
-      if (nextActor.char.id === "archer" && chosen.category === "skill") {
-        let shots = 1;
-        while (shots < 5 && sp >= 2) {
-          sp -= 2;
-          spConsumed += 2;
-          nextActor.spConsumedCount += 2;
-          grantRinSpReaction(nextActor, 2);
-          triggerRinLcCrownIfEligible(2);
-          onAllySpSpentForMisha(2);
-          onAllySpSpentForSparkle(2);
-          shots += 1;
-          nextActor.skillCount += 1;
-          executeSkill(nextActor, { ...chosen, label: `偽・螺旋剣(${shots}発目)` }, false);
-          if (shots === 3 && nextActor.slot.eidolon >= 1) {
-            sp = Math.min(maxSp, sp + 2);
-            spGenerated += 2;
-            nextActor.spGenCount += 2;
-            checkArcherA6SpGain();
-          }
-        }
-        archerCircuitStacks = 0;
-      }
-
-      // 遠坂凛 × アーチャー 連携「自在遠坂流」（各自個別ステ参照、全体300%×2＆味方SP+4）
+      // 遠坂凛 × アーチャー 連携「自在遠坂流」（1発目スキル直後に発動→味方SP+4を連射に活かせる）
       if (
         rinActor &&
         archerActor &&
@@ -13666,6 +13694,34 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       if (rinActor && nextActor.char.id === "rin_tohsaka") {
         rinJointUsedThisTurn = false;
+      }
+
+      // アーチャー「回路接続」：1発目のスキルに続き、SPが2以上ある限り最大5発まで連続発動（SP不足時は花火/凛の必殺割り込みを許可）
+      if (nextActor.char.id === "archer" && chosen.category === "skill") {
+        let shots = 1;
+        while (shots < 5) {
+          if (sp < 2) {
+            castReadyUlts();
+            if (sp < 2) break;
+          }
+          sp -= 2;
+          spConsumed += 2;
+          nextActor.spConsumedCount += 2;
+          grantRinSpReaction(nextActor, 2);
+          triggerRinLcCrownIfEligible(2);
+          onAllySpSpentForMisha(2);
+          onAllySpSpentForSparkle(2);
+          shots += 1;
+          nextActor.skillCount += 1;
+          executeSkill(nextActor, { ...chosen, label: `偽・螺旋剣(${shots}発目)` }, false);
+          if (shots === 3 && nextActor.slot.eidolon >= 1) {
+            sp = Math.min(maxSp, sp + 2);
+            spGenerated += 2;
+            nextActor.spGenCount += 2;
+            checkArcherA6SpGain();
+          }
+        }
+        archerCircuitStacks = 0;
       }
 
       if (nextActor.char.fua?.trigger === "onOwnTurn") {

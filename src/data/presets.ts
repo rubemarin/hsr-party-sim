@@ -1,5 +1,6 @@
 import type { PartySlotConfig, SavedTeam } from "../types/sim";
 import { getCharacterById } from "./characters";
+import { getDefaultBuild } from "./defaultBuilds";
 
 function slot(
   charId: string,
@@ -9,6 +10,7 @@ function slot(
   opts?: Partial<PartySlotConfig>,
 ): PartySlotConfig {
   const c = getCharacterById(charId);
+  const def = getDefaultBuild(charId);
   return {
     charId,
     eidolon: opts?.eidolon ?? 0,
@@ -16,9 +18,9 @@ function slot(
     superimpose: opts?.superimpose ?? 1,
     relicId,
     planarId,
-    mains: opts?.mains ?? (c ? { ...c.defaultMains } : { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" }),
+    mains: opts?.mains ?? (def?.mains ? { ...def.mains } : c ? { ...c.defaultMains } : { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" }),
     aiPolicy: opts?.aiPolicy ?? (c?.defaultAI ?? "alwaysSkill"),
-    targetSpdOverride: opts?.targetSpdOverride,
+    targetSpdOverride: opts?.targetSpdOverride ?? def?.targetSpd,
   };
 }
 
@@ -54,7 +56,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "アグライア記憶（ヒアンシー・ロビン夏空・キュレネ）",
     category: "uraniwa2r",
     sheetRefDpa: 63931,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=197905f355e71d352a969d42bae9bacc2710135",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=0f285853a2689b5a6718bf534c065d67a12e2de5",
     slots: [
       slot("aglaea", "time_woven_into_gold", "hero_song", "banana"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
@@ -105,6 +107,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "キャストリス記憶（ヒアンシー・長夜月・キュレネ）",
     category: "uraniwa2r",
     sheetRefDpa: 107557,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=0ecf397d3193a07f2dad00a5ca664cd8c06e48c1",
     slots: [
       slot("castorice", "make_farewells_more_beautiful", "poet", "bone_collection"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", { aiPolicy: "alwaysSkill" }),
@@ -117,6 +120,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "長夜月メイン（ヒアンシー・ロビン夏空・キュレネ）",
     category: "uraniwa2r",
     sheetRefDpa: 128970,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=3aafdac21185b357844c18e4aa22d995c306e1b9",
     slots: [
       slot("evernight", "to_evernights_stars", "savior", "bone_collection"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
@@ -129,6 +133,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "セイレンス持続DoT（カフカ・ブラックスワン・フォフォ）",
     category: "uraniwa2r",
     sheetRefDpa: 60867,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=073cf84dd16a82fefa7f3834ec0583f330912e0a",
     slots: [
       slot("hysilens", "why_does_the_ocean_sing", "prisoner", "drunken_sea"),
       slot("kafka", "before_the_tutorial_mission_starts", "eagle", "lushaka", { superimpose: 5 }),
@@ -141,6 +146,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "銀狼Lv.999 愉悦（爻光・星神アッハ・パール）",
     category: "uraniwa2r",
     sheetRefDpa: 163766,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=197905f355e71d352a969d42bae9bacc2710135",
     slots: [
       slot("silverwolf_999", "welcome_to_galaxy_city", "magical_girl", "punklorde"),
       slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
@@ -153,6 +159,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "緋英 愉悦（爻光・星神アッハ・パール）",
     category: "uraniwa2r",
     sheetRefDpa: 185975,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=c11190575e5666f0cdb844962a328eb3ea5e39eb",
     slots: [
       slot("feiyin", "meeting_next_blooming_season", "magical_girl", "punklorde"),
       slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
@@ -165,6 +172,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "火花 愉悦（爻光・星神アッハ・パール）",
     category: "uraniwa2r",
     sheetRefDpa: 138714,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=81e6858f091fbaa4bf6de2659ca0ea3ec63b44ad",
     slots: [
       slot("hibana", "dazzling_world", "magical_girl", "stream_heaven"),
       slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
@@ -177,6 +185,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "ヴェルト（サンデー・花火・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 39112,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=42c8895a2ab9d43a602afeca8b4f18d70b3ff12b",
     slots: [
       slot("welt", "in_the_name_of_the_world", "pioneer", "banana"),
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
@@ -189,6 +198,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "千治・刃＆不死途（ロビン夏空・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 129026,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=8b9df79fe84431f99ed76a7e0ea176823107635a",
     slots: [
       slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
       slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars"),
@@ -201,6 +211,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "セイバー＆ギルガメッシュ（ロビン夏空・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 90560,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=86234559e7168ce55a52f248ab4714e3206dd77c",
     slots: [
       slot("saber", "uncrowned_coronation", "scholar", "space_lab"),
       slot("gilgamesh", "as_i_am", "scholar", "space_lab"),
@@ -213,6 +224,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "アーチャー＆遠坂凛（花火・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 85884,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=f2f024a4bd05c67efe16a17546ab6e3ff1fddae1",
     slots: [
       slot("archer", "hell_where_ideals_burn", "genius", "stream_heaven"),
       slot("rin_tohsaka", "quietly_flickering_small_fire", "genius", "thousand_stars"),
@@ -225,6 +237,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "姫子・旅立ち（花火・サンデー・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 121554,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=1cac6b1d85f261931e39019cd93686e1522e03ec",
     slots: [
       slot("himeko_departure", "guiding_star_of_night", "navigator_shiken", "falling_star_port"),
       slot("sparkle", "earthly_escapade", "sacerdos", "lushaka"),
@@ -237,6 +250,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "アベンチュリン夏（不死途・千治刃・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 113440,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=4ecaddbf018f4bf2de50775225581eaadf55ee7b",
     slots: [
       slot("aventurine_summer", "to_the_summer_of_splashing_waves", "magical_girl", "punklorde"),
       slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars"),
@@ -249,6 +263,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "丹恒・飲月（サンデー・花火・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 104010,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=4fc2f356249210fb2d9637f8ac3b82a48e85340d",
     slots: [
       slot("danheng_il", "brighter_than_the_sun", "heretic", "stream_heaven"),
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
@@ -261,6 +276,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "黄泉2凸（千治刃・ロビン夏空・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 142420,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=9b6cc1c61ab4e6d1de9d48f18cc6a8e44cc54b1a",
     slots: [
       slot("acheron", "along_the_passing_shore", "eagle", "izumo", { eidolon: 2 }),
       slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
@@ -273,6 +289,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "景元（サンデー・ロビン夏空・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 51185,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=7a45887d0d26900041473df3c3cb4790ff6eaa17",
     slots: [
       slot("jing_yuan", "before_dawn", "grand_duke", "banana"),
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
