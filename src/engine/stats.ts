@@ -259,14 +259,80 @@ export function computeCharStats(params: {
   } else {
   let free = Math.max(0, settings.freeRolls);
 
-  // 目標速度（オーバーライド優先、なければキャラ規定値）
-  const targetSpd =
+  const currentSpdNoSub =
+    baseSpd * (1 + (preSubMods.spdPct ?? 0) / 100) + (preSubMods.spdFlat ?? 0);
+
+  // 目標速度（手動オーバーライド優先。未指定かつautoOptimizeSpeed有効時は、総AVの行動回数増加境界 120.1/160.1/200.1/240.1 等へスナップ）
+  let targetSpd =
     slot.targetSpdOverride && slot.targetSpdOverride > 0
       ? slot.targetSpdOverride
       : (char.targetSpd ?? 0);
 
-  const currentSpdNoSub =
-    baseSpd * (1 + (preSubMods.spdPct ?? 0) / 100) + (preSubMods.spdFlat ?? 0);
+  const isLowSpdBuild =
+    relic.id === "poet_of_mourning_collapse" ||
+    (char.targetSpd !== undefined && char.targetSpd <= 105 && resolvedMains.feet !== "spd");
+
+  if (
+    !(slot.targetSpdOverride && slot.targetSpdOverride > 0) &&
+    settings.autoOptimizeSpeed !== false &&
+    targetSpd > 0 &&
+    !isLowSpdBuild
+  ) {
+    const totalAv = Math.max(50, settings.totalAv);
+    const maxSpdRoll = Math.min(free, maxFreeRollsForSub("spd", resolvedMains));
+    const maxReachableSpd = currentSpdNoSub + maxSpdRoll * SUB_ROLL_AVG.spd;
+    // 行動回数 k=2..10 の境界速度（250AVなら 80.1, 120.1, 160.1, 200.1, 240.1, 280.1 ...）
+    const breakpoints: number[] = [];
+    for (let k = 2; k <= 10; k++) {
+      breakpoints.push(Number(((10000 * k) / totalAv + 0.1).toFixed(1)));
+    }
+    const isSupportLike =
+      char.archetype === "supportSpd" ||
+      char.archetype === "supportHp" ||
+      char.archetype === "supportAtk";
+    const isFastDps =
+      char.archetype === "superBreak" ||
+      char.archetype === "dot" ||
+      char.id === "aglaea" ||
+      char.id === "boothill" ||
+      char.id === "firefly" ||
+      char.id === "rappa";
+
+    if (isSupportLike) {
+      // サポート・耐久：200.1が無理なく届く（サブステ10ロール以内）なら200.1、それ以外は160.1（届かなければ120.1）
+      const bp200 = breakpoints.find((b) => b >= 199) ?? 200.1;
+      const bp160 = breakpoints.find((b) => b >= 159) ?? 160.1;
+      const bp120 = breakpoints.find((b) => b >= 119) ?? 120.1;
+      if (bp200 <= currentSpdNoSub + Math.min(maxSpdRoll, 10) * SUB_ROLL_AVG.spd) {
+        targetSpd = bp200;
+      } else if (bp160 <= maxReachableSpd) {
+        targetSpd = bp160;
+      } else {
+        targetSpd = bp120;
+      }
+    } else if (isFastDps) {
+      // 超撃破・DoT・高速アタッカー：160.1が届くなら160.1（200.1が8ロール以内なら200.1）、それ以外は120.1
+      const bp200 = breakpoints.find((b) => b >= 199) ?? 200.1;
+      const bp160 = breakpoints.find((b) => b >= 159) ?? 160.1;
+      const bp120 = breakpoints.find((b) => b >= 119) ?? 120.1;
+      if (bp200 <= currentSpdNoSub + Math.min(maxSpdRoll, 8) * SUB_ROLL_AVG.spd) {
+        targetSpd = bp200;
+      } else if (bp160 <= maxReachableSpd) {
+        targetSpd = bp160;
+      } else {
+        targetSpd = bp120;
+      }
+    } else {
+      // 通常アタッカー：旧135のような中途半端な目標を避け、160.1が7ロール以内で届くなら160.1、そうでなければ120.1（3回行動ギリギリで残りを会心/火力へ）
+      const bp160 = breakpoints.find((b) => b >= 159) ?? 160.1;
+      const bp120 = breakpoints.find((b) => b >= 119) ?? 120.1;
+      if (resolvedMains.feet === "spd" && bp160 <= currentSpdNoSub + Math.min(maxSpdRoll, 7) * SUB_ROLL_AVG.spd) {
+        targetSpd = bp160;
+      } else {
+        targetSpd = bp120;
+      }
+    }
+  }
 
   if (targetSpd > currentSpdNoSub && free > 0) {
     const needed = Math.ceil((targetSpd - currentSpdNoSub) / SUB_ROLL_AVG.spd);

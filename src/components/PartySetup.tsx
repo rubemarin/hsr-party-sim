@@ -475,6 +475,29 @@ export function PartySetup({
                         ))}
                       </select>
                     </div>
+                    {slot.aiPolicy === "auto" && (
+                      <div>
+                        <label className="mb-0.5 block text-[10px] text-slate-400">
+                          スキル優先度 (0〜100 / 空欄=自動)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={5}
+                          placeholder="自動 (SP0:100 / バフ:90 / 短縮:80 / 主:70 / 副:50 / 耐久:15-30)"
+                          value={slot.skillPriority ?? ""}
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            onChangeSlot(idx, {
+                              ...slot,
+                              skillPriority: raw === "" ? undefined : Math.max(0, Math.min(100, Number(raw))),
+                            });
+                          }}
+                          className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
+                        />
+                      </div>
+                    )}
                     <div>
                       <label className="mb-0.5 block text-[10px] text-slate-400">
                         目標速度 (0=自動)

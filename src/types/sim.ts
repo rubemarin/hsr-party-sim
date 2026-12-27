@@ -293,6 +293,8 @@ export interface PartySlotConfig {
   planarId: string;
   mains: RelicMains;
   aiPolicy: ActionAIPolicy;
+  /** スキル発動優先度（0〜100、大きいほど優先。未指定時は自動計算） */
+  skillPriority?: number;
   targetSpdOverride?: number; // 0または未指定なら自動
   /** 手動で指定した自由サブステロール数（未指定時は自動最適化） */
   manualSubRolls?: Partial<Record<SubStatKey, number>>;

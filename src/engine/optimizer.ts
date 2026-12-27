@@ -107,13 +107,13 @@ export function optimizePartyStats(params: {
   }));
   let bestRes = evalSlots(bestSlots);
 
-  // ① メインステータス最適化（各キャラごとに胴・脚・珠・縄の有望候補を探索）
+  // ① メインステータス最適化（胴・珠・縄をまず最適化。脚はステップ②で速度ブレークポイントと同時探索）
   for (let idx = 0; idx < bestSlots.length; idx++) {
     const char = getChar(bestSlots[idx].charId);
     if (!char) continue;
     const cand = getMainCandidates(char);
 
-    for (const part of ["body", "orb", "rope", "feet"] as const) {
+    for (const part of ["body", "orb", "rope"] as const) {
       const options = unique(cand[part]);
       if (options.length <= 1) continue;
       let bestOpt = bestSlots[idx].mains[part];
@@ -133,48 +133,77 @@ export function optimizePartyStats(params: {
     }
   }
 
-  // ② 速度ブレークポイント＆サブステ最適化（収束するまで最大6パス）
+  // 総AVに応じた行動回数増加ブレークポイント（250AVなら 120.1 / 160.1 / 200.1 / 240.1 / 280.1）
+  const totalAv = Math.max(50, settings.totalAv);
+  const actionBreakpoints: number[] = [];
+  for (let k = 2; k <= 9; k++) {
+    actionBreakpoints.push(Number(((10000 * k) / totalAv + 0.1).toFixed(1)));
+  }
+
+  // ② 脚メインステ × 速度ブレークポイント＆サブステ同時最適化（収束するまで最大6パス）
   for (let pass = 0; pass < 6; pass++) {
     let improvedInPass = false;
     for (let idx = 0; idx < bestSlots.length; idx++) {
-      const maxSpdRoll = Math.min(
-        settings.freeRolls,
-        maxFreeRollsForSub("spd", bestSlots[idx].mains),
-      );
-      const zeroSlots = bestSlots.map((s, i) =>
-        i === idx ? { ...s, targetSpdOverride: 1 } : s,
-      );
-      const zeroRes = evalSlots(zeroSlots);
-      const zeroSpd = zeroRes.charSummaries[idx]?.stats.spd ?? 100;
+      const char = getChar(bestSlots[idx].charId);
+      if (!char) continue;
+      const feetOptions = unique(getMainCandidates(char).feet);
 
+      const prevFeet = bestSlots[idx].mains.feet;
       const prevTarget = bestSlots[idx].targetSpdOverride;
+      let localBestFeet = prevFeet;
       let localBestTarget = prevTarget;
       let localBestDpa = bestRes.partyDpa;
       let localBestSpdRoll = bestRes.charSummaries[idx]?.stats.subRolls.spd ?? 0;
 
-      for (let r = 0; r <= maxSpdRoll; r++) {
-        const target = r === 0 ? 1 : Number((zeroSpd + r * SUB_ROLL_AVG.spd - 0.05).toFixed(2));
-        const trialSlots = bestSlots.map((s, i) =>
-          i === idx ? { ...s, targetSpdOverride: target } : s,
+      for (const feetOpt of feetOptions) {
+        const maxSpdRoll = Math.min(
+          settings.freeRolls,
+          maxFreeRollsForSub("spd", { ...bestSlots[idx].mains, feet: feetOpt }),
         );
-        const trialRes = evalSlots(trialSlots);
-        const trialSpdRoll = trialRes.charSummaries[idx]?.stats.subRolls.spd ?? 0;
+        const zeroSlots = bestSlots.map((s, i) =>
+          i === idx ? { ...s, mains: { ...s.mains, feet: feetOpt }, targetSpdOverride: 1 } : s,
+        );
+        const zeroRes = evalSlots(zeroSlots);
+        const zeroSpd = zeroRes.charSummaries[idx]?.stats.spd ?? 100;
 
-        if (
-          trialRes.partyDpa > localBestDpa ||
-          (trialRes.partyDpa === localBestDpa && trialSpdRoll < localBestSpdRoll)
-        ) {
-          localBestDpa = trialRes.partyDpa;
-          localBestTarget = target;
-          localBestSpdRoll = trialSpdRoll;
-          bestRes = trialRes;
+        // 探索候補：速度0ロール + 全ロール刻み + 行動数境界速度（120.1 / 160.1 / 200.1 / 240.1 等）
+        const targetSet = new Set<number>([1]);
+        for (let r = 1; r <= maxSpdRoll; r++) {
+          targetSet.add(Number((zeroSpd + r * SUB_ROLL_AVG.spd - 0.05).toFixed(2)));
+        }
+        const maxReach = zeroSpd + maxSpdRoll * SUB_ROLL_AVG.spd;
+        for (const bp of actionBreakpoints) {
+          if (bp > zeroSpd && bp <= maxReach + 0.1) {
+            targetSet.add(bp);
+          }
+        }
+
+        for (const target of targetSet) {
+          const trialSlots = bestSlots.map((s, i) =>
+            i === idx ? { ...s, mains: { ...s.mains, feet: feetOpt }, targetSpdOverride: target } : s,
+          );
+          const trialRes = evalSlots(trialSlots);
+          const trialSpdRoll = trialRes.charSummaries[idx]?.stats.subRolls.spd ?? 0;
+
+          if (
+            trialRes.partyDpa > localBestDpa ||
+            (trialRes.partyDpa === localBestDpa && trialSpdRoll < localBestSpdRoll)
+          ) {
+            localBestDpa = trialRes.partyDpa;
+            localBestFeet = feetOpt;
+            localBestTarget = target;
+            localBestSpdRoll = trialSpdRoll;
+            bestRes = trialRes;
+          }
         }
       }
 
-      if (localBestTarget !== prevTarget) {
+      if (localBestFeet !== prevFeet || localBestTarget !== prevTarget) {
         improvedInPass = true;
         bestSlots = bestSlots.map((s, i) =>
-          i === idx ? { ...s, targetSpdOverride: localBestTarget } : s,
+          i === idx
+            ? { ...s, mains: { ...s.mains, feet: localBestFeet }, targetSpdOverride: localBestTarget }
+            : s,
         );
       }
     }
