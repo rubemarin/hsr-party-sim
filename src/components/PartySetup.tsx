@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, ImagePlus, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, ImagePlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { getCharacterById } from "../data/characters";
 import { getDefaultBuild } from "../data/defaultBuilds";
@@ -39,8 +39,6 @@ interface Props {
   fixedRollsPerStat: number;
   freeRolls: number;
   onChangeSlot: (index: number, next: PartySlotConfig) => void;
-  onOptimizeStats: () => void;
-  optToast?: string;
   resolvedMainsList: RelicMains[];
 }
 
@@ -79,8 +77,6 @@ export function PartySetup({
   fixedRollsPerStat,
   freeRolls,
   onChangeSlot,
-  onOptimizeStats,
-  optToast,
   resolvedMainsList,
 }: Props) {
   const [openModal, setOpenModal] = useState<OpenModal>(null);
@@ -136,21 +132,6 @@ export function PartySetup({
           <p className="text-[11px] text-slate-400">
             キャラ・光円錐・遺物アイコンをクリックして画像一覧から選択できます（1枠目がメインアタッカー）
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {optToast && (
-            <span className="text-xs font-semibold text-emerald-400">{optToast}</span>
-          )}
-          <button
-            type="button"
-            onClick={onOptimizeStats}
-            title="メインステ（胴・脚・珠・縄）と速度ブレークポイント＆サブステをパーティDPA最大になるよう一括最適化"
-            className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-sm transition hover:from-sky-400 hover:to-indigo-400 active:scale-[0.98]"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>ステータスの最適化</span>
-          </button>
         </div>
       </div>
 
