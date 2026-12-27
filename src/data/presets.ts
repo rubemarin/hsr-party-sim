@@ -21,6 +21,7 @@ function slot(
     mains: opts?.mains ?? (def?.mains ? { ...def.mains } : c ? { ...c.defaultMains } : { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" }),
     aiPolicy: opts?.aiPolicy ?? (c?.defaultAI ?? "alwaysSkill"),
     targetSpdOverride: opts?.targetSpdOverride ?? def?.targetSpd,
+    ...(opts?.manualSubRolls ? { manualSubRolls: opts.manualSubRolls } : {}),
   };
 }
 
@@ -45,10 +46,26 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 29454,
     asagiUrl: "https://honkai.asagi-game.com/report?key=327897fdd67d9134fadfeff4fce09e817bad0830",
     slots: [
-      slot("the_herta", "into_the_unreachable_veil", "scholar", "banana"),
-      slot("anaxa", "life_should_be_cast_to_flames", "genius", "izumo"),
-      slot("tribbie", "if_time_were_a_flower", "poet", "bone_collection"),
-      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
+      slot("the_herta", "into_the_unreachable_veil", "scholar", "banana", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 13, cd: 11, spd: 0 },
+      }),
+      slot("anaxa", "life_should_be_cast_to_flames", "master_artisan", "thousand_stars", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 7, spd: 17 },
+      }),
+      slot("tribbie", "if_time_were_a_flower", "poet", "bone_collection", {
+        mains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { hpPct: 9, cr: 15 },
+      }),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { atkPct: 16, spd: 8 },
+      }),
     ],
   },
   {
