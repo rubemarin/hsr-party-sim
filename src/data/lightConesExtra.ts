@@ -13,7 +13,8 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "selfMods": {
       "atkPct": 20
     },
-    "notes": "装備キャラの攻撃力+20%。装備キャラが味方キャラ単体に戦闘スキルまたは必殺技を発動した後、ターゲットの愉悦度+12%、2ターン継続。"
+    "superimposeScale": 2.0,
+    "notes": "装備キャラの攻撃力+20%(S5:40%)。味方単体にスキルまたは必殺技発動後、ターゲットの愉悦度+12%(S5:24%)、2ターン継続（動的実装）。"
   },
   {
     "id": "lc_24003",
@@ -50,9 +51,15 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "baseAtk": 635,
     "baseDef": 529,
     "selfMods": {
-      "dmgBonus": 24
+      "be": 40
     },
-    "notes": "装備キャラの撃破特効+40%。開拓者・終焉が装備している時、以下の効果を獲得する。 開拓者と終焉リーダーが15.0%の逆撃破ダメージ増幅を獲得する。戦闘に入る時、または終焉の巡唱が"
+    "teamBuffs": {
+      "finalAmp": 15,
+      "breakDmgBonus": 20
+    },
+    "superimposeScale": 3.0,
+    "epOnStart": 20,
+    "notes": "撃破特攻+40%(S5:80%)。逆撃破増幅+15%(S5:45%)、開幕EP+20。逆撃破時:弱点撃破ダメ+20%(S5:60%)＆連携追撃+30%(S5:70%)＆連携チャージ2倍。"
   },
   {
     "id": "lc_23069",
@@ -65,7 +72,10 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "selfMods": {
       "cd": 30
     },
-    "notes": "装備キャラの会心ダメージ+30%。 装備キャラが戦闘スキルを発動して敵を攻撃する時、敵全体に「渦潮」を付与する。「渦潮」を持つターゲットの受けるダメージ+20%、2ターン継続、この"
+    "teamBuffs": {
+      "vuln": 20
+    },
+    "notes": "会心ダメ+30%。スキル攻撃時、敵全体「渦潮」(被ダメ+20%/2T)。終焉なし:味方スキル与ダメ+30% / 終焉あり:終焉エネ効率+20%。"
   },
   {
     "id": "lc_23068",
@@ -76,9 +86,13 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "baseAtk": 529,
     "baseDef": 463,
     "selfMods": {
-      "cd": 30
+      "cd": 30,
+      "defIgnore": 12
     },
-    "notes": "装備キャラの会心ダメージ+30%。装備キャラが終焉リーダーである場合、自身の弱点撃破効率+50%。 終焉・逆撃破：装備キャラが終焉リーダーである場合、弱点撃破効率アップ効果が味方全"
+    "teamBuffs": {
+      "breakEff": 50
+    },
+    "notes": "会心ダメ+30%、防御無視12%(暁光)。終焉リーダー時、味方全体の弱点撃破効率+50%(S5:100%)。"
   },
   {
     "id": "lc_23067",
@@ -89,10 +103,14 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "baseAtk": 582,
     "baseDef": 529,
     "selfMods": {
-      "cd": 40,
       "atkPct": 36
     },
-    "notes": "装備キャラの攻撃力+36%。装備キャラが必殺技を発動した後、味方全体の行動順を24%早める。同時に自身は「貴方と私のメロディー」を獲得し、味方全体の会心ダメージ+40%、4ターン継"
+    "teamBuffs": {
+      "cd": 40
+    },
+    "superimposeScale": 2.0,
+    "actionAdvancePartyOnUlt": 24,
+    "notes": "攻撃力+36%(S5:72%)。必殺発動後、味方全体の行動順24%引き上げ＆味方全体の会心ダメ+40%(S5:80%/4T)。"
   },
   {
     "id": "lc_23066",
@@ -105,9 +123,10 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "selfMods": {
       "cd": 24,
       "atkPct": 20,
-      "err": 12
+      "err": 12,
+      "defIgnore": 24
     },
-    "notes": "装備キャラの会心ダメージ+24%、EP回復効率+12%。装備キャラは通常攻撃を発動する時、「スナック」を獲得する。「スナック」は2ターン継続。「スナック」を持つ時、装備キャラの攻撃"
+    "notes": "会心ダメ+24%(S5:40%)、EP効率+12%(S5:20%)、攻撃力+20%(S5:32%)。通常・必殺の防御無視+24%(S5:40%)。"
   },
   {
     "id": "lc_23063",
@@ -123,8 +142,9 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "teamBuffs": {
       "spdPct": 20
     },
+    "superimposeScale": 2.0,
     "spOnUlt": 1,
-    "notes": "装備キャラの最大HP+30%。必殺技後味方SP+1。戦闘開始時行動順30%前進＆2T味方全体速度+20%。"
+    "notes": "装備キャラの最大HP+30%(S5:60%)。必殺技後味方SP+1。戦闘開始時行動順30%前進＆2T味方全体速度+20%(S5:40%)。"
   },
   {
     "id": "lc_23043",
@@ -137,7 +157,8 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "selfMods": {
       "spdPct": 18
     },
-    "notes": "装備キャラの速度+18%。装備キャラが攻撃を行った後、120%の基礎確率で敵それぞれを「茫然」状態にする。「茫然」状態の敵の防御力-16%、2ターン継続。 また、装備キャラの速度が"
+    "superimposeScale": 1.6667,
+    "notes": "装備キャラの速度+18%(S5:30%)。攻撃後2T「茫然」(敵防御-16%~-24%)、速度170以上で2T「盗難」(敵防御-8%~-12%)（動的実装）。"
   },
   {
     "id": "lc_23033",

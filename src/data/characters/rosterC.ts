@@ -25,14 +25,15 @@ export const ROSTER_C: CharacterDef[] = [
       "orb": "hpPct",
       "rope": "err"
     },
-    "defaultAI": "spPositive",
+    "defaultAI": "buffMaintain",
     "selfMods": {
       "cr": 18.7,
-      "cd": 13.3
+      "cd": 13.3,
+      "spdPct": 10
     },
     "teamBuffs": {
-      "dmgBonus": 15,
-      "vuln": 15
+      "baseRetroDmg": 15,
+      "retroVuln": 25
     },
     "carryBuffs": {
       "cr": 20,
@@ -42,20 +43,20 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "team": { "retroVuln": 10 },
+        "note": "必殺時、敵の受ける遡時ダメージ+10%(3T)"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "self": { "cr": 20, "cd": 50 },
+        "note": "任意の終焉状態中、会心率+20%・会心ダメ+50%"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "self": { "retroDmg": 15 },
+        "note": "弱点2個以上の敵攻撃時、遡時ダメ+15%(3T)"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "dmgMult": 1.15,
+        "note": "天賦追撃時、弱点3個以上の敵への会心ダメ+100%"
       }
     },
     "basic": {
@@ -71,8 +72,8 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "逆転！時を決める瞬間",
       "category": "skill",
       "scaleStat": "atk",
-      "multiplier": 2,
-      "toughness": 20,
+      "multiplier": 0,
+      "toughness": 0,
       "epGain": 30,
       "spDelta": -1
     },
@@ -95,7 +96,7 @@ export const ROSTER_C: CharacterDef[] = [
         "scaleStat": "atk",
         "multiplier": 3,
         "aoe": true,
-        "toughness": 15,
+        "toughness": 20,
         "epGain": 10,
         "spDelta": 0
       }
@@ -107,7 +108,7 @@ export const ROSTER_C: CharacterDef[] = [
     "element": "lightning",
     "path": "elation",
     "rarity": 5,
-    "releaseOrder": 330,
+    "releaseOrder": 424,
     "archetype": "elationAtk",
     "base": {
       "hp": 1087,
@@ -120,45 +121,33 @@ export const ROSTER_C: CharacterDef[] = [
     "defaultMains": {
       "body": "cr",
       "feet": "spd",
-      "orb": "elemDmg",
-      "rope": "atkPct"
+      "orb": "atkPct",
+      "rope": "err"
     },
-    "defaultAI": "spPositive",
+    "defaultAI": "alwaysSkill",
     "selfMods": {
       "atkPct": 28,
-      "cr": 12,
-      "cd": 13.3,
-      "elationPower": 35
-    },
-    "teamBuffs": {
-      "elationPower": 20,
-      "cd": 30
-    },
-    "carryBuffs": {
-      "cd": 50
+      "cr": 27,
+      "cd": 13.3
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "スキル毎に次回必殺の褒美付与+2（最大3層=+6）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "必殺対象に愉悦度+12%（2T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "愉悦スキル時敵被ダメ+10%（2T）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "愉悦スキル時自身CD+100%（3T）"
       }
     },
     "basic": {
       "label": "これぞ応援",
       "category": "basic",
-      "scaleStat": "elation",
+      "scaleStat": "atk",
       "multiplier": 1,
       "toughness": 10,
       "epGain": 20,
@@ -167,8 +156,9 @@ export const ROSTER_C: CharacterDef[] = [
     "skill": {
       "label": "風が騒がしい",
       "category": "skill",
-      "scaleStat": "elation",
+      "scaleStat": "atk",
       "multiplier": 0.6,
+      "aoe": true,
       "toughness": 20,
       "epGain": 30,
       "spDelta": -1
@@ -176,18 +166,19 @@ export const ROSTER_C: CharacterDef[] = [
     "ultimate": {
       "label": "飛べ、開拓と共に！",
       "category": "ultimate",
-      "scaleStat": "elation",
-      "multiplier": 0.5,
-      "toughness": 25,
+      "scaleStat": "atk",
+      "multiplier": 0,
+      "toughness": 0,
       "epGain": 5,
       "spDelta": 0
     },
     "elationSpec": {
-      "baseElationPower": 55,
-      "elationCoeff": 1.4,
-      "laughAvg": 14,
-      "ahaTimeMultiplier": 3
-    }
+      "baseElationPower": 0,
+      "elationCoeff": 1,
+      "laughAvg": 20,
+      "ahaTimeMultiplier": 2.2
+    },
+    "notes": "雷愉悦サポーター。動的秘技3T愉悦+20%・A2攻撃力→愉悦変換・スキル褒美+20＆最大褒美30%愉悦追撃・必殺ネタ+5＆CDバフ＆即愉悦スキル/行動順50%前進。"
   },
   {
     "id": "trailblazer_remembrance",
@@ -546,38 +537,36 @@ export const ROSTER_C: CharacterDef[] = [
       "orb": "hpPct",
       "rope": "err"
     },
-    "defaultAI": "buffMaintain",
+    "defaultAI": "alwaysSkill",
     "selfMods": {
       "atkPct": 28,
-      "hpPct": 18
+      "hpPct": 18,
+      "cr": 100,
+      "cd": 50,
+      "dmgBonus": 70
     },
     "teamBuffs": {
-      "resPen": 25,
-      "cd": 35
+      "resPen": 25
     },
     "carryBuffs": {
-      "cd": 50,
-      "categoryDmgBonus": {
-        "skill": 60,
-        "enhancedSkill": 60
-      }
+      "cd": 50
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "team": { "defIgnore": 15 },
+        "note": "強化スキル時敵防御-15%(3T)＆航海終了時航跡非消費"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "self": { "spdPct": 20 },
+        "note": "速度+20%・航跡上限+10・ロケ地に応じた与ダメ/遡時ダメ強化"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "self": { "dmgBonus": 70 },
+        "note": "昇格A6(少年時代の憧れ)の与ダメバフ効果量+100%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "dmgMult": 1.2,
+        "note": "開拓:スキル独立1.2倍 / 終焉:終階増幅+15%・強化スキル3×120%追加"
       }
     },
     "basic": {
@@ -608,7 +597,8 @@ export const ROSTER_C: CharacterDef[] = [
       "aoe": true,
       "toughness": 20,
       "epGain": 5,
-      "spDelta": 0
+      "spDelta": 0,
+      "spToParty": 1
     },
     "fua": {
       "trigger": "onAllyUltimate",
@@ -644,8 +634,8 @@ export const ROSTER_C: CharacterDef[] = [
     "defaultMains": {
       "body": "cr",
       "feet": "spd",
-      "orb": "elemDmg",
-      "rope": "atkPct"
+      "orb": "hpPct",
+      "rope": "be"
     },
     "defaultAI": "alwaysSkill",
     "selfMods": {
@@ -655,68 +645,57 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "teamBuffs": {
       "be": 30,
-      "dmgBonus": 15
+      "baseRevBreakDmg": 15
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "team": { "revBreakToughMultBonus": 50 },
+        "note": "開幕終焉エネ+300＆逆撃破(靭性破壊)倍率+50%"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "dmgMult": 1.35,
+        "note": "強化スキルで撃破/逆撃破時に追加ターン獲得"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "team": { "resPen": 10 },
+        "note": "終焉・逆撃破中、味方全属性耐性貫通+10%＆被ダメ-10%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "self": { "finalAmp": 25, "trueDmgMult": 20 },
+        "note": "終階増幅+25%＆逆撃破ダメの20%分の確定ダメージ追加"
       }
     },
     "basic": {
       "label": "驟雨のごとき剣撃",
       "category": "basic",
-      "scaleStat": "atk",
+      "scaleStat": "reverseBreak",
       "multiplier": 1,
       "toughness": 10,
-      "epGain": 20,
+      "epGain": 0,
       "spDelta": 1
     },
     "skill": {
       "label": "光となるまで",
       "category": "enhancedSkill",
-      "scaleStat": "atk",
-      "multiplier": 6.4,
+      "scaleStat": "reverseBreak",
+      "multiplier": 4.8,
       "aoe": true,
-      "toughness": 30,
-      "epGain": 30,
+      "toughness": 35,
+      "epGain": 0,
       "spDelta": -1
     },
     "ultimate": {
       "label": "恐れなき魂よ、共に飛ぼう",
       "category": "ultimate",
-      "scaleStat": "atk",
-      "multiplier": 9.6,
+      "scaleStat": "reverseBreak",
+      "multiplier": 8,
       "aoe": true,
-      "toughness": 35,
-      "epGain": 5,
+      "toughness": 50,
+      "epGain": 0,
       "spDelta": 0
     },
-    "fua": {
-      "trigger": "onAllyUltimate",
-      "spec": {
-        "label": "色褪せぬ誓い(連携)",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 3.5,
-        "aoe": true,
-        "toughness": 20,
-        "epGain": 10,
-        "spDelta": 0
-      }
-    }
+    "specialUltStacks": 6,
+    "gainStackOnAllyAction": 1
   },
   {
     "id": "astra_yao",
@@ -744,10 +723,13 @@ export const ROSTER_C: CharacterDef[] = [
     "defaultAI": "buffMaintain",
     "selfMods": {
       "atkPct": 18,
-      "dmgBonus": 22.4
+      "dmgBonus": 22.4,
+      "cr": 50,
+      "cd": 180
     },
     "teamBuffs": {
       "atkFlat": 1100,
+      "dmgBonus": 40,
       "vuln": 32,
       "categoryDmgBonus": {
         "basic": 50,
@@ -756,20 +738,20 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "team": { "trueDmgMult": 24 },
+        "note": "結界中通常攻撃に確定ダメ+24%＆A4強化通常EP+20"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "team": { "atkFlat": 500, "cd": 40 },
+        "note": "スキル味方攻撃力+12%＆シンコペーションで味方CD最大+40%"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "dmgMult": 1.6,
+        "note": "強化通常倍率+60%・必殺倍率+100%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "team": { "resPen": 20 },
+        "note": "結界中味方全属性耐性貫通+20%＆4回毎必殺後EP240回復"
       }
     },
     "basic": {
@@ -779,7 +761,7 @@ export const ROSTER_C: CharacterDef[] = [
       "multiplier": 1.6,
       "aoe": true,
       "toughness": 10,
-      "epGain": 20,
+      "epGain": 30,
       "spDelta": 1
     },
     "skill": {
@@ -837,7 +819,8 @@ export const ROSTER_C: CharacterDef[] = [
     "defaultAI": "alwaysSkill",
     "selfMods": {
       "cr": 18.7,
-      "dmgBonus": 14.4,
+      "cd": 128,
+      "dmgBonus": 62.4,
       "categoryDmgBonus": {
         "basic": 20,
         "enhancedBasic": 20
@@ -845,20 +828,22 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "self": { "resPen": 20 },
+        "note": "ターン開始BITE+4＆極海潜水式 氷耐性貫通+20%＆BITE6消費で行動順25%前進"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "self": { "cd": 40 },
+        "dmgMult": 1.25,
+        "note": "極海潜水式後にガブットボンプ即追撃＆極海潜水式CD+40%"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "self": { "defIgnore": 24 },
+        "note": "極海潜水式 防御無視24%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "self": { "resPen": 20 },
+        "dmgMult": 1.45,
+        "note": "氷耐性貫通さらに+20%＆必殺後追加ターン＆BITE6獲得"
       }
     },
     "basic": {
@@ -871,24 +856,15 @@ export const ROSTER_C: CharacterDef[] = [
       "spDelta": 1
     },
     "skill": {
-      "label": "ブリザードスペシャル",
-      "category": "skill",
-      "scaleStat": "atk",
-      "multiplier": 4,
-      "blastRatio": 0.6,
-      "toughness": 20,
-      "epGain": 30,
-      "spDelta": -1
-    },
-    "enhancedSkill": {
       "label": "極海潜水式",
       "category": "enhancedBasic",
       "scaleStat": "atk",
       "multiplier": 8,
       "blastRatio": 0.45,
       "toughness": 30,
-      "epGain": 20,
-      "spDelta": 0
+      "epGain": 25,
+      "spDelta": 0,
+      "actionAdvanceSelf": 15
     },
     "ultimate": {
       "label": "いらっしゃいませ、氷河期へ",
@@ -912,8 +888,7 @@ export const ROSTER_C: CharacterDef[] = [
         "epGain": 10,
         "spDelta": 0
       }
-    },
-    "enhancedChargesOnUlt": 3
+    }
   },
   {
     "id": "cipher",
@@ -940,31 +915,24 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "defaultAI": "spPositive",
     "selfMods": {
-      "cr": 50,
-      "atkPct": 30,
       "dmgBonus": 14.4,
       "ehr": 10
     },
     "teamBuffs": {
-      "vuln": 40,
-      "trueDmgMult": 24
+      "vuln": 40
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "記録値1.5倍＆天賦追撃時ATK+80%(2T)"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "攻撃命中時敵被ダメ+30%(2T)"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "味方攻撃後にお得意様へATK50%量子付加ダメ"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "天賦追撃与ダメ+350%＆追加記録+16%＆必殺後記録値20%返還"
       }
     },
     "basic": {
@@ -984,7 +952,18 @@ export const ROSTER_C: CharacterDef[] = [
       "blastRatio": 0.5,
       "toughness": 20,
       "epGain": 30,
-      "spDelta": -1
+      "spDelta": -1,
+      "appliesBuffs": [
+        {
+          "id": "cipher_skill_atk",
+          "label": "お宝いただき(ATK+30%)",
+          "target": "self",
+          "durationTurns": 2,
+          "mods": {
+            "atkPct": 30
+          }
+        }
+      ]
     },
     "ultimate": {
       "label": "怪盗ニャンコ、参上！",
@@ -996,19 +975,7 @@ export const ROSTER_C: CharacterDef[] = [
       "epGain": 5,
       "spDelta": 0
     },
-    "fua": {
-      "trigger": "everyNActions",
-      "everyN": 2,
-      "spec": {
-        "label": "追加攻撃",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 1.8,
-        "toughness": 15,
-        "epGain": 10,
-        "spDelta": 0
-      }
-    }
+    "notes": "量子虚無サブアタッカー。A6常時敵被ダメ+40%・A2速度140/170 CR＆記録倍率UP・動的ダメージ記録→必殺確定ダメージ解放・1T1回天賦追撃(CD+100%)。"
   },
   {
     "id": "rappa",

@@ -163,14 +163,38 @@ function calcSkillDamage(params: {
   enemyBroken: boolean;
   activeBuffs: ActiveBuff[];
   isAhaTime?: boolean;
+  isRetro?: boolean;
+  laughCount?: number;
+  elationPowerOverride?: number;
+  elationDefIgnoreBonus?: number;
+  allowUnbrokenSuperBreak?: boolean;
 }): { mainDmg: number; superBreakDmg: number; trueDmg: number; buffCount: number } {
-  const { actor, spec, settings, enemyBroken, activeBuffs, isAhaTime } = params;
+  const {
+    actor,
+    spec,
+    settings,
+    enemyBroken,
+    activeBuffs,
+    isAhaTime,
+    isRetro,
+    laughCount,
+    elationPowerOverride,
+    elationDefIgnoreBonus,
+    allowUnbrokenSuperBreak,
+  } = params;
   const eff = getEffectiveModsAndStats(actor, activeBuffs);
 
-  const defIgnore = (eff.effMods.defIgnore ?? 0) + (spec.extraDefIgnore ?? 0);
+  const defIgnore =
+    (eff.effMods.defIgnore ?? 0) +
+    (spec.extraDefIgnore ?? 0) +
+    ((spec.scaleStat === "elation" || isAhaTime) ? (elationDefIgnoreBonus ?? 0) : 0);
   const defMult = calcDefMult(settings.enemyLevel, defIgnore);
   const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
   const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
+  const retroVulnMult = 1 + ((eff.effMods.vuln ?? 0) + (eff.effMods.retroVuln ?? 0)) / 100;
+  const breakVulnMult = 1 + ((eff.effMods.vuln ?? 0) + (eff.effMods.breakVuln ?? 0)) / 100;
+  const revBreakVulnMult =
+    1 + ((eff.effMods.vuln ?? 0) + (eff.effMods.retroVuln ?? 0) + (eff.effMods.breakVuln ?? 0)) / 100;
   const toughMult = enemyBroken ? 1.0 : 0.9;
   const targetMult = calcTargetMult(spec, settings.enemyCount);
   const catBonus = eff.effMods.categoryDmgBonus?.[spec.category] ?? 0;
@@ -180,22 +204,55 @@ function calcSkillDamage(params: {
 
   if (spec.scaleStat === "break") {
     mainDmg = 0;
-  } else if (spec.scaleStat === "elation" || isAhaTime) {
-    const elSpec = actor.char.elationSpec;
-    const elPower = 1 + eff.elationPower / 100;
-    const elCoeff = ((elSpec?.elationCoeff ?? 1.5) + (eff.effMods.elationCoeff ?? 0)) * 0.42;
-    const laughMult = 1 + (elSpec?.laughAvg ?? 10) * 0.02;
+  } else if (spec.scaleStat === "reverseBreak") {
+    // 逆撃破(スキル)公式：1600 × 倍率 × (削靭/10) × (1+BE) × (1+弱点撃破ダメ) × (1+基礎遡時+基礎逆撃破) × (1+遡時+逆撃破) × (1+終階増幅) × 会心 × 防御 × 被ダメ(全+遡時+撃破) × 耐性 × 撃破状態
+    const effTough = Math.max(10, spec.toughness * (1 + eff.breakEff / 100));
+    const breakDmgMult = 1 + (eff.effMods.breakDmgBonus ?? 0) / 100;
+    const baseFinalMult =
+      1 + ((eff.effMods.baseRetroDmg ?? 0) + (eff.effMods.baseRevBreakDmg ?? 0)) / 100;
+    const finalDmgMult =
+      1 + ((eff.effMods.retroDmg ?? 0) + (eff.effMods.revBreakDmg ?? 0)) / 100;
+    const ampMult = 1 + (eff.effMods.finalAmp ?? 0) / 100;
     const cr = Math.min(100, eff.cr + (spec.extraCr ?? 0)) / 100;
     const cd = (eff.cd + (spec.extraCd ?? 0)) / 100;
     const critMult = 1 + cr * cd;
-    const baseVal = actor.char.archetype === "elationDef" ? eff.def : eff.atk;
     mainDmg =
-      baseVal *
+      1600 *
+      spec.multiplier *
+      (effTough / 10) *
+      (1 + eff.be / 100) *
+      breakDmgMult *
+      baseFinalMult *
+      finalDmgMult *
+      ampMult *
+      critMult *
+      defMult *
+      revBreakVulnMult *
+      resMult *
+      toughMult *
+      targetMult *
+      actor.eidolonDmgMult;
+  } else if (spec.scaleStat === "elation" || isAhaTime) {
+    // 愉悦ダメージ公式（wikiwiki準拠：攻撃力・通常与ダメ無関係）
+    // Lv80基礎値(3767.5533×2) × 倍率 × (1+愉悦度%) × (1+上笑%) × (1 + 5*ネタ/(240+ネタ)) × 会心 × 防御 × 耐性 × 被ダメ × 撃破
+    const usedElation =
+      elationPowerOverride !== undefined
+        ? Math.max(eff.elationPower, elationPowerOverride)
+        : eff.elationPower;
+    const elPower = 1 + usedElation / 100;
+    const superBoost = 1 + (eff.effMods.elationSuperBoost ?? 0) / 100;
+    const nLaugh = Math.max(0, laughCount ?? (actor.char.elationSpec?.laughAvg ?? 15));
+    const laughMult = 1 + (5 * nLaugh) / (240 + nLaugh);
+    const cr = Math.min(100, eff.cr + (spec.extraCr ?? 0)) / 100;
+    const cd = (eff.cd + (spec.extraCd ?? 0)) / 100;
+    const critMult = 1 + cr * cd;
+    mainDmg =
+      BREAK_BASE_DMG_LV80 *
+      2 *
       spec.multiplier *
       elPower *
-      elCoeff *
+      superBoost *
       laughMult *
-      dmgBonusMult *
       critMult *
       defMult *
       resMult *
@@ -214,14 +271,21 @@ function calcSkillDamage(params: {
     const cd = (eff.cd + (spec.extraCd ?? 0)) / 100;
     const critMult = spec.category === "dot" ? 1.0 : 1 + cr * cd;
 
+    const retroMult = isRetro
+      ? (1 + (eff.effMods.baseRetroDmg ?? 0) / 100) *
+        (1 + (eff.effMods.retroDmg ?? 0) / 100) *
+        (1 + (eff.effMods.finalAmp ?? 0) / 100)
+      : 1.0;
+
     mainDmg =
       scaleVal *
       spec.multiplier *
       dmgBonusMult *
+      retroMult *
       critMult *
       defMult *
       resMult *
-      vulnMult *
+      (isRetro ? retroVulnMult : vulnMult) *
       toughMult *
       targetMult *
       actor.eidolonDmgMult;
@@ -230,7 +294,7 @@ function calcSkillDamage(params: {
   // 超撃破ダメージ（スタレWiki公式式：基礎値 × 削靭/10 × (1+撃破特攻) × 超撃破倍率 × (1+撃破与ダメ枠) × 防御 × 耐性 × 被ダメ）
   let superBreakDmg = 0;
   const totalSbMult = eff.superBreakMult + (spec.superBreakBonus ?? 0);
-  const canSuperBreak = enemyBroken || totalSbMult >= 150;
+  const canSuperBreak = enemyBroken || Boolean(allowUnbrokenSuperBreak);
   if (canSuperBreak && totalSbMult > 0 && spec.toughness > 0) {
     const effToughness = spec.toughness * (1 + eff.breakEff / 100);
     const breakDmgMult = 1 + (eff.effMods.breakDmgBonus ?? 0) / 100;
@@ -242,7 +306,7 @@ function calcSkillDamage(params: {
       breakDmgMult *
       defMult *
       resMult *
-      vulnMult *
+      breakVulnMult *
       targetMult *
       actor.eidolonDmgMult;
   }
@@ -317,6 +381,11 @@ export function runSimulation(input: RunSimInput): SimResult {
     };
   }
 
+  // パーティ内の「終焉」キャラ有無・逆撃破リーダー有無を判定
+  const hasFinalityParty = resolved.some((r) => r.char?.path === "finality");
+  const hasRevBreakLeader = resolved.some((r) => r.char?.id === "firefly_phosphor");
+  const hasNakushibito = resolved.some((r) => r.char?.id === "nakushibito");
+
   // 常時パーティバフ＆キャリー限定バフを集計
   const sharedTeamModsList: (StatMods | undefined)[] = [];
   const carryOnlyModsList: (StatMods | undefined)[] = [];
@@ -340,7 +409,49 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (planar.firstSlotAtkPct && r.idx !== 0) {
       carryOnlyModsList.push({ atkPct: planar.firstSlotAtkPct });
     }
-    if (char.id === "sparkle") maxSp = Math.max(maxSp, 7);
+    if (char.id === "sparkle" || char.id === "rin_tohsaka") maxSp = Math.max(maxSp, 7);
+    if (char.id === "archer") maxSp = Math.min(10, maxSp + 2); // アーチャー A2「投影魔術」：最大SP+2
+    if (lc.id === "dazzling_world") {
+      const elCnt = resolved.filter((x) => x.char?.path === "elation").length;
+      maxSp += Math.min(3, elCnt);
+    }
+
+    // ナクシビト固有ロケ地切替（開拓のロケ地 vs 終焉のロケ地）
+    if (char.id === "nakushibito") {
+      if (hasFinalityParty) {
+        sharedTeamModsList.push({ baseRetroDmg: 15 });
+        carryOnlyModsList.push({ retroDmg: 55 }); // 25% + 序曲15%×2層平均
+        if (r.slot.eidolon >= 2) carryOnlyModsList.push({ retroDmg: 15 });
+        if (r.slot.eidolon >= 6) carryOnlyModsList.push({ finalAmp: 15 });
+      } else {
+        sharedTeamModsList.push({ cd: 35 });
+        carryOnlyModsList.push({ categoryDmgBonus: { skill: 60, enhancedSkill: 60 } });
+        if (r.slot.eidolon >= 2) {
+          carryOnlyModsList.push({ categoryDmgBonus: { skill: 30, enhancedSkill: 30 } });
+        }
+      }
+    }
+    // アベンチュリン・夏 A4「荒波を満喫しよう」＆星神★アッハ昇格効果
+    if (char.id === "aventurine_summer") {
+      const otherElations = resolved.filter(
+        (x) => x.char && x.char.id !== "aventurine_summer" && x.char.path === "elation",
+      );
+      if (otherElations.length > 0) {
+        sharedTeamModsList.push({ elationPower: 20 });
+      }
+      if (otherElations.length === 1 && otherElations[0].char?.id === "aeon_aha") {
+        sharedTeamModsList.push({ spdPct: 15 });
+      }
+    }
+    // 次の嵐へ向かって（ナクシビト餅）：終焉なし時のみ味方全体スキル与ダメ+30%（S5: 50%）
+    if (lc.id === "lc_23069" && !hasFinalityParty) {
+      const scaledSkill = scaleLcMods(
+        { categoryDmgBonus: { skill: 30, enhancedSkill: 30 } },
+        r.slot.superimpose,
+        1.67,
+      );
+      sharedTeamModsList.push(scaledSkill);
+    }
   }
 
   const sharedTeamMods = mergeStatMods(sharedTeamModsList);
@@ -471,11 +582,2544 @@ export function runSimulation(input: RunSimInput): SimResult {
   let robinConcertoEndAv = -1;
   // ホタル「完全燃焼」カウントダウン（固定速度70 = 142.86AV、燃焼中は必殺発動不可）
   let fireflyCombustionEndAv = -1;
+  // ホタル・燐光 × 開拓者・終焉 連携追加攻撃「星の願い」カウンター
+  let starWishStacks = 0;
+  // ロビン・夏空の歌 動的ムード状態（秘技で初期ムード6・フィーバー中は速度140カウントダウンで50%消費）
+  const robinSummerActor = actors.find((a) => a.char.id === "robin_summer");
+  let robinSummerMood = robinSummerActor ? 6 : 0;
+  let robinSummerFever = false;
+  let robinSummerCountdownAv = Infinity;
+  let robinSummerSpecialGuestTurns = 0;
+  const robinSummerMoodCap = robinSummerActor && robinSummerActor.slot.eidolon >= 2 ? 70 : 50;
+
+  const syncRobinSummerDynamicBuffs = () => {
+    if (!robinSummerActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id.startsWith("_rs_mood_")) activeBuffs.splice(i, 1);
+    }
+    const members = robinSummerMood >= 12 ? 3 : robinSummerMood >= 6 ? 2 : 1;
+    const vulnVal = members === 3 ? 16 : members === 2 ? 12 : 8;
+    activeBuffs.push({
+      id: "_rs_mood_vuln",
+      label: `夏空フライト(${members}体)`,
+      sourceSlot: robinSummerActor.slotIndex,
+      target: "enemy",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: { vuln: vulnVal },
+    });
+    if (robinSummerFever) {
+      activeBuffs.push({
+        id: "_rs_mood_fever_team",
+        label: `フィーバー防御無視(ムード${robinSummerMood})`,
+        sourceSlot: robinSummerActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { defIgnore: 15 + robinSummerMood * 0.5 },
+      });
+      activeBuffs.push({
+        id: "_rs_mood_fever_self",
+        label: `フィーバー与ダメ(ムード${robinSummerMood})`,
+        sourceSlot: robinSummerActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { dmgBonus: 60 + robinSummerMood * 2.0 },
+      });
+    }
+    // A2「ハーモニーを離れて」：1枠目メインアタッカーの攻撃力 vs ロビン夏空の攻撃力でATK変換 or CDバフを動的切替
+    const carry = actors[0];
+    if (carry && carry.slotIndex !== robinSummerActor.slotIndex) {
+      const carryAtkHigher = carry.stats.atk > robinSummerActor.stats.atk;
+      const a2Mods: StatMods = carryAtkHigher
+        ? { atkFlat: robinSummerActor.stats.hp * (0.16 + robinSummerMood * 0.004) }
+        : { cd: 40 + robinSummerMood * 1.5 };
+      activeBuffs.push({
+        id: "_rs_mood_a2_carry",
+        label: `ハーモニーを離れて(ムード${robinSummerMood})`,
+        sourceSlot: robinSummerActor.slotIndex,
+        target: "carry",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: a2Mods,
+      });
+    }
+  };
+
+  const addRobinSummerMood = (amount: number) => {
+    if (!robinSummerActor || amount <= 0) return;
+    const prev = robinSummerMood;
+    robinSummerMood = Math.min(robinSummerMoodCap, robinSummerMood + amount);
+    if (prev < 6 && robinSummerMood >= 6) gainEp(robinSummerActor, 20, true);
+    if (!robinSummerFever && robinSummerMood >= 12) {
+      robinSummerFever = true;
+      gainEp(robinSummerActor, 20, true);
+      if (robinSummerActor.slot.eidolon >= 4) {
+        robinSummerMood = Math.min(robinSummerMoodCap, robinSummerMood + 12);
+      }
+      if (robinSummerActor.slot.eidolon >= 6) {
+        gainEp(robinSummerActor, 140, true);
+      }
+      robinSummerCountdownAv = currentAv + 10000 / 140;
+    }
+    syncRobinSummerDynamicBuffs();
+  };
+
+  if (robinSummerActor) {
+    const baseAv = 10000 / robinSummerActor.stats.spd;
+    robinSummerActor.nextAv = Math.max(0, robinSummerActor.nextAv - baseAv * 0.2);
+    syncRobinSummerDynamicBuffs();
+  }
+
+  // 星神★アッハ 動的初期化（A6: 開幕行動順30%前進 + 実効速度125/150以上で愉悦度+120%/150%、E1: 開幕願力+5）
+  const aeonAhaActor = actors.find((a) => a.char.id === "aeon_aha");
+  let aeonAhaE6Used = false;
+  if (aeonAhaActor) {
+    const baseAv = 10000 / aeonAhaActor.stats.spd;
+    aeonAhaActor.nextAv = Math.max(0, aeonAhaActor.nextAv - baseAv * 0.3);
+    if (aeonAhaActor.slot.eidolon >= 1) {
+      aeonAhaActor.specialStacks = Math.min(10, aeonAhaActor.specialStacks + 5);
+    }
+    const spdBonusElation =
+      aeonAhaActor.stats.spd >= 150 ? 150 : aeonAhaActor.stats.spd >= 125 ? 120 : 0;
+    if (spdBonusElation > 0) {
+      activeBuffs.push({
+        id: "_aeon_aha_a6_spd_elation",
+        label: `箱の中に秘められた世界(愉悦度+${spdBonusElation}%)`,
+        sourceSlot: aeonAhaActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { elationPower: spdBonusElation },
+      });
+    }
+  }
 
   const hasElationParty = actors.some(
     (a) => a.char.path === "elation" || a.char.elationSpec,
   );
-  let ahaTimeNextAv = hasElationParty ? 80 : Infinity;
+  // アッハの速度計算式（wikiwiki準拠）：80 + 1位×0.2 + 2位×0.1 + 3位×0.05 + 4位×0.025
+  const elationSpds = actors
+    .filter((a) => a.char.path === "elation" || a.char.elationSpec)
+    .map((a) => a.stats.spd)
+    .sort((a, b) => b - a);
+  const ahaSpeed =
+    80 +
+    (elationSpds[0] ?? 0) * 0.2 +
+    (elationSpds[1] ?? 0) * 0.1 +
+    (elationSpds[2] ?? 0) * 0.05 +
+    (elationSpds[3] ?? 0) * 0.025;
+  const ahaBaseAv = 10000 / Math.max(80, ahaSpeed);
+  let ahaTimeNextAv = hasElationParty ? ahaBaseAv : Infinity;
+  // 動的 爆笑ネタ（チーム共有）＆ 爆笑の褒美（各キャラ別・アッハタイム終了時に変換、2T継続）
+  let laughPool = hasElationParty ? 20 : 0; // 星神アッハ秘技・開幕初期ネタ考慮
+  const laughRewards: number[] = actors.map(() => (hasElationParty ? 10 : 0));
+
+  // 銀狼LV.999 動的状態（A2速度愉悦・シークレットスコアCR/CD自動変換・無敵プレイヤー結界）
+  const sw999Actor = actors.find((a) => a.char.id === "silverwolf_999");
+  let sw999SecretScore = 0;
+  let sw999Invincible = false;
+
+  const syncSw999ScoreBuff = () => {
+    if (!sw999Actor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_sw999_score_crit") activeBuffs.splice(i, 1);
+    }
+    if (sw999SecretScore <= 0) return;
+    const baseCr = sw999Actor.stats.cr;
+    const neededCr = Math.max(0, 100 - baseCr);
+    const scoreForCr = Math.min(sw999SecretScore, neededCr / 0.4);
+    const crGain = scoreForCr * 0.4;
+    const remainScore = Math.max(0, sw999SecretScore - scoreForCr);
+    const cdGain = remainScore * 0.8;
+    activeBuffs.push({
+      id: "_sw999_score_crit",
+      label: `シークレットスコア(${sw999SecretScore})`,
+      sourceSlot: sw999Actor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: { cr: crGain, cd: cdGain },
+    });
+  };
+
+  const addLaughPool = (n: number) => {
+    if (!hasElationParty || n <= 0) return;
+    laughPool += n;
+    if (sw999Actor) {
+      const cap = aeonAhaActor ? 360 : 240;
+      sw999SecretScore = Math.min(cap, sw999SecretScore + n);
+      sw999Actor.specialStacks = sw999SecretScore;
+      syncSw999ScoreBuff();
+    }
+    if (hibanaActor) {
+      syncHibanaLaughBuffs();
+    }
+  };
+
+  if (sw999Actor) {
+    // A2「偽エンディングのRTA攻略」：速度160以上で愉悦度+50%、超過速度1毎に+2%（超過最大100）
+    if (sw999Actor.stats.spd >= 160) {
+      const over = Math.min(100, sw999Actor.stats.spd - 160);
+      const bonus = 50 + over * 2;
+      activeBuffs.push({
+        id: "_sw999_a2_spd_elation",
+        label: `RTA攻略(愉悦度+${bonus.toFixed(0)}%)`,
+        sourceSlot: sw999Actor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { elationPower: bonus },
+      });
+    }
+    if (aeonAhaActor) {
+      // 愉悦の万象★ホログラムの幻：昇格時CD+40%
+      activeBuffs.push({
+        id: "_sw999_hologram_cd",
+        label: "ホログラムの幻(CD+40%)",
+        sourceSlot: sw999Actor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cd: 40 },
+      });
+    }
+  }
+
+  // 緋英 動的状態（会心ダメ20%愉悦変換・EP⇔爆笑の褒美相互連動・累計EP240キツネ先生・EP超過60・累計褒美480次回必殺1.75倍・E6上笑）
+  const feiyinActor = actors.find((a) => a.char.id === "feiyin");
+  let feiyinOverflowEp = 0;
+  let feiyinEpAccum = 0;
+  let feiyinTotalRewardAccum = 0;
+  let feiyinNextUltBoosted = false;
+  let feiyinUltCount = 0;
+  let inFeiyinKitsune = false;
+
+  const syncFeiyinDynamicBuffs = () => {
+    if (!feiyinActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_feiyin_cd_elation" || activeBuffs[i].id === "_feiyin_e6_super") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    // 現在の会心ダメージ（基礎＋動的バフ）の20%分を愉悦度に変換
+    let extraCd = 0;
+    for (const b of activeBuffs) {
+      if (b.target === "team" || (b.target === "self" && b.sourceSlot === feiyinActor.slotIndex)) {
+        extraCd += (b.mods.cd ?? 0) * b.stacks;
+      }
+    }
+    const curCd = feiyinActor.stats.cd + extraCd;
+    const elationFromCd = curCd * 0.2;
+    activeBuffs.push({
+      id: "_feiyin_cd_elation",
+      label: `青春(愉悦度+${elationFromCd.toFixed(1)}%)`,
+      sourceSlot: feiyinActor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: { elationPower: elationFromCd },
+    });
+    if (feiyinActor.slot.eidolon >= 6) {
+      const reward = laughRewards[feiyinActor.slotIndex] ?? 0;
+      const superBonus = Math.min(10, Math.floor(reward / 100)) * 2;
+      if (superBonus > 0) {
+        activeBuffs.push({
+          id: "_feiyin_e6_super",
+          label: `E6上笑(+${superBonus}%)`,
+          sourceSlot: feiyinActor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { elationSuperBoost: superBonus },
+        });
+      }
+    }
+  };
+
+  const applyBloomingSeasonVuln = (caster: ActorRuntime) => {
+    if (caster.lc.id !== "meeting_next_blooming_season") return;
+    const s = Math.max(1, Math.min(5, caster.slot.superimpose));
+    const vulnVal = 15 + ((30 - 15) * (s - 1)) / 4;
+    applyDynamicBuffs(caster.slotIndex, [
+      {
+        id: "lc_blooming_season_vuln",
+        label: `再び花が咲く季節に(敵被ダメ+${vulnVal}%)`,
+        target: "enemy",
+        durationTurns: 2,
+        mods: { vuln: vulnVal },
+      },
+    ]);
+  };
+
+  const addFeiyinReward = (amount: number, triggerEp = true) => {
+    if (!feiyinActor || amount <= 0) return;
+    laughRewards[feiyinActor.slotIndex] = (laughRewards[feiyinActor.slotIndex] ?? 0) + amount;
+    feiyinTotalRewardAccum += amount;
+    if (feiyinTotalRewardAccum >= 480) {
+      feiyinTotalRewardAccum -= 480;
+      feiyinNextUltBoosted = true;
+    }
+    syncFeiyinDynamicBuffs();
+    if (triggerEp) {
+      gainEp(feiyinActor, Math.min(100, amount), true, true, false);
+    }
+  };
+
+  // 開拓者・愉悦 動的状態（A2攻撃力→愉悦変換・秘技3T愉悦+20%・天賦EP10&ネタ+3・スキル褒美+20&最大褒美30%愉悦追撃・必殺CDバフ&即愉悦スキル/行動順50%前進・E1/E2/E4/E6）
+  const tbElationActor = actors.find((a) => a.char.id === "trailblazer_elation");
+  let tbElationE1Stacks = 0;
+  let tbElationA6Ready = false;
+
+  const applyElationBlessingLc = (caster: ActorRuntime, targetSlot: number) => {
+    if (caster.lc.id !== "lc_24006") return;
+    const s = Math.max(1, Math.min(5, caster.slot.superimpose));
+    const elatVal = 12 + ((24 - 12) * (s - 1)) / 4;
+    applyDynamicBuffs(targetSlot, [
+      {
+        id: `lc_24006_elation_${targetSlot}`,
+        label: `愉悦溢れる祝福(愉悦度+${elatVal}%)`,
+        target: "self",
+        durationTurns: 2,
+        mods: { elationPower: elatVal },
+      },
+    ]);
+  };
+
+  if (tbElationActor) {
+    // A2「愉快痛快」：攻撃力1000超過200毎に自身愉悦度+10%（最大+60%）
+    const atkOver = Math.max(0, tbElationActor.stats.atk - 1000);
+    const a2Elation = Math.min(60, Math.floor(atkOver / 200) * 10);
+    if (a2Elation > 0) {
+      activeBuffs.push({
+        id: "_tb_elation_a2",
+        label: `愉快痛快(愉悦度+${a2Elation}%)`,
+        sourceSlot: tbElationActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { elationPower: a2Elation },
+      });
+    }
+    // 秘技「燃えてきた！」：開幕3T 味方全体愉悦度+20%（高確率側）
+    applyDynamicBuffs(tbElationActor.slotIndex, [
+      {
+        id: "tb_elation_tech",
+        label: "燃えてきた！(味方愉悦度+20%)",
+        target: "team",
+        durationTurns: 3,
+        mods: { elationPower: 20 },
+      },
+    ]);
+  }
+
+  // 不死途 動的状態（初期チャージ2+秘技1=3・暴食スタック・A4追撃+10%/層・A6味方追撃CD+80%・必殺暴食4層連打・E1後半36%・E4/E6・或る嘘の終幕）
+  const fushitoActor = actors.find((a) => a.char.id === "fushito");
+  let fushitoCharge = fushitoActor ? 3 : 0; // 初期2 + 秘技1 = 上限3
+  let fushitoGluttony = 0;
+  let fushitoE6Stacks = 0;
+  let inFushitoFua = false;
+  const lieLcFuaCounts = actors.map(() => 0);
+
+  const applyEndOfLieShadow = (wielder: ActorRuntime) => {
+    if (wielder.lc.id !== "end_of_a_certain_lie") return;
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const atkVal = 40 + ((80 - 40) * (s - 1)) / 4;
+    const vulnVal = 20 + ((30 - 20) * (s - 1)) / 4;
+    applyDynamicBuffs(wielder.slotIndex, [
+      {
+        id: `lc_end_of_lie_atk_${wielder.slotIndex}`,
+        label: `影喰い(ATK+${atkVal}%)`,
+        target: "self",
+        durationTurns: 3,
+        mods: { atkPct: atkVal },
+      },
+      {
+        id: "lc_end_of_lie_vuln",
+        label: `影喰い(敵被ダメ+${vulnVal}%)`,
+        target: "enemy",
+        durationTurns: 3,
+        mods: { vuln: vulnVal },
+      },
+    ]);
+  };
+
+  for (const a of actors) {
+    if (a.lc.id === "end_of_a_certain_lie") {
+      applyEndOfLieShadow(a);
+    }
+  }
+
+  const syncFushitoDynamicBuffs = () => {
+    if (!fushitoActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_fushito_gluttony" || activeBuffs[i].id === "_fushito_e1_vuln") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (fushitoGluttony > 0 || fushitoE6Stacks > 0) {
+      activeBuffs.push({
+        id: "_fushito_gluttony",
+        label: `暴食${fushitoGluttony}層(追撃+${fushitoGluttony * 10}%)`,
+        sourceSlot: fushitoActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          categoryDmgBonus: fushitoGluttony > 0 ? { fua: fushitoGluttony * 10 } : undefined,
+          dmgBonus: fushitoE6Stacks * 4,
+        },
+      });
+    }
+    if (fushitoActor.slot.eidolon >= 1) {
+      const e1Vuln = currentAv >= settings.totalAv / 2 ? 36 : 24;
+      activeBuffs.push({
+        id: "_fushito_e1_vuln",
+        label: `E1満月(敵被ダメ+${e1Vuln}%)`,
+        sourceSlot: fushitoActor.slotIndex,
+        target: "enemy",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { vuln: e1Vuln },
+      });
+    }
+  };
+
+  const addFushitoGluttony = (n: number) => {
+    if (!fushitoActor || n <= 0) return;
+    const cap = fushitoActor.slot.eidolon >= 2 ? 18 : 12;
+    fushitoGluttony = Math.min(cap, fushitoGluttony + n);
+    if (fushitoActor.slot.eidolon >= 6) {
+      fushitoE6Stacks = Math.min(30, fushitoE6Stacks + n);
+    }
+    syncFushitoDynamicBuffs();
+  };
+
+  // パール 動的状態（A2防御→愉悦・E1愉悦人数バフ・深層学習チャージ・美学の底本参照追撃・A6底本必殺EP+90・愉悦4名追加ターン・サポート型愉悦スキル・明日に捧げる色）
+  const pearlActor = actors.find((a) => a.char.id === "pearl");
+  const elationAllyCount = actors.filter((a) => a.char.path === "elation").length;
+  // パール美学の底本選定AI：
+  // 基本はメインアタッカー(slot 0)。ただしslot 0が無凸〜1凸の銀狼LV.999(eidolon < 2)なら銀狼を避け、爻光→星神★アッハ→他愉悦→他味方の順で選ぶ（銀狼2凸以上なら銀狼でOK）
+  const pearlModelActor = (() => {
+    if (!pearlActor) return undefined;
+    const mainCarry = actors.find((a) => a.slotIndex === 0 && a.slotIndex !== pearlActor.slotIndex);
+    const avoidSw999 =
+      mainCarry && mainCarry.char.id === "silverwolf_999" && mainCarry.slot.eidolon < 2;
+    if (mainCarry && !avoidSw999) return mainCarry;
+    return (
+      actors.find((a) => a.slotIndex !== pearlActor.slotIndex && a.char.id === "yaoguang") ??
+      actors.find((a) => a.slotIndex !== pearlActor.slotIndex && a.char.id === "aeon_aha") ??
+      actors.find(
+        (a) =>
+          a.slotIndex !== pearlActor.slotIndex &&
+          a.char.path === "elation" &&
+          !(a.char.id === "silverwolf_999" && a.slot.eidolon < 2),
+      ) ??
+      actors.find((a) => a.slotIndex !== pearlActor.slotIndex)
+    );
+  })();
+  const pearlRewardCap = aeonAhaActor ? 75 : 50;
+  let pearlA6Ready = false;
+  let pearlElationFollowMult = 0;
+  const pearlElationFollowReady = actors.map(() => false);
+  let pearlExtraTurnState: { slotIndex: number; rewardBonus: number; laughBonus: number } | null = null;
+
+  const addPearlReward = (n: number) => {
+    if (!pearlActor || n <= 0) return;
+    laughRewards[pearlActor.slotIndex] = Math.min(
+      pearlRewardCap,
+      (laughRewards[pearlActor.slotIndex] ?? 0) + n,
+    );
+  };
+
+  const syncPearlDeepLearningBuff = () => {
+    if (!pearlActor || pearlActor.slot.eidolon < 6) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_pearl_e6_respen") activeBuffs.splice(i, 1);
+    }
+    if (pearlActor.enhancedCharges > 0) {
+      activeBuffs.push({
+        id: "_pearl_e6_respen",
+        label: "E6深層学習(味方耐性貫通+20%)",
+        sourceSlot: pearlActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { resPen: 20 },
+      });
+    }
+  };
+
+  const triggerPearlElationSkill = (caster: ActorRuntime) => {
+    const baseMult =
+      elationAllyCount >= 4 ? 0.4 : elationAllyCount === 3 ? 0.2 : elationAllyCount === 2 ? 0.15 : 0.1;
+    pearlElationFollowMult = baseMult * (caster.slot.eidolon >= 4 ? 2 : 1);
+    for (let i = 0; i < actors.length; i++) {
+      pearlElationFollowReady[i] = true;
+    }
+    // 明日に捧げる色（パール餅）：味方全体愉悦スキル時、敵被ダメ+22%(S5:44%) 3T＆EP固定+10
+    if (caster.lc.id === "colors_for_tomorrow") {
+      const s = Math.max(1, Math.min(5, caster.slot.superimpose));
+      const vulnVal = 22 + ((44 - 22) * (s - 1)) / 4;
+      applyDynamicBuffs(caster.slotIndex, [
+        {
+          id: "lc_colors_tomorrow_vuln",
+          label: `明日に捧げる色(敵被ダメ+${vulnVal}%)`,
+          target: "enemy",
+          durationTurns: 3,
+          mods: { vuln: vulnVal },
+        },
+      ]);
+      gainEp(caster, 10, true);
+    }
+  };
+
+  if (pearlActor) {
+    // A2「万物の洞察」：DEF2400以上で自身愉悦+32%、超過100毎+3%(超過最大3600)
+    if (pearlActor.stats.def >= 2400) {
+      const overDef = Math.min(3600, pearlActor.stats.def - 2400);
+      const a2Elat = 32 + Math.floor(overDef / 100) * 3;
+      activeBuffs.push({
+        id: "_pearl_a2_def_elation",
+        label: `万物の洞察(愉悦度+${a2Elat}%)`,
+        sourceSlot: pearlActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { elationPower: a2Elat },
+      });
+    }
+    // E1：愉悦2/3/4名以上で味方全体愉悦度+10%/20%/60%
+    if (pearlActor.slot.eidolon >= 1 && elationAllyCount >= 2) {
+      const e1Elat = elationAllyCount >= 4 ? 60 : elationAllyCount === 3 ? 20 : 10;
+      activeBuffs.push({
+        id: "_pearl_e1_team_elation",
+        label: `E1真珠(味方愉悦度+${e1Elat}%)`,
+        sourceSlot: pearlActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { elationPower: e1Elat },
+      });
+    }
+    // 秘技「艶めく真珠、真作再刻」：開幕褒美+20＆深層学習チャージ2＆A6予約
+    addPearlReward(20);
+    pearlActor.enhancedCharges = 2;
+    syncPearlDeepLearningBuff();
+    if (pearlModelActor && pearlModelActor.char.path === "elation") {
+      pearlA6Ready = true;
+    }
+  }
+
+  // 爻光 動的状態（A2速度→愉悦・3T結界・必殺ネタ非消費アッハ追加ターン・3T耐性貫通・凶星3T被ダメ・天賦大吉大利・彼女が視ると決めた時）
+  const yaoguangActor = actors.find((a) => a.char.id === "yaoguang");
+  let yaoguangZoneTurns = 0;
+
+  const getYaoguangElationPower = (): number => {
+    if (!yaoguangActor) return 0;
+    let dynElat = 0;
+    for (const b of activeBuffs) {
+      if (b.id === "_yaoguang_zone_team") continue;
+      if (b.target === "team" || (b.target === "self" && b.sourceSlot === yaoguangActor.slotIndex)) {
+        dynElat += (b.mods.elationPower ?? 0) * b.stacks;
+      }
+    }
+    return yaoguangActor.stats.elationPower + dynElat;
+  };
+
+  const applyYaoguangZone = () => {
+    if (!yaoguangActor) return;
+    yaoguangZoneTurns = 3;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_yaoguang_zone_team") activeBuffs.splice(i, 1);
+    }
+    const shareElat = getYaoguangElationPower() * 0.2 + (yaoguangActor.slot.eidolon >= 2 ? 16 : 0);
+    activeBuffs.push({
+      id: "_yaoguang_zone_team",
+      label: `十方結界(味方愉悦+${shareElat.toFixed(1)}%)`,
+      sourceSlot: yaoguangActor.slotIndex,
+      target: "team",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: {
+        elationPower: shareElat,
+        spdPct: yaoguangActor.slot.eidolon >= 2 ? 12 : 0,
+      },
+    });
+  };
+
+  const applySheDecidesGreatLuck = (wielder: ActorRuntime) => {
+    if (wielder.lc.id !== "when_she_decides_to_see") return;
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const crVal = 10 + ((14 - 10) * (s - 1)) / 4;
+    const cdVal = 30 + ((60 - 30) * (s - 1)) / 4;
+    const errVal = 12 + ((20 - 12) * (s - 1)) / 4;
+    applyDynamicBuffs(wielder.slotIndex, [
+      {
+        id: "lc_she_decides_team",
+        label: `超大吉(味方CR+${crVal}%/CD+${cdVal}%)`,
+        target: "team",
+        durationTurns: 3,
+        mods: { cr: crVal, cd: cdVal },
+      },
+      {
+        id: `lc_she_decides_err_${wielder.slotIndex}`,
+        label: `超大吉(ERR+${errVal}%)`,
+        target: "self",
+        durationTurns: 3,
+        mods: { err: errVal },
+      },
+    ]);
+  };
+
+  if (yaoguangActor) {
+    // A2「羽開きの礼」：速度120以上で自身愉悦+30%、超過1毎+1%（超過最大200）
+    if (yaoguangActor.stats.spd >= 120) {
+      const overSpd = Math.min(200, yaoguangActor.stats.spd - 120);
+      const a2Elat = 30 + overSpd;
+      activeBuffs.push({
+        id: "_yaoguang_a2_spd_elation",
+        label: `羽開きの礼(愉悦度+${a2Elat.toFixed(0)}%)`,
+        sourceSlot: yaoguangActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { elationPower: a2Elat },
+      });
+    }
+    // 秘技「移りゆく時光」：開幕SP非消費で戦闘スキル自動発動（3T結界＋ネタ+3）
+    applyYaoguangZone();
+    addLaughPool(3);
+  }
+  for (const a of actors) {
+    if (a.lc.id === "when_she_decides_to_see") {
+      applySheDecidesGreatLuck(a);
+      a.ep = Math.min(a.maxEp, a.ep + 15);
+    }
+  }
+
+  // 火花 動的状態（A2攻撃→愉悦・A4/A6ネタ連動CD・万象防御無視15%・コラボ配信SP全消費トラップ連打・衝撃ネタ・きらびやかな世界）
+  const hibanaActor = actors.find((a) => a.char.id === "hibana");
+  let hibanaShockLaugh = 0;
+  let hibanaGiftCounter = 0;
+  let hibanaLcSpStacks = 0;
+
+  const getHibanaElationDefIgnore = (a: ActorRuntime): number => {
+    if (a.lc.id !== "dazzling_world" || hibanaLcSpStacks <= 0) return 0;
+    const s = Math.max(1, Math.min(5, a.slot.superimpose));
+    const perStack = 5 + ((9 - 5) * (s - 1)) / 4;
+    return hibanaLcSpStacks * perStack;
+  };
+
+  const syncHibanaLaughBuffs = () => {
+    if (!hibanaActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_hibana_a6_laugh_cd" || activeBuffs[i].id === "_hibana_e1_laugh_respen") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    const cnt = Math.min(10, Math.floor(laughPool));
+    if (cnt > 0) {
+      activeBuffs.push({
+        id: "_hibana_a6_laugh_cd",
+        label: `真偽のパレット(味方CD+${cnt * 8}%)`,
+        sourceSlot: hibanaActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cd: cnt * 8 },
+      });
+      if (hibanaActor.slot.eidolon >= 1) {
+        activeBuffs.push({
+          id: "_hibana_e1_laugh_respen",
+          label: `E1急上昇(味方耐性貫通+${(cnt * 1.5).toFixed(1)}%)`,
+          sourceSlot: hibanaActor.slotIndex,
+          target: "team",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { resPen: cnt * 1.5 },
+        });
+      }
+    }
+  };
+
+  if (hibanaActor) {
+    // A2「スイート！爆笑ネタのサイン会」：ATK2000超過100毎 自身愉悦+5%(最大+80%)
+    if (hibanaActor.stats.atk > 2000) {
+      const a2Elat = Math.min(80, Math.floor((hibanaActor.stats.atk - 2000) / 100) * 5);
+      if (a2Elat > 0) {
+        activeBuffs.push({
+          id: "_hibana_a2_atk_elation",
+          label: `サイン会(愉悦度+${a2Elat}%)`,
+          sourceSlot: hibanaActor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { elationPower: a2Elat },
+        });
+      }
+    }
+    // 愉悦の万象★ウサギトリック：昇格時味方全体防御無視+15%
+    if (aeonAhaActor) {
+      activeBuffs.push({
+        id: "_hibana_rabbit_def",
+        label: "ウサギトリック(味方防御無視+15%)",
+        sourceSlot: hibanaActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { defIgnore: 15 },
+      });
+    }
+  }
+
+  // ダリア 動的状態（3T結界・非撃破時超撃破・共に舞う者・1T1回5hit追撃(200%超撃破)・A2 BE変換・A4 2回毎SP+1・A6弱点付与速度+30%・彼女の炎を忘れずに）
+  const dahliaActor = actors.find((a) => a.char.id === "dahlia");
+  const dahliaPartner = dahliaActor
+    ? actors
+        .filter((a) => a.slotIndex !== dahliaActor.slotIndex)
+        .sort((a, b) => b.stats.be - a.stats.be)[0]
+    : undefined;
+  let dahliaZoneTurns = 0;
+  let dahliaFuaUsedThisTurn = false;
+  let dahliaFuaTotalCount = 0;
+  let dahliaE1Used = false;
+  const flameLcSpReady = actors.map((a) => a.lc.id === "never_forget_her_flame");
+
+  const applyDahliaZone = () => {
+    if (!dahliaActor) return;
+    dahliaZoneTurns = 3;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_dahlia_zone_team") activeBuffs.splice(i, 1);
+    }
+    activeBuffs.push({
+      id: "_dahlia_zone_team",
+      label: "ダリア結界(撃破効率+50%/非撃破超撃破)",
+      sourceSlot: dahliaActor.slotIndex,
+      target: "team",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: { breakEff: 50 },
+    });
+  };
+
+  const applyDahliaA2BeBuff = (durationTurns: number) => {
+    if (!dahliaActor) return;
+    const beShare = dahliaActor.stats.be * 0.24 + 50;
+    for (const other of actors) {
+      if (other.slotIndex === dahliaActor.slotIndex) continue;
+      applyDynamicBuffs(other.slotIndex, [
+        {
+          id: `dahlia_a2_be_${other.slotIndex}`,
+          label: `葬礼またひとつ(BE+${beShare.toFixed(1)}%)`,
+          target: "self",
+          durationTurns,
+          mods: { be: beShare },
+        },
+      ]);
+    }
+  };
+
+  const triggerDahliaWeaknessImplant = (implanter: ActorRuntime) => {
+    // 彼女の炎を忘れずに（ダリア餅）：弱点付与時SP+1（必殺で回数リセット）
+    if (implanter.lc.id === "never_forget_her_flame" && flameLcSpReady[implanter.slotIndex]) {
+      flameLcSpReady[implanter.slotIndex] = false;
+      sp = Math.min(maxSp, sp + 1);
+      spGenerated += 1;
+      implanter.spGenCount += 1;
+    }
+    if (!dahliaActor) return;
+    // A6「古きを捨て、新しきに恋する」：弱点付与時、速度+30%(2T)
+    applyDynamicBuffs(implanter.slotIndex, [
+      {
+        id: `dahlia_a6_spd_${implanter.slotIndex}`,
+        label: "A6(速度+30%)",
+        target: "self",
+        durationTurns: 2,
+        mods: { spdPct: 30 },
+      },
+    ]);
+    // 炎属性味方が攻撃中に弱点付与した場合：追加削靭20＆最大EP10%回復
+    if (implanter.char.element === "fire") {
+      applyToughness(implanter, 20);
+      gainEp(implanter, implanter.maxEp * 0.1, true);
+    }
+  };
+
+  // 彼女の炎を忘れずに（ダリア餅）：装備者＋装備者以外の最高BE味方の2名のみ弱点撃破ダメ+32%(S5:72%)
+  for (const a of actors) {
+    if (a.lc.id !== "never_forget_her_flame") continue;
+    const s = Math.max(1, Math.min(5, a.slot.superimpose));
+    const bdVal = 32 + ((72 - 32) * (s - 1)) / 4;
+    const bestAlly = actors
+      .filter((x) => x.slotIndex !== a.slotIndex)
+      .sort((x, y) => y.stats.be - x.stats.be)[0];
+    const targets = bestAlly ? [a, bestAlly] : [a];
+    for (const t of targets) {
+      activeBuffs.push({
+        id: `_lc_flame_bd_${a.slotIndex}_${t.slotIndex}`,
+        label: `彼女の炎を忘れずに(撃破ダメ+${bdVal}%)`,
+        sourceSlot: t.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { breakDmgBonus: bdVal },
+      });
+    }
+  }
+
+  if (dahliaActor) {
+    // 開幕EP+35（天賦）
+    dahliaActor.ep = Math.min(dahliaActor.maxEp, dahliaActor.ep + 35);
+    // 秘技「心こそ至高の墓場」：開幕3T結界自動展開
+    applyDahliaZone();
+    // A2「葬礼またひとつ」：開幕1T 他味方BE+24%+50%
+    applyDahliaA2BeBuff(1);
+    // 天賦「共に舞う者」超撃破+60%（E1: 味方全体+60%＆共に舞う者さらに+40%）、E6: 共に舞う者BE+150%
+    const dancers = dahliaPartner ? [dahliaActor, dahliaPartner] : [dahliaActor];
+    if (dahliaActor.slot.eidolon >= 1) {
+      activeBuffs.push({
+        id: "_dahlia_e1_team_sb",
+        label: "E1共に舞う者(味方超撃破+60%)",
+        sourceSlot: dahliaActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { superBreakMult: 60 },
+      });
+    }
+    for (const d of dancers) {
+      activeBuffs.push({
+        id: `_dahlia_dancer_${d.slotIndex}`,
+        label: "共に舞う者(超撃破)",
+        sourceSlot: d.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          superBreakMult: dahliaActor.slot.eidolon >= 1 ? 40 : 60,
+          be: dahliaActor.slot.eidolon >= 6 ? 150 : 0,
+        },
+      });
+    }
+    // E2：開幕敵全体「凋落」3T（防御-18%）
+    if (dahliaActor.slot.eidolon >= 2) {
+      applyDynamicBuffs(dahliaActor.slotIndex, [
+        {
+          id: "dahlia_def_down",
+          label: "E2凋落(防御-18%)",
+          target: "enemy",
+          durationTurns: 3,
+          mods: { defIgnore: 18 },
+        },
+      ]);
+    }
+  }
+
+  // キュレネ 動的状態（追憶24→12層上限27・未来・2T→永続結界確定ダメ24%・デミウルゴス召喚＆物語3層自動攻撃・黄金裔専用詩・A4/A6・愛はいま永遠に）
+  const cyreneActor = actors.find((a) => a.char.id === "cyrene");
+  const CHRYSOS_IDS = new Set([
+    "trailblazer_remembrance",
+    "aglaea",
+    "tribbie",
+    "mydei",
+    "castorice",
+    "anaxa",
+    "hyacine",
+    "cipher",
+    "phainon",
+    "hysilens",
+    "cerydra",
+    "evernight",
+    "danheng_terravox",
+    "cyrene",
+  ]);
+  let cyreneTransformed = false;
+  let cyreneZoneTurns = 0; // 秘技開幕2T、変身後は永続(999)
+  let cyreneStories = 0; // 物語スタック（3で自動「花と矢の舞曲」）
+  let cyreneFlowerCasts = 0; // E4: 最大24層×6%
+  let cyreneTrueEgoCount = 0; // E6: 1回目防御-20%、2回目以降味方行動順+24%
+  const cyreneFuture = actors.map(() => false);
+  const cyreneGiftedSlots = new Set<number>();
+  const cyreneMemorySources = new Set<number>();
+  // 愛はいま永遠に（キュレネ餅）：空白(味方バフ)＆詩句(敵攻撃)＆同時所持+60%(S5:+80%)
+  const loveLcBlank = actors.map(() => false);
+  const loveLcVerse = actors.map(() => false);
+
+  const syncLoveLcBuffs = (wielder: ActorRuntime) => {
+    if (wielder.lc.id !== "love_is_now_eternal") return;
+    const idV = `_lc_love_vuln_${wielder.slotIndex}`;
+    const idC = `_lc_love_cd_${wielder.slotIndex}`;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === idV || activeBuffs[i].id === idC) activeBuffs.splice(i, 1);
+    }
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const hasBlank = loveLcBlank[wielder.slotIndex];
+    const hasVerse = loveLcVerse[wielder.slotIndex];
+    const boost = hasBlank && hasVerse ? 1 + (0.6 + ((0.8 - 0.6) * (s - 1)) / 4) : 1;
+    if (hasBlank) {
+      const vulnVal = (10 + ((18 - 10) * (s - 1)) / 4) * boost;
+      activeBuffs.push({
+        id: idV,
+        label: `空白(敵被ダメ+${vulnVal.toFixed(1)}%)`,
+        sourceSlot: wielder.slotIndex,
+        target: "enemy",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { vuln: vulnVal },
+      });
+    }
+    if (hasVerse) {
+      const cdVal = (16 + ((28 - 16) * (s - 1)) / 4) * boost;
+      activeBuffs.push({
+        id: idC,
+        label: `詩句(味方CD+${cdVal.toFixed(1)}%)`,
+        sourceSlot: wielder.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cd: cdVal },
+      });
+    }
+  };
+
+  const syncCyreneZoneBuff = () => {
+    if (!cyreneActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_cyrene_zone_true") activeBuffs.splice(i, 1);
+    }
+    if (cyreneZoneTurns > 0 || cyreneTransformed) {
+      const e2Bonus = cyreneActor.slot.eidolon >= 2 ? Math.min(24, cyreneGiftedSlots.size * 6) : 0;
+      activeBuffs.push({
+        id: "_cyrene_zone_true",
+        label: `未来の楽園(確定ダメ+${24 + e2Bonus}%)`,
+        sourceSlot: cyreneActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { trueDmgMult: 24 + e2Bonus },
+      });
+    }
+  };
+
+  const addCyreneMemory = (n: number, sourceSlot?: number) => {
+    if (!cyreneActor || n <= 0) return;
+    cyreneActor.specialStacks = Math.min(27, cyreneActor.specialStacks + n);
+    if (sourceSlot !== undefined && sourceSlot !== cyreneActor.slotIndex) {
+      cyreneMemorySources.add(sourceSlot);
+    }
+  };
+
+  const grantCyreneFutureToAllies = () => {
+    if (!cyreneActor) return;
+    for (const a of actors) {
+      if (a.slotIndex !== cyreneActor.slotIndex) cyreneFuture[a.slotIndex] = true;
+    }
+  };
+
+  const castDemiurgeFlowerArrow = (isFromTrueEgo: boolean) => {
+    if (!cyreneActor) return;
+    if (cyreneActor.lc.id === "love_is_now_eternal") {
+      loveLcVerse[cyreneActor.slotIndex] = true;
+      syncLoveLcBuffs(cyreneActor);
+    }
+    const baseBounceCount = cyreneMemorySources.size + (isFromTrueEgo && cyreneActor.slot.eidolon >= 1 ? 12 : 0);
+    const e4BounceMult = cyreneActor.slot.eidolon >= 4 ? Math.min(24, cyreneFlowerCasts) * 0.06 : 0;
+    const totalMult =
+      0.6 + (baseBounceCount * (0.6 + e4BounceMult)) / Math.max(1, settings.enemyCount);
+    const fRes = calcSkillDamage({
+      actor: cyreneActor,
+      spec: {
+        label: isFromTrueEgo ? "花と矢の舞曲(真我)" : "花と矢の舞曲",
+        category: "memo",
+        scaleStat: "hp",
+        multiplier: totalMult,
+        aoe: true,
+        toughness: 15,
+        epGain: 0,
+        spDelta: 0,
+      },
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(cyreneActor, "memo", fRes.mainDmg, isFromTrueEgo ? "花と矢の舞曲(真我)" : "花と矢の舞曲", true, fRes.buffCount);
+    if (fRes.trueDmg > 0) addDamage(cyreneActor, "trueDmg", fRes.trueDmg, "花と矢の舞曲(確定)", false, fRes.buffCount);
+    cyreneFlowerCasts += 1;
+    if (isFromTrueEgo) {
+      if (cyreneActor.slot.eidolon >= 1) addCyreneMemory(6);
+      cyreneTrueEgoCount += 1;
+      if (cyreneActor.slot.eidolon >= 6) {
+        if (cyreneTrueEgoCount === 1) {
+          activeBuffs.push({
+            id: "_cyrene_e6_def",
+            label: "E6真我(敵防御-20%)",
+            sourceSlot: cyreneActor.slotIndex,
+            target: "enemy",
+            remainingTurns: 99,
+            stacks: 1,
+            maxStacks: 1,
+            mods: { defIgnore: 20 },
+          });
+        } else {
+          for (const a of actors) {
+            const bAv = 10000 / a.stats.spd;
+            a.nextAv = Math.max(currentAv, a.nextAv - bAv * 0.24);
+          }
+        }
+      }
+    }
+  };
+
+  const castDemiurgePoem = () => {
+    if (!cyreneActor) return;
+    // まだ詩を贈っていない黄金裔（優先：メインアタッカー）を探し、全員に贈り終えたら花と矢の舞曲を発動
+    const ungifted = actors.find(
+      (a) => a.slotIndex !== cyreneActor.slotIndex && !cyreneGiftedSlots.has(a.slotIndex),
+    );
+    const target = ungifted ?? actors.find((a) => a.slotIndex === 0 && a.slotIndex !== cyreneActor.slotIndex);
+    if (!target) {
+      castDemiurgeFlowerArrow(false);
+      return;
+    }
+    cyreneGiftedSlots.add(target.slotIndex);
+    if (cyreneActor.lc.id === "love_is_now_eternal") {
+      loveLcBlank[cyreneActor.slotIndex] = true;
+      syncLoveLcBuffs(cyreneActor);
+    }
+    syncCyreneZoneBuff();
+    if (!CHRYSOS_IDS.has(target.char.id)) {
+      applyDynamicBuffs(target.slotIndex, [
+        {
+          id: `cyrene_poem_dmg_${target.slotIndex}`,
+          label: "此の詩をすべての命に(与ダメ+40%)",
+          target: "self",
+          durationTurns: 2,
+          mods: { dmgBonus: 40 },
+        },
+      ]);
+      return;
+    }
+    // 黄金裔専用詩
+    const cid = target.char.id;
+    if (cid === "aglaea") {
+      gainEp(target, 70, true);
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_aglaea", label: "浪漫に捧ぐ詩(与ダメ+72%/防御無視36%)", target: "self", durationTurns: 99, mods: { dmgBonus: 72, defIgnore: 36 } },
+      ]);
+    } else if (cid === "tribbie") {
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_tribbie", label: "門と道に捧ぐ詩(防御無視12%)", target: "self", durationTurns: 99, mods: { defIgnore: 12 } },
+      ]);
+    } else if (cid === "mydei") {
+      const bAv = 10000 / target.stats.spd;
+      target.nextAv = Math.max(currentAv, target.nextAv - bAv);
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_mydei", label: "紛争に捧ぐ詩(CD+200%)", target: "self", durationTurns: 1, mods: { cd: 200 } },
+      ]);
+    } else if (cid === "castorice") {
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_castorice", label: "生と死に捧ぐ詩(与ダメ+36%)", target: "self", durationTurns: 99, mods: { dmgBonus: 36 } },
+      ]);
+    } else if (cid === "anaxa") {
+      sp = Math.min(maxSp, sp + 1);
+      target.nextAv = currentAv;
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_anaxa", label: "理性に捧ぐ詩(ATK+60%/スキル+40%)", target: "self", durationTurns: 2, mods: { atkPct: 60, categoryDmgBonus: { skill: 40 } } },
+      ]);
+    } else if (cid === "hyacine") {
+      gainEp(target, 24, true);
+    } else if (cid === "cipher") {
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_cipher", label: "詭術に捧ぐ詩(与ダメ+36%/防御-20%)", target: "self", durationTurns: 99, mods: { dmgBonus: 36, defIgnore: 20 } },
+      ]);
+    } else if (cid === "phainon") {
+      target.specialStacks += 6;
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_phainon", label: "世負いに捧ぐ詩(CR+16%/CD+48%)", target: "self", durationTurns: 99, mods: { cr: 16, cd: 48 } },
+      ]);
+    } else if (cid === "hysilens") {
+      gainEp(target, 60, true);
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_hysilens", label: "海洋に捧ぐ詩(与ダメ+120%)", target: "self", durationTurns: 99, mods: { dmgBonus: 120 } },
+      ]);
+    } else if (cid === "cerydra") {
+      applyDynamicBuffs(cyreneActor.slotIndex, [
+        { id: "cyrene_poem_cerydra", label: "法に捧ぐ詩(味方CD+30%)", target: "team", durationTurns: 99, mods: { cd: 30 } },
+      ]);
+    } else if (cid === "evernight") {
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_evernight", label: "歳月に捧ぐ詩(精霊+18%/CD+24%)", target: "self", durationTurns: 99, mods: { categoryDmgBonus: { memo: 18 }, cd: 24 } },
+      ]);
+    } else if (cid === "danheng_terravox") {
+      applyDynamicBuffs(cyreneActor.slotIndex, [
+        { id: "cyrene_poem_dht", label: "大地に捧ぐ詩(味方与ダメ+24%)", target: "team", durationTurns: 99, mods: { dmgBonus: 24 } },
+      ]);
+    } else if (cid === "trailblazer_remembrance") {
+      applyDynamicBuffs(target.slotIndex, [
+        { id: "cyrene_poem_tbr", label: "創世に捧ぐ詩(ATK/CR強化)", target: "self", durationTurns: 99, mods: { atkFlat: cyreneActor.stats.hp * 0.16, cr: cyreneActor.stats.cr * 0.72 } },
+      ]);
+    }
+  };
+
+  if (cyreneActor) {
+    // A4「歳月の旅人」：キュレネ除く黄金裔or記憶味方1/2/3名で開幕追憶+2/+3/+6（E2:+12）
+    const alliedChrysosMem = actors.filter(
+      (a) => a.slotIndex !== cyreneActor.slotIndex && (CHRYSOS_IDS.has(a.char.id) || a.char.path === "remembrance"),
+    ).length;
+    const a4Init = alliedChrysosMem >= 3 ? 6 : alliedChrysosMem === 2 ? 3 : alliedChrysosMem === 1 ? 2 : 0;
+    addCyreneMemory(a4Init + (cyreneActor.slot.eidolon >= 2 ? 12 : 0));
+    // A6「三相の因果」：速度180以上で味方全体与ダメ+20%＆超過1毎自身氷耐性貫通+2%(最大+120%)
+    if (cyreneActor.stats.spd >= 180) {
+      const overSpd = Math.min(60, cyreneActor.stats.spd - 180);
+      activeBuffs.push({
+        id: "_cyrene_a6_team_dmg",
+        label: "三相の因果(味方与ダメ+20%)",
+        sourceSlot: cyreneActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { dmgBonus: 20 },
+      });
+      if (overSpd > 0) {
+        activeBuffs.push({
+          id: "_cyrene_a6_ice_pen",
+          label: `三相の因果(氷耐性貫通+${(overSpd * 2).toFixed(0)}%)`,
+          sourceSlot: cyreneActor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { resPen: overSpd * 2 },
+        });
+      }
+    }
+    // 秘技：開幕2T結界自動展開＆他味方に「未来」付与
+    cyreneZoneTurns = 2;
+    syncCyreneZoneBuff();
+    grantCyreneFutureToAllies();
+  }
+
+  // === #22 丹恒・騰荒 動的状態（同袍・龍霊速度165・強化龍霊2/4回・A2 ATK15%・A4開幕40%/同袍攻撃EP+6＆龍霊15%・万里の山河を越えて） ===
+  const dhtActor = actors.find((a) => a.char.id === "danheng_terravox");
+  const dhtBondActor = dhtActor
+    ? actors.find((a) => a.slotIndex === 0 && a.slotIndex !== dhtActor.slotIndex) ??
+      actors.find((a) => a.slotIndex !== dhtActor.slotIndex)
+    : undefined;
+  let dhtDragonAv = dhtActor ? 10000 / 165 : Infinity;
+  let dhtDragonEnhanced = 0;
+
+  const applyDhtBond = () => {
+    if (!dhtActor || !dhtBondActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_dht_a2_atk" || activeBuffs[i].id === "_dht_e6_bond") activeBuffs.splice(i, 1);
+    }
+    const atkShare = dhtActor.stats.atk * 0.15;
+    activeBuffs.push({
+      id: "_dht_a2_atk",
+      label: `偉観(同袍ATK+${atkShare.toFixed(0)})`,
+      sourceSlot: dhtBondActor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: {
+        atkFlat: atkShare,
+        defIgnore: dhtActor.slot.eidolon >= 6 ? 12 : 0,
+      },
+    });
+    if (dhtActor.slot.eidolon >= 6) {
+      activeBuffs.push({
+        id: "_dht_e6_bond",
+        label: "E6同袍(敵被ダメ+20%)",
+        sourceSlot: dhtActor.slotIndex,
+        target: "enemy",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { vuln: 20 },
+      });
+    }
+  };
+
+  if (dhtActor) {
+    // A4「百花」：開幕丹恒・騰荒の行動順40%前進
+    dhtActor.nextAv = Math.max(0, dhtActor.nextAv * 0.6);
+    // 秘技「地割れ」：開幕SP0で同袍付与＆龍霊召喚
+    applyDhtBond();
+  }
+
+  // === #23 長夜月 動的状態（精霊「長夜」速度160・憶質・憶質16即自爆「露のように儚い夢」・至暗の謎・A2/A4/A6・長き夜に輝く星へ） ===
+  const evernightActor = actors.find((a) => a.char.id === "evernight");
+  const remembranceAllyCount = actors.filter((a) => a.char.path === "remembrance").length;
+  let evernightActive = Boolean(evernightActor);
+  let evernightMemoAv = evernightActor ? 10000 / 160 : Infinity;
+  let evernightMemoria = 0;
+  let evernightDarkCharges = 0; // 至暗の謎チャージ
+  let evernightInstantUsed = false;
+
+  const syncEvernightBuffs = () => {
+    if (!evernightActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (
+        activeBuffs[i].id === "_en_memo_dmg" ||
+        activeBuffs[i].id === "_en_dark_self" ||
+        activeBuffs[i].id === "_en_dark_vuln"
+      ) {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (evernightActive) {
+      activeBuffs.push({
+        id: "_en_memo_dmg",
+        label: "暗闇に浮かぶ孤独(与ダメ+50%)",
+        sourceSlot: evernightActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { dmgBonus: 50 },
+      });
+    }
+    if (evernightDarkCharges > 0) {
+      activeBuffs.push({
+        id: "_en_dark_self",
+        label: "至暗の謎(与ダメ+60%)",
+        sourceSlot: evernightActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { dmgBonus: 60 },
+      });
+      activeBuffs.push({
+        id: "_en_dark_vuln",
+        label: "至暗の謎(敵被ダメ+30%)",
+        sourceSlot: evernightActor.slotIndex,
+        target: "enemy",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { vuln: 30 },
+      });
+    }
+  };
+
+  const applyEvernightSkillCdBuff = () => {
+    if (!evernightActor) return;
+    const a6Extra =
+      remembranceAllyCount >= 4 ? 65 : remembranceAllyCount === 3 ? 50 : remembranceAllyCount === 2 ? 15 : 5;
+    const cdShare = evernightActor.stats.cd * 0.24 + a6Extra;
+    for (const a of actors) {
+      if (a.char.path !== "remembrance") continue;
+      applyDynamicBuffs(a.slotIndex, [
+        {
+          id: `en_skill_memo_cd_${a.slotIndex}`,
+          label: `白昼は静かに去る(精霊CD+${cdShare.toFixed(0)}%)`,
+          target: "self",
+          durationTurns: 2,
+          mods: { cd: cdShare },
+        },
+      ]);
+    }
+  };
+
+  const applyEvernightStarsLc = (wielder: ActorRuntime) => {
+    if (wielder.lc.id !== "to_evernights_stars") return;
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const defIg = 20 + ((30 - 20) * (s - 1)) / 4;
+    const dmgVal = 30 + ((60 - 30) * (s - 1)) / 4;
+    applyDynamicBuffs(wielder.slotIndex, [
+      {
+        id: "lc_evernight_stars_def",
+        label: `夜色(精霊防御無視${defIg}%)`,
+        target: "team",
+        durationTurns: 3,
+        mods: { defIgnore: defIg },
+      },
+      {
+        id: `lc_evernight_stars_dmg_${wielder.slotIndex}`,
+        label: `夜色(与ダメ+${dmgVal}%)`,
+        target: "self",
+        durationTurns: 3,
+        mods: { dmgBonus: dmgVal },
+      },
+    ]);
+  };
+
+  const addEvernightMemoria = (baseAmount: number) => {
+    if (!evernightActor || baseAmount <= 0) return;
+    const gain = baseAmount + (evernightActor.slot.eidolon >= 2 ? 2 : 0);
+    evernightMemoria += gain;
+    if (evernightMemoria >= 16 && evernightActive && !evernightInstantUsed) {
+      evernightInstantUsed = true;
+      evernightMemoAv = currentAv; // 即座に行動
+    }
+  };
+
+  if (evernightActor) {
+    // A4：開幕EP+70＆憶質+1、秘技：2T精霊CDバフ＆憶質+1、天賦：開幕「長夜」召喚
+    evernightActor.ep = Math.min(evernightActor.maxEp, evernightActor.ep + 70);
+    addEvernightMemoria(2);
+    applyEvernightSkillCdBuff();
+    syncEvernightBuffs();
+  }
+
+  // === #24 ケリュドラ 動的状態（軍功・チャージ最大8→6で爵位＆奇襲スキルコピー・A2 ATK→CD・A6速度+20 3T・付加ダメ20回・黄金の血で刻む時代） ===
+  const cerydraActor = actors.find((a) => a.char.id === "cerydra");
+  const cerydraTarget = cerydraActor
+    ? actors.find((a) => a.slotIndex === 0 && a.slotIndex !== cerydraActor.slotIndex) ??
+      actors.find((a) => a.slotIndex !== cerydraActor.slotIndex)
+    : undefined;
+  let cerydraCharge = 0;
+  let cerydraAddDmgLeft = 20;
+  let cerydraA4UltChargeUsed = false;
+  let inCerydraAmbush = false;
+
+  const syncCerydraBuffs = () => {
+    if (!cerydraActor || !cerydraTarget) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_cerydra_merit" || activeBuffs[i].id === "_cerydra_self_e2e6") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    const isPeerage = cerydraCharge >= 6;
+    const atkShare = cerydraActor.stats.atk * 0.24;
+    activeBuffs.push({
+      id: "_cerydra_merit",
+      label: isPeerage ? "爵位(スキルCD+72%/耐性貫通+10%)" : "軍功(ATK+24%)",
+      sourceSlot: cerydraTarget.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: {
+        atkFlat: atkShare,
+        resPen: (isPeerage ? 10 : 0) + (cerydraActor.slot.eidolon >= 6 ? 20 : 0),
+        defIgnore: cerydraActor.slot.eidolon >= 1 ? 16 : 0,
+        dmgBonus: cerydraActor.slot.eidolon >= 2 ? 40 : 0,
+      },
+    });
+    if (cerydraActor.slot.eidolon >= 2) {
+      activeBuffs.push({
+        id: "_cerydra_self_e2e6",
+        label: "E2/E6ケリュドラ強化",
+        sourceSlot: cerydraActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          dmgBonus: 160,
+          resPen: cerydraActor.slot.eidolon >= 6 ? 20 : 0,
+        },
+      });
+    }
+  };
+
+  const castCerydraSkillEffect = (isFreeTech: boolean) => {
+    if (!cerydraActor || !cerydraTarget) return;
+    cerydraCharge = Math.min(8, cerydraCharge + 1);
+    syncCerydraBuffs();
+    // A6「征した者」：自身および軍功対象の速度+20（3T）
+    applyDynamicBuffs(cerydraActor.slotIndex, [
+      { id: "cerydra_a6_spd_self", label: "征した者(速度+20)", target: "self", durationTurns: 3, mods: { spdFlat: 20 } },
+    ]);
+    applyDynamicBuffs(cerydraTarget.slotIndex, [
+      { id: "cerydra_a6_spd_target", label: "征した者(速度+20)", target: "self", durationTurns: 3, mods: { spdFlat: 20 } },
+    ]);
+    if (!isFreeTech && cerydraActor.slot.eidolon >= 1) {
+      gainEp(cerydraTarget, 2, true);
+    }
+    // 黄金の血で刻む時代（ケリュドラ餅）：味方単体スキル時、対象の戦闘スキル与ダメ+54%(S5:108%) 3T
+    if (cerydraActor.lc.id === "era_engraved_in_golden_blood") {
+      const s = Math.max(1, Math.min(5, cerydraActor.slot.superimpose));
+      const skVal = 54 + ((108 - 54) * (s - 1)) / 4;
+      applyDynamicBuffs(cerydraTarget.slotIndex, [
+        {
+          id: "lc_golden_blood_skill",
+          label: `黄金の血(スキル与ダメ+${skVal}%)`,
+          target: "self",
+          durationTurns: 3,
+          mods: { categoryDmgBonus: { skill: skVal, enhancedSkill: skVal } },
+        },
+      ]);
+    }
+  };
+
+  if (cerydraActor) {
+    // A2「来た者」：ATK2000超過100毎に自身CD+18%(最大+360%)
+    if (cerydraActor.stats.atk > 2000) {
+      const a2Cd = Math.min(360, Math.floor((cerydraActor.stats.atk - 2000) / 100) * 18);
+      if (a2Cd > 0) {
+        activeBuffs.push({
+          id: "_cerydra_a2_cd",
+          label: `来た者(CD+${a2Cd}%)`,
+          sourceSlot: cerydraActor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { cd: a2Cd },
+        });
+      }
+    }
+    // 秘技「先手有利」：開幕SP0で戦闘スキル自動発動
+    castCerydraSkillEffect(true);
+  }
+
+  // === #25 セイレンス 動的状態（開幕＆必殺3T結界・防御-25%＆A2 SP+1＆持続発動毎ATK80%×最大8/12回・A6 EHR→与ダメ最大+90%・海の歌は何がため） ===
+  const hysilensActor = actors.find((a) => a.char.id === "hysilens");
+  let hysilensZoneTurns = 0;
+
+  const getHysilensA6Dmg = (): number => {
+    if (!hysilensActor || hysilensActor.stats.ehr <= 60) return 0;
+    return Math.min(90, Math.floor((hysilensActor.stats.ehr - 60) / 10) * 15);
+  };
+
+  const applyHysilensZone = () => {
+    if (!hysilensActor) return;
+    hysilensZoneTurns = 3;
+    // A2「征服の剣旗」：結界展開ごとにSP+1
+    sp = Math.min(maxSp, sp + 1);
+    spGenerated += 1;
+    hysilensActor.spGenCount += 1;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_hysilens_zone_enemy" || activeBuffs[i].id === "_hysilens_e2_team") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    activeBuffs.push({
+      id: "_hysilens_zone_enemy",
+      label: "絶海の渦潮(敵防御-25%)",
+      sourceSlot: hysilensActor.slotIndex,
+      target: "enemy",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: {
+        defIgnore: 25,
+        resPen: hysilensActor.slot.eidolon >= 4 ? 20 : 0,
+      },
+    });
+    if (hysilensActor.slot.eidolon >= 2) {
+      const a6Val = getHysilensA6Dmg();
+      if (a6Val > 0) {
+        activeBuffs.push({
+          id: "_hysilens_e2_team",
+          label: `E2真珠の琴線(味方与ダメ+${a6Val}%)`,
+          sourceSlot: hysilensActor.slotIndex,
+          target: "team",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { dmgBonus: a6Val },
+        });
+      }
+    }
+  };
+
+  const triggerHysilensZoneBonusDot = (triggeredDotCount: number, reason: string) => {
+    if (!hysilensActor || hysilensZoneTurns <= 0 || triggeredDotCount <= 0) return;
+    const cap = hysilensActor.slot.eidolon >= 6 ? 12 : 8;
+    const procs = Math.min(cap, triggeredDotCount);
+    const multPerProc = hysilensActor.slot.eidolon >= 6 ? 1.0 : 0.8;
+    const e1Mult = hysilensActor.slot.eidolon >= 1 ? 1.16 : 1.0;
+    const zRes = calcSkillDamage({
+      actor: hysilensActor,
+      spec: {
+        label: `絶海の渦潮(${reason}・${procs}回)`,
+        category: "dot",
+        scaleStat: "atk",
+        multiplier: multPerProc * procs * e1Mult,
+        aoe: true,
+        toughness: 0,
+        epGain: 0,
+        spDelta: 0,
+      },
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(hysilensActor, "dot", zRes.mainDmg, `絶海の渦潮(${reason}・${procs}回)`, false, zRes.buffCount);
+  };
+
+  const applyOceanSongLc = (wielder: ActorRuntime, stacksAdd: number) => {
+    if (wielder.lc.id !== "why_does_the_ocean_sing" || stacksAdd <= 0) return;
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const perStack = 5 + ((10 - 5) * (s - 1)) / 4;
+    for (let k = 0; k < stacksAdd; k++) {
+      applyDynamicBuffs(wielder.slotIndex, [
+        {
+          id: "lc_ocean_song_vuln",
+          label: `魂迷(持続被ダメ+${perStack}%/層)`,
+          target: "enemy",
+          durationTurns: 3,
+          maxStacks: 6,
+          mods: { vuln: perStack },
+        },
+      ]);
+    }
+  };
+
+  if (hysilensActor) {
+    const a6Val = getHysilensA6Dmg();
+    if (a6Val > 0) {
+      activeBuffs.push({
+        id: "_hysilens_a6_dmg",
+        label: `真珠の琴線(与ダメ+${a6Val}%)`,
+        sourceSlot: hysilensActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { dmgBonus: a6Val },
+      });
+    }
+    // A2「征服の剣旗」：開幕3T結界自動展開＆SP+1
+    applyHysilensZone();
+    if (hysilensActor.lc.id === "why_does_the_ocean_sing") {
+      applyOceanSongLc(hysilensActor, 2); // 秘技開幕2種持続付与
+    }
+  }
+
+  // === #26 アーチャー 動的状態（A2最大SP+2・A4+秘技チャージ2上限4・A6 SP4以上CD+120% 1T・回路接続最大5連射・心眼チャージ追撃・理想を焼く奈落で） ===
+  const archerUnit = actors.find((a) => a.char.id === "archer");
+  let archerCharge = archerUnit ? 2 : 0; // A4: 1 + 秘技: 1 (上限4)
+  let archerCircuitStacks = 0; // 回路接続与ダメ+100%/層（上限2、E6:3、ターン終了時リセット）
+  let inArcherFua = false;
+  const hellLcSkillStacks = actors.map(() => 0);
+
+  const checkArcherA6SpGain = () => {
+    if (!archerUnit || sp < 4) return;
+    applyDynamicBuffs(archerUnit.slotIndex, [
+      {
+        id: "archer_a6_cd",
+        label: "守護者(CD+120%)",
+        target: "self",
+        durationTurns: 1,
+        mods: { cd: 120 },
+      },
+    ]);
+  };
+
+  // 理想を焼く奈落で（アーチャー餅）：開幕最大SP6以上でATK+40%(S5:80%)
+  for (const a of actors) {
+    if (a.lc.id === "hell_where_ideals_burn" && maxSp >= 6) {
+      const s = Math.max(1, Math.min(5, a.slot.superimpose));
+      const atkVal = 40 + ((80 - 40) * (s - 1)) / 4;
+      activeBuffs.push({
+        id: `_lc_hell_init_${a.slotIndex}`,
+        label: `赤原猟兵(ATK+${atkVal}%)`,
+        sourceSlot: a.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { atkPct: atkVal },
+      });
+    }
+  }
+
+  // === #27 セイバー 動的状態（炉心共鳴・A2魔力放出(SP+1＆即行動)・A4超過EP(120/E6:200)・A6スキルCD50%&累積CD・必殺後強制強化通常・報われぬ戴冠） ===
+  const saberUnit = actors.find((a) => a.char.id === "saber");
+  let saberCoreStacks = 0;
+  let saberCoreTotalGained = 0; // A6累積CD(最大8層×4%) & E2累積防御無視(最大15層×1%)
+  let saberManaBurst = Boolean(saberUnit); // A2「魔力放出」：開幕＆強化通常で獲得
+  let saberOverflowEp = 0; // A4超過EP蓄積(最大120 / E6:200)
+  let saberForceEnhBasic = false; // 必殺後の次ターンは「解放されし黄金の王権」強制
+  let saberUltCount = 0;
+  let saberE4Stacks = 0; // E4: 必殺毎+4%(最大3層)
+
+  const syncSaberCumulativeBuffs = () => {
+    if (!saberUnit) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_saber_cumul") activeBuffs.splice(i, 1);
+    }
+    const cdVal = Math.min(8, saberCoreTotalGained) * 4;
+    const defVal = saberUnit.slot.eidolon >= 2 ? Math.min(15, saberCoreTotalGained) : 0;
+    const resVal = saberUnit.slot.eidolon >= 4 ? Math.min(3, saberE4Stacks) * 4 : 0;
+    if (cdVal > 0 || defVal > 0 || resVal > 0) {
+      activeBuffs.push({
+        id: "_saber_cumul",
+        label: `セイバー累積(CD+${cdVal}%/防御無視${defVal}%)`,
+        sourceSlot: saberUnit.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cd: cdVal, defIgnore: defVal, resPen: resVal },
+      });
+    }
+  };
+
+  const canSaberSkillFillEp = (): boolean => {
+    if (!saberUnit || saberCoreStacks <= 0) return false;
+    const skillEp = 30 * (saberUnit.stats.err / 100);
+    return saberUnit.ep + skillEp + saberCoreStacks * 8 >= saberUnit.maxEp - 0.01;
+  };
+
+  const checkSaberManaBurstTrigger = () => {
+    if (!saberUnit || !saberManaBurst) return;
+    if (canSaberSkillFillEp()) {
+      saberManaBurst = false;
+      sp = Math.min(maxSp, sp + 1);
+      spGenerated += 1;
+      saberUnit.spGenCount += 1;
+      checkArcherA6SpGain();
+      saberUnit.nextAv = currentAv; // 即座に行動
+    }
+  };
+
+  const addSaberCore = (n: number) => {
+    if (!saberUnit || n <= 0) return;
+    saberCoreStacks += n;
+    saberCoreTotalGained += n;
+    syncSaberCumulativeBuffs();
+    checkSaberManaBurstTrigger();
+  };
+
+  if (saberUnit) {
+    // 開幕：天賦炉心+1＋秘技炉心+2＝計3層、秘技ATK+35%(2T)
+    addSaberCore(3);
+    applyDynamicBuffs(saberUnit.slotIndex, [
+      { id: "saber_tech_atk", label: "騎士王の出陣(ATK+35%)", target: "self", durationTurns: 2, mods: { atkPct: 35 } },
+    ]);
+  }
+
+  // === #28 ファイノン 動的状態（火種12＆超過保存3/E6無制限・カスライナ変身＆他味方一時離脱・追加ターン8回・壊傷4層隕石1170%・ラストアタック960%・燃え盛る黎明のように） ===
+  const phainonActor = actors.find((a) => a.char.id === "phainon");
+  let phainonTransformed = false;
+  let phainonTransformStartAv = 0;
+  let phainonExtraTurnsLeft = 0;
+  let phainonKhaslanaAv = Infinity;
+  let phainonScourge = phainonActor ? 2 : 0; // 秘技開幕壊傷+2
+  let phainonOverflowCore = 0;
+  let phainonA6Stacks = 0;
+  const dawnLcSunActive = actors.map(() => false);
+
+  const syncDawnLcSun = (wielder: ActorRuntime) => {
+    if (wielder.lc.id !== "thus_burns_the_dawn") return;
+    const bid = `_lc_dawn_sun_${wielder.slotIndex}`;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === bid) activeBuffs.splice(i, 1);
+    }
+    if (dawnLcSunActive[wielder.slotIndex]) {
+      const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+      const dmgVal = 60 + ((132 - 60) * (s - 1)) / 4;
+      activeBuffs.push({
+        id: bid,
+        label: `烈日(与ダメ+${dmgVal}%)`,
+        sourceSlot: wielder.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { dmgBonus: dmgVal },
+      });
+    }
+  };
+
+  const syncPhainonBuffs = () => {
+    if (!phainonActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_phainon_a6" || activeBuffs[i].id === "_phainon_khaslana") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (phainonA6Stacks > 0) {
+      activeBuffs.push({
+        id: "_phainon_a6",
+        label: `英雄の本質(ATK+${phainonA6Stacks * 50}%)`,
+        sourceSlot: phainonActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { atkPct: phainonA6Stacks * 50 },
+      });
+    }
+    if (phainonTransformed) {
+      activeBuffs.push({
+        id: "_phainon_khaslana",
+        label: "カスライナ(ATK+80%/HP+270%)",
+        sourceSlot: phainonActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          atkPct: 80,
+          hpPct: 270,
+          resPen: phainonActor.slot.eidolon >= 2 ? 20 : 0,
+        },
+      });
+    }
+  };
+
+  const addPhainonCore = (n: number) => {
+    if (!phainonActor || n <= 0) return;
+    if (phainonTransformed) {
+      const overCap = phainonActor.slot.eidolon >= 6 ? 999 : 3;
+      phainonOverflowCore = Math.min(overCap, phainonOverflowCore + n);
+      return;
+    }
+    const next = phainonActor.specialStacks + n;
+    if (next > 12) {
+      const over = next - 12;
+      phainonActor.specialStacks = 12;
+      const overCap = phainonActor.slot.eidolon >= 6 ? 999 : 3;
+      phainonOverflowCore = Math.min(overCap, phainonOverflowCore + over);
+    } else {
+      phainonActor.specialStacks = next;
+    }
+  };
+
+  if (phainonActor) {
+    // A2開幕火種+1（E6:+6）、A6開幕ATK+50%(1層)、秘技他味方EP+25＆SP+1
+    addPhainonCore(1 + (phainonActor.slot.eidolon >= 6 ? 6 : 0));
+    phainonA6Stacks = 1;
+    syncPhainonBuffs();
+    sp = Math.min(maxSp, sp + 1);
+    spGenerated += 1;
+    for (const other of actors) {
+      if (other.slotIndex !== phainonActor.slotIndex && !other.char.specialUltStacks) {
+        other.ep = Math.min(other.maxEp, other.ep + 25);
+      }
+    }
+  }
+
+  // === #29 サフェル 動的状態（A2速度140/170 CR＆記録値倍率・天賦＆A4ダメージ記録→必殺確定ダメ解放・1T1回天賦追撃CD+100%・風に揺蕩う虚言） ===
+  const cipherActor = actors.find((a) => a.char.id === "cipher");
+  let cipherRecordedDmg = 0;
+  let cipherFuaUsedThisTurn = false;
+  let inCipherFua = false;
+
+  const getCipherRecordMult = (): number => {
+    if (!cipherActor) return 0;
+    const spdMult = cipherActor.stats.spd >= 170 ? 2.0 : cipherActor.stats.spd >= 140 ? 1.5 : 1.0;
+    const e1Mult = cipherActor.slot.eidolon >= 1 ? 1.5 : 1.0;
+    return spdMult * e1Mult;
+  };
+
+  if (cipherActor) {
+    // A2「金のボテス」：速度140/170以上でCR+25%/50%
+    const a2Cr = cipherActor.stats.spd >= 170 ? 50 : cipherActor.stats.spd >= 140 ? 25 : 0;
+    if (a2Cr > 0) {
+      activeBuffs.push({
+        id: "_cipher_a2_cr",
+        label: `金のボテス(CR+${a2Cr}%)`,
+        sourceSlot: cipherActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cr: a2Cr },
+      });
+    }
+  }
+
+  // === #30 ヒアンシー 動的状態（A6速度200超HP20%/治癒変換・雨上がり3T・イカルン初回召喚EP+45・実累計治癒量20%黒雲退散・天賦与ダメ+80%×3・空の虹が消えぬように） ===
+  const hyacineActor = actors.find((a) => a.char.id === "hyacine");
+  let hyacineIcaSummoned = false;
+  let hyacineAfterRainTurns = 0;
+  let hyacineHealPool = 0;
+  let hyacineA6HealBonus = 0;
+  const rainbowLcHpConsumed = actors.map(() => 0);
+
+  const getHyacineHealMult = (): number => {
+    if (!hyacineActor) return 1;
+    const baseHealBonus = hyacineActor.allMods.healBonus ?? 0;
+    return 1 + (baseHealBonus + hyacineA6HealBonus) / 100;
+  };
+
+  const addHyacineHeal = (rawHealAmount: number) => {
+    if (!hyacineActor || rawHealAmount <= 0) return;
+    // キュレネ「天空に捧ぐ詩」：治癒量+72%加算連動
+    const cyreneSkyMult = cyreneActor && cyreneGiftedSlots.has(hyacineActor.slotIndex) ? 1.72 : 1.0;
+    hyacineHealPool += rawHealAmount * getHyacineHealMult() * cyreneSkyMult;
+    // A2「瓶の中の暗流」：味方が治癒を受けた時、治癒量の100%を新蕾へ変換（上限12%×味方人数/行動）
+    if (castoriceActor && rawHealAmount > 0) {
+      const capPerAction = CASTORICE_BUD_MAX * 0.12 * actors.length;
+      const gainedBud = Math.min(capPerAction, rawHealAmount * getHyacineHealMult());
+      const capRatio = cyreneActor && cyreneGiftedSlots.has(castoriceActor.slotIndex) ? 2.0 : 1.0;
+      castoriceBud = Math.min(CASTORICE_BUD_MAX * capRatio, castoriceBud + gainedBud);
+      castoriceActor.specialStacks = Math.floor((castoriceBud / CASTORICE_BUD_MAX) * 100);
+    }
+    // 天賦「世界を癒やす暁の光」：治癒毎にイカルン与ダメ+80%(2T、最大3層=+240%)
+    applyDynamicBuffs(hyacineActor.slotIndex, [
+      {
+        id: "hyacine_talent_dmg",
+        label: "暁の光(イカルン与ダメ+80%)",
+        target: "self",
+        durationTurns: 2,
+        maxStacks: 3,
+        mods: { categoryDmgBonus: { memo: 80 } },
+      },
+    ]);
+  };
+
+  const summonHyacineIcaIfNeeded = () => {
+    if (!hyacineActor || hyacineIcaSummoned) return;
+    hyacineIcaSummoned = true;
+    // 初回召喚EP+45(15+30)
+    gainEp(hyacineActor, 45, false);
+    if (hyacineActor.slot.eidolon >= 6) {
+      activeBuffs.push({
+        id: "_hyacine_e6_respen",
+        label: "E6イカルン(味方全耐性貫通+20%)",
+        sourceSlot: hyacineActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { resPen: 20 },
+      });
+    }
+  };
+
+  const syncHyacineAfterRain = () => {
+    if (!hyacineActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_hyacine_after_rain") activeBuffs.splice(i, 1);
+    }
+    if (hyacineAfterRainTurns > 0) {
+      activeBuffs.push({
+        id: "_hyacine_after_rain",
+        label: `雨上がり(味方HP+${hyacineActor.slot.eidolon >= 1 ? 80 : 30}%+600)`,
+        sourceSlot: hyacineActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          hpPct: hyacineActor.slot.eidolon >= 1 ? 80 : 30,
+          hpFlat: 600,
+        },
+      });
+    }
+  };
+
+  const castHyacineIcaSkill = () => {
+    if (!hyacineActor || !hyacineIcaSummoned) return;
+    // 空の虹が消えぬように：精霊スキル発動時、敵全体被ダメ+18%(S5:36%) 2T
+    if (hyacineActor.lc.id === "may_rainbows_stay_in_the_sky") {
+      const s = Math.max(1, Math.min(5, hyacineActor.slot.superimpose));
+      const vulnVal = 18 + ((36 - 18) * (s - 1)) / 4;
+      applyDynamicBuffs(hyacineActor.slotIndex, [
+        {
+          id: "lc_rainbow_vuln",
+          label: `空の虹(敵被ダメ+${vulnVal}%)`,
+          target: "enemy",
+          durationTurns: 2,
+          mods: { vuln: vulnVal },
+        },
+      ]);
+    }
+    if (hyacineHealPool > 0) {
+      // 黒雲退散！：累計治癒量の20%分を基礎値として敵全体に風属性精霊ダメージ
+      const eff = getEffectiveModsAndStats(hyacineActor, activeBuffs);
+      const basePoolDmg = hyacineHealPool * 0.2;
+      const dmgBonus = eff.dmgBonus + (eff.effMods.categoryDmgBonus?.memo ?? 0);
+      const cr = Math.min(100, eff.cr) / 100;
+      const cd = eff.cd / 100;
+      const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
+      const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
+      const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
+      const toughMult = enemyBroken ? 1.0 : 0.9;
+      const e1EnMult =
+        evernightActor && evernightActor.slot.eidolon >= 1
+          ? settings.enemyCount >= 4
+            ? 1.2
+            : settings.enemyCount === 3
+              ? 1.25
+              : settings.enemyCount === 2
+                ? 1.3
+                : 1.5
+          : 1.0;
+      const icaDmg =
+        basePoolDmg *
+        (1 + dmgBonus / 100) *
+        (1 + cr * cd) *
+        defMult *
+        resMult *
+        vulnMult *
+        toughMult *
+        Math.max(1, settings.enemyCount) *
+        e1EnMult;
+      addDamage(hyacineActor, "memo", icaDmg, "黒雲退散！(累計治癒20%)", true, eff.buffCount);
+      if ((eff.effMods.trueDmgMult ?? 0) > 0) {
+        addDamage(hyacineActor, "trueDmg", icaDmg * ((eff.effMods.trueDmgMult ?? 0) / 100), "黒雲退散(確定)", false, eff.buffCount);
+      }
+      applyToughness(hyacineActor, 10);
+      // 累計治癒量クリア：50%(E6:12%)
+      hyacineHealPool *= hyacineActor.slot.eidolon >= 6 ? 0.88 : 0.5;
+    }
+    // 空の虹が消えぬように：精霊攻撃後、消費HP合計の250%(S5:500%)分の風属性付加ダメ
+    if (hyacineActor.lc.id === "may_rainbows_stay_in_the_sky" && rainbowLcHpConsumed[hyacineActor.slotIndex] > 0) {
+      const s = Math.max(1, Math.min(5, hyacineActor.slot.superimpose));
+      const multRatio = 2.5 + ((5.0 - 2.5) * (s - 1)) / 4;
+      const consumed = rainbowLcHpConsumed[hyacineActor.slotIndex];
+      rainbowLcHpConsumed[hyacineActor.slotIndex] = 0;
+      const eff = getEffectiveModsAndStats(hyacineActor, activeBuffs);
+      const cr = Math.min(100, eff.cr) / 100;
+      const cd = eff.cd / 100;
+      const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
+      const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
+      const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
+      const addDmg =
+        consumed * multRatio * (1 + eff.dmgBonus / 100) * (1 + cr * cd) * defMult * resMult * vulnMult * (enemyBroken ? 1.0 : 0.9);
+      addDamage(hyacineActor, "additional", addDmg, "空の虹(HP消費付加)", false, eff.buffCount);
+    }
+    if (cyreneActor) addCyreneMemory(1, hyacineActor.slotIndex);
+    if (evernightActor) {
+      gainEp(evernightActor, 5, false);
+      addEvernightMemoria(1);
+    }
+  };
+
+  if (hyacineActor) {
+    // A6「凪いだ暴風」：速度200超で最大HP+20%＆超過1毎治癒量+1%(最大200)＆E4超過1毎CD+2%
+    if (hyacineActor.stats.spd > 200) {
+      const over = Math.min(200, hyacineActor.stats.spd - 200);
+      hyacineA6HealBonus = over;
+      activeBuffs.push({
+        id: "_hyacine_a6",
+        label: `凪いだ暴風(HP+20%/治癒+${over.toFixed(0)}%)`,
+        sourceSlot: hyacineActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          hpPct: 20,
+          cd: hyacineActor.slot.eidolon >= 4 ? over * 2 : 0,
+        },
+      });
+    }
+    // 秘技「お日様ぽかぽか」：開幕全体治癒(HP30%+600 × 味方人数)＆味方最大HP+20%(2T)
+    applyDynamicBuffs(hyacineActor.slotIndex, [
+      { id: "hyacine_tech_hp", label: "お日様ぽかぽか(味方HP+20%)", target: "team", durationTurns: 2, mods: { hpPct: 20 } },
+    ]);
+    addHyacineHeal((hyacineActor.stats.hp * 0.3 + 600) * actors.length);
+  }
+
+  // === #31 アナイクス 動的状態（敵弱点数最大7・本質暴露5個以上与ダメ+30%＆SP0スキル2連発・A2 EP+30・A4知恵人数分岐・A6弱点数×4%防御無視・生命、焼滅すべし） ===
+  const anaxaActor = actors.find((a) => a.char.id === "anaxa");
+  const eruditionCount = actors.filter((a) => a.char.path === "erudition").length;
+  // 初期弱点：通常の敵は3属性程度を想定＋アナイクス秘技で+1(E2でさらに+1)
+  let anaxaWeaknessCount = anaxaActor ? Math.min(7, 3 + 1 + (anaxaActor.slot.eidolon >= 2 ? 1 : 0)) : 0;
+  let anaxaHasImplanted = Boolean(anaxaActor); // 秘技で開幕1つ付与
+  let anaxaE1FirstSkillUsed = false;
+  let inAnaxaExtraSkill = false;
+
+  const syncAnaxaWeaknessBuffs = () => {
+    if (!anaxaActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_anaxa_weakness_mods") activeBuffs.splice(i, 1);
+    }
+    const exposed = anaxaWeaknessCount >= 5;
+    const defIg = Math.min(7, anaxaWeaknessCount) * 4;
+    const lcDmg =
+      anaxaActor.lc.id === "life_should_be_cast_to_flames" && anaxaHasImplanted
+        ? 60 + ((100 - 60) * (Math.max(1, Math.min(5, anaxaActor.slot.superimpose)) - 1)) / 4
+        : 0;
+    activeBuffs.push({
+      id: "_anaxa_weakness_mods",
+      label: `定性の変遷(弱点${anaxaWeaknessCount}個/防御無視${defIg}%)`,
+      sourceSlot: anaxaActor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: {
+        defIgnore: defIg,
+        dmgBonus: (exposed ? 30 : 0) + lcDmg,
+      },
+    });
+  };
+
+  if (anaxaActor) {
+    // A4「必要な空白」：知恵1名で自身CD+140%、2名以上で味方与ダメ+50%（E6で両方同時発動）
+    const wantSoloCd = eruditionCount === 1 || anaxaActor.slot.eidolon >= 6;
+    const wantTeamDmg = eruditionCount >= 2 || anaxaActor.slot.eidolon >= 6;
+    if (wantSoloCd) {
+      activeBuffs.push({
+        id: "_anaxa_a4_cd",
+        label: "必要な空白(CD+140%)",
+        sourceSlot: anaxaActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cd: 140 },
+      });
+    }
+    if (wantTeamDmg) {
+      activeBuffs.push({
+        id: "_anaxa_a4_team_dmg",
+        label: "必要な空白(味方与ダメ+50%)",
+        sourceSlot: anaxaActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { dmgBonus: 50 },
+      });
+    }
+    syncAnaxaWeaknessBuffs();
+  }
+
+  // === #32 キャストリス 動的状態（新蕾34,000制・キュレネ詩最大200%・死竜召喚→ブレス連打＆A6与ダメ+30%×6→自爆バウンド・永訣よ美しくあれ） ===
+  const castoriceActor = actors.find((a) => a.char.id === "castorice");
+  const CASTORICE_BUD_MAX = 34000; // Lv80×4名基準の新蕾上限
+  let castoriceBud = 0; // 実数値（34000で100%）
+  let castoriceE2NextSkillBud = false;
+  let farewellLcAdvReady = Boolean(castoriceActor && castoriceActor.lc.id === "make_farewells_more_beautiful");
+
+  const getCastoriceE1Mult = (): number => {
+    if (!castoriceActor || castoriceActor.slot.eidolon < 1) return 1.0;
+    const progress = currentAv / Math.max(1, settings.totalAv);
+    return progress >= 0.5 ? 1.4 : progress >= 0.2 ? 1.2 : 1.0;
+  };
+
+  const applyCastoriceHpLossReaction = (hpLostTotal: number) => {
+    if (!castoriceActor || hpLostTotal <= 0) return;
+    const capRatio = cyreneActor && cyreneGiftedSlots.has(castoriceActor.slotIndex) ? 2.0 : 1.0;
+    castoriceBud = Math.min(CASTORICE_BUD_MAX * capRatio, castoriceBud + hpLostTotal);
+    castoriceActor.specialStacks = Math.floor((castoriceBud / CASTORICE_BUD_MAX) * 100);
+    // 天賦：味方HP減少時、キャストリス＆死竜与ダメ+20%(3T、最大3層=+60%)
+    applyDynamicBuffs(castoriceActor.slotIndex, [
+      {
+        id: "castorice_talent_dmg",
+        label: "手のひらを伝う衰亡(与ダメ+20%)",
+        target: "self",
+        durationTurns: 3,
+        maxStacks: 3,
+        mods: { dmgBonus: 20 },
+      },
+    ]);
+  };
+
+  const applyFarewellLcFlower = (wielder: ActorRuntime) => {
+    if (wielder.lc.id !== "make_farewells_more_beautiful") return;
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const defVal = 30 + ((50 - 30) * (s - 1)) / 4;
+    applyDynamicBuffs(wielder.slotIndex, [
+      {
+        id: `lc_farewell_def_${wielder.slotIndex}`,
+        label: `冥花(防御無視${defVal}%)`,
+        target: "self",
+        durationTurns: 2,
+        mods: { defIgnore: defVal },
+      },
+    ]);
+  };
+
+  const triggerCastoriceDragonCycle = (startHpRatio: number, overflowBudPct: number) => {
+    if (!castoriceActor) return;
+    // 境界「遺世の冥域」（敵全属性耐性-20%）＆召喚時味方与ダメ+10%(3T)
+    activeBuffs.push({
+      id: "_castorice_domain_res",
+      label: "遺世の冥域(敵全耐性-20%)",
+      sourceSlot: castoriceActor.slotIndex,
+      target: "enemy",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: { resPen: 20 },
+    });
+    applyDynamicBuffs(castoriceActor.slotIndex, [
+      { id: "castorice_summon_dmg", label: "静寂を揺るがす怒哮(味方与ダメ+10%)", target: "team", durationTurns: 3, mods: { dmgBonus: 10 } },
+    ]);
+    applyFarewellLcFlower(castoriceActor);
+
+    // ブレス連打（HP25%消費毎：HP100%→4回、秘技HP50%→2回、E2熾意+2回）
+    const baseBreaths = Math.max(1, Math.round(startHpRatio / 0.25));
+    const totalBreaths = baseBreaths + (castoriceActor.slot.eidolon >= 2 ? 2 : 0);
+    const e1Mult = getCastoriceE1Mult();
+    const e1EnMult =
+      evernightActor && evernightActor.slot.eidolon >= 1
+        ? settings.enemyCount >= 4
+          ? 1.2
+          : settings.enemyCount === 3
+            ? 1.25
+            : settings.enemyCount === 2
+              ? 1.3
+              : 1.5
+        : 1.0;
+
+    for (let b = 0; b < totalBreaths; b++) {
+      const breathBase = b === 0 ? 0.24 : b === 1 ? 0.28 : 0.34;
+      // A6「寸陰留まる西風」：ブレス発動毎に与ダメ+30%（最大6層=+180%、ターン中継続）
+      const a6Dmg = Math.min(6, b + 1) * 30;
+      const bRes = calcSkillDamage({
+        actor: castoriceActor,
+        spec: {
+          label: `晦冥焼き払う息吹(${b + 1}発目)`,
+          category: "memo",
+          scaleStat: "hp",
+          multiplier: breathBase * e1Mult * e1EnMult,
+          aoe: true,
+          toughness: 10,
+          epGain: 0,
+          spDelta: 0,
+          extraDmgPct: a6Dmg,
+        },
+        settings,
+        enemyBroken,
+        activeBuffs,
+      });
+      addDamage(castoriceActor, "memo", bRes.mainDmg, `晦冥焼き払う息吹(${b + 1}発目)`, b === 0, bRes.buffCount);
+      if (bRes.trueDmg > 0) addDamage(castoriceActor, "trueDmg", bRes.trueDmg, "死竜ブレス(確定)", false, bRes.buffCount);
+      applyToughness(castoriceActor, 10);
+    }
+
+    // 自爆「幽墟奪略の晦翼」：ランダム単体HP40% × 6回(E6:9回) ＋ キュレネ詩超過新蕾倍率加算
+    const explodeHits = castoriceActor.slot.eidolon >= 6 ? 9 : 6;
+    const cyrenePerPct = settings.enemyCount <= 2 ? 0.0072 : 0.0024;
+    const explodePerHit = 0.4 + overflowBudPct * cyrenePerPct;
+    const explodeMult = (explodePerHit * explodeHits) / Math.max(1, settings.enemyCount);
+    const eRes = calcSkillDamage({
+      actor: castoriceActor,
+      spec: {
+        label: `幽墟奪略の晦翼(${explodeHits}hit)`,
+        category: "memo",
+        scaleStat: "hp",
+        multiplier: explodeMult * e1Mult * e1EnMult,
+        aoe: true,
+        toughness: 20,
+        epGain: 0,
+        spDelta: 0,
+        extraDmgPct: Math.min(6, totalBreaths) * 30,
+      },
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(castoriceActor, "memo", eRes.mainDmg, `幽墟奪略の晦翼(${explodeHits}hit)`, true, eRes.buffCount);
+    if (eRes.trueDmg > 0) addDamage(castoriceActor, "trueDmg", eRes.trueDmg, "死竜自爆(確定)", false, eRes.buffCount);
+    applyToughness(castoriceActor, 20);
+
+    // 自爆時の味方全体治癒(HP6%+800) → ヒアンシー累計治癒量にも連動
+    if (hyacineActor) {
+      addHyacineHeal((castoriceActor.stats.hp * 0.06 + 800) * actors.length);
+    }
+    if (cyreneActor) addCyreneMemory(1, castoriceActor.slotIndex);
+    if (evernightActor) {
+      gainEp(evernightActor, 5, false);
+      addEvernightMemoria(1);
+    }
+
+    // 死竜退場＆境界解除
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_castorice_domain_res") activeBuffs.splice(i, 1);
+    }
+    // 永訣よ美しくあれ：精霊退場時、装備者の行動順12%(S5:24%)前進
+    if (castoriceActor.lc.id === "make_farewells_more_beautiful" && farewellLcAdvReady) {
+      farewellLcAdvReady = false;
+      const s = Math.max(1, Math.min(5, castoriceActor.slot.superimpose));
+      const adv = 0.12 + ((0.24 - 0.12) * (s - 1)) / 4;
+      const bAv = 10000 / castoriceActor.stats.spd;
+      castoriceActor.nextAv = Math.max(currentAv, castoriceActor.nextAv - bAv * adv);
+    }
+  };
+
+  // === #33 モーディス 動的状態（A6 HP4000超過CR変換・チャージ最大200→100血の報復(HP×1.5倍＆即行動)→150(E6:100)神を殺め神となる・前途燃やす血の如き炎） ===
+  const mydeiActor = actors.find((a) => a.char.id === "mydei");
+  let mydeiVendetta = Boolean(mydeiActor && mydeiActor.slot.eidolon >= 6); // E6は開幕即「血の報復」
+  let mydeiCharge = mydeiActor ? 50 : 0; // 秘技開幕チャージ+50
+  let mydeiA6HitChargeMult = 1.0;
+  let inMydeiGodslayer = false;
+
+  const syncMydeiVendettaBuffs = () => {
+    if (!mydeiActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_mydei_vendetta") activeBuffs.splice(i, 1);
+    }
+    if (mydeiVendetta) {
+      // 「血の報復」：最大HPが現在の最大HPの50%分アップ（hpFlatとして現在最大HP×50%を加算）
+      activeBuffs.push({
+        id: "_mydei_vendetta",
+        label: "血の報復(最大HP×1.5倍)",
+        sourceSlot: mydeiActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          hpFlat: mydeiActor.stats.hp * 0.5,
+          defIgnore: mydeiActor.slot.eidolon >= 2 ? 15 : 0,
+          cd: mydeiActor.slot.eidolon >= 4 ? 30 : 0,
+        },
+      });
+    }
+  };
+
+  const addMydeiCharge = (amount: number) => {
+    if (!mydeiActor || amount <= 0 || inMydeiGodslayer) return;
+    mydeiCharge = Math.min(200, mydeiCharge + amount);
+    if (!mydeiVendetta && mydeiCharge >= 100) {
+      mydeiCharge -= 100;
+      mydeiVendetta = true;
+      syncMydeiVendettaBuffs();
+      mydeiActor.nextAv = currentAv; // 行動順100%前進
+    }
+    const godNeed = mydeiActor.slot.eidolon >= 6 ? 100 : 150;
+    if (mydeiVendetta && mydeiCharge >= godNeed) {
+      mydeiCharge -= godNeed;
+      inMydeiGodslayer = true;
+      const isE1 = mydeiActor.slot.eidolon >= 1;
+      executeSkill(
+        mydeiActor,
+        {
+          label: "神を殺め神となる",
+          category: "enhancedSkill",
+          scaleStat: "hp",
+          multiplier: isE1 ? 3.1 : 2.8,
+          aoe: isE1,
+          blastRatio: isE1 ? undefined : 0.6,
+          toughness: 30,
+          epGain: 10,
+          spDelta: 0,
+        },
+        true,
+      );
+      inMydeiGodslayer = false;
+    }
+  };
+
+  if (mydeiActor) {
+    // A6「血染めの衣」：開幕HP4000超過100毎 CR+1.2%(最大+48%)＆被弾チャージ+2.5%(最大+100%)
+    if (mydeiActor.stats.hp > 4000) {
+      const overSteps = Math.min(40, Math.floor((mydeiActor.stats.hp - 4000) / 100));
+      const a6Cr = overSteps * 1.2;
+      mydeiA6HitChargeMult = 1 + overSteps * 0.025;
+      if (a6Cr > 0) {
+        activeBuffs.push({
+          id: "_mydei_a6_cr",
+          label: `血染めの衣(CR+${a6Cr.toFixed(1)}%)`,
+          sourceSlot: mydeiActor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { cr: a6Cr },
+        });
+      }
+    }
+    syncMydeiVendettaBuffs();
+  }
+
+  // === #34 トリビー 動的状態（神の啓示3T・必殺結界2T・A2与ダメ+72%×3・A4味方HP合計9%・A6開幕EP30＆敵数×1.5EP・各味方1回追撃・もしも時が花だったら） ===
+  const tribbieActor = actors.find((a) => a.char.id === "tribbie");
+  let tribbieNuminosityTurns = 0; // 神の啓示(3T)
+  let tribbieZoneTurns = 0; // 結界(2T)
+  const tribbieAllyFuaUsed = actors.map(() => false);
+  let inTribbieFua = false;
+
+  const applyTimeFlowerLc = (wielder: ActorRuntime, isFromFua: boolean) => {
+    if (wielder.lc.id !== "if_time_were_a_flower") return;
+    if (isFromFua) gainEp(wielder, 12, false);
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const cdVal = 48 + ((96 - 48) * (s - 1)) / 4;
+    applyDynamicBuffs(wielder.slotIndex, [
+      {
+        id: "lc_time_flower_cd",
+        label: `啓示(味方CD+${cdVal}%)`,
+        target: "team",
+        durationTurns: 2,
+        mods: { cd: cdVal },
+      },
+    ]);
+  };
+
+  const syncTribbieBuffs = () => {
+    if (!tribbieActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (
+        activeBuffs[i].id === "_tribbie_numinosity" ||
+        activeBuffs[i].id === "_tribbie_zone_enemy" ||
+        activeBuffs[i].id === "_tribbie_zone_team" ||
+        activeBuffs[i].id === "_tribbie_a4_hp"
+      ) {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (tribbieNuminosityTurns > 0) {
+      activeBuffs.push({
+        id: "_tribbie_numinosity",
+        label: "神の啓示(味方全耐性貫通+24%)",
+        sourceSlot: tribbieActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          resPen: 24,
+          defIgnore: tribbieActor.slot.eidolon >= 4 ? 18 : 0,
+        },
+      });
+    }
+    if (tribbieZoneTurns > 0) {
+      activeBuffs.push({
+        id: "_tribbie_zone_enemy",
+        label: "トリビー結界(敵被ダメ+30%)",
+        sourceSlot: tribbieActor.slotIndex,
+        target: "enemy",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { vuln: 30 },
+      });
+      if (tribbieActor.slot.eidolon >= 1) {
+        activeBuffs.push({
+          id: "_tribbie_zone_team",
+          label: "E1結界(味方確定ダメ+24%)",
+          sourceSlot: tribbieActor.slotIndex,
+          target: "team",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { trueDmgMult: 24 },
+        });
+      }
+      // A4「羽の生えたガラス玉！」：結界中、トリビーの最大HPが味方全体の最大HP合計値の9%分アップ
+      const totalPartyHp = actors.reduce((acc, a) => acc + a.stats.hp, 0);
+      activeBuffs.push({
+        id: "_tribbie_a4_hp",
+        label: `羽の生えたガラス玉(HP+${(totalPartyHp * 0.09).toFixed(0)})`,
+        sourceSlot: tribbieActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { hpFlat: totalPartyHp * 0.09 },
+      });
+    }
+  };
+
+  const castTribbieTalentFua = () => {
+    if (!tribbieActor || inTribbieFua) return;
+    inTribbieFua = true;
+    executeSkill(
+      tribbieActor,
+      {
+        label: "どたばたトリビー(追撃)",
+        category: "fua",
+        scaleStat: "hp",
+        multiplier: 0.18,
+        aoe: true,
+        toughness: 10,
+        epGain: 5,
+        spDelta: 0,
+        extraDmgPct: tribbieActor.slot.eidolon >= 6 ? 729 : 0,
+      },
+      true,
+    );
+    // A2「壁の外の子羊…」：天賦追撃後、トリビー与ダメ+72%(3T、最大3層=+216%)
+    applyDynamicBuffs(tribbieActor.slotIndex, [
+      {
+        id: "tribbie_a2_dmg",
+        label: "壁の外の子羊(与ダメ+72%)",
+        target: "self",
+        durationTurns: 3,
+        maxStacks: 3,
+        mods: { dmgBonus: 72 },
+      },
+    ]);
+    inTribbieFua = false;
+  };
+
+  // もしも時が花だったら：開幕2T「啓示」付与（開幕EP+21はepOnStartで処理済）
+  for (const a of actors) {
+    if (a.lc.id === "if_time_were_a_flower") {
+      applyTimeFlowerLc(a, false);
+    }
+  }
+  if (tribbieActor) {
+    // A6：開幕EP+30、秘技：開幕3T「神の啓示」
+    tribbieActor.ep = Math.min(tribbieActor.maxEp, tribbieActor.ep + 30);
+    tribbieNuminosityTurns = 3;
+    syncTribbieBuffs();
+  }
+
+  // === #35 アグライア 動的状態（ラフトラ速度累積最大6/E4:7層・至高の姿100AVカウントダウン・A2実速度→ATK変換・天賦30%付加・E1/E2/E6・光陰を織り黄金と成す） ===
+  const aglaeaActor = actors.find((a) => a.char.id === "aglaea");
+  let aglaeaGarmentActive = Boolean(aglaeaActor); // 秘技で開幕召喚
+  let aglaeaSupreme = false;
+  let aglaeaCountdownAv = Infinity; // 至高の姿カウントダウン(速度100=100AV)
+  let aglaeaSpdStacks = 0; // ラフトラ速度層数（最大6 / E4:7）
+  let aglaeaE2Stacks = 0; // E2防御無視14%×最大3層（他味方スキルでリセット）
+  let aglaeaGarmentAv = aglaeaActor ? 10000 / Math.max(30, aglaeaActor.stats.spd * 0.35) : Infinity;
+  const goldLcBrocadeStacks = actors.map(() => 0);
+
+  const getAglaeaEffectiveSpds = (): { agSpd: number; gmSpd: number } => {
+    if (!aglaeaActor) return { agSpd: 100, gmSpd: 35 };
+    const baseSpd =
+      aglaeaActor.char.base.spd +
+      (aglaeaActor.lc.id === "time_woven_into_gold"
+        ? 12 + (8 * (Math.max(1, Math.min(5, aglaeaActor.slot.superimpose)) - 1)) / 4
+        : 0);
+    const agSpd = aglaeaActor.stats.spd + (aglaeaSupreme ? baseSpd * (aglaeaSpdStacks * 0.15) : 0);
+    const gmSpd = aglaeaActor.stats.spd * 0.35 + aglaeaSpdStacks * 55;
+    return { agSpd, gmSpd };
+  };
+
+  const syncAglaeaBuffs = () => {
+    if (!aglaeaActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_aglaea_supreme" || activeBuffs[i].id === "_aglaea_e2_def") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (aglaeaSupreme) {
+      const { agSpd, gmSpd } = getAglaeaEffectiveSpds();
+      const a2Atk = agSpd * 7.2 + gmSpd * 3.6;
+      let e6JoinDmg = 0;
+      if (aglaeaActor.slot.eidolon >= 6) {
+        e6JoinDmg += agSpd > 320 ? 60 : agSpd > 240 ? 30 : agSpd > 160 ? 10 : 0;
+        e6JoinDmg += gmSpd > 320 ? 60 : gmSpd > 240 ? 30 : gmSpd > 160 ? 10 : 0;
+      }
+      activeBuffs.push({
+        id: "_aglaea_supreme",
+        label: `至高の姿(ATK+${a2Atk.toFixed(0)}/速度+${aglaeaSpdStacks * 15}%)`,
+        sourceSlot: aglaeaActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          atkFlat: a2Atk,
+          spdPct: aglaeaSpdStacks * 15,
+          resPen: aglaeaActor.slot.eidolon >= 6 ? 20 : 0,
+          categoryDmgBonus: e6JoinDmg > 0 ? { enhancedBasic: e6JoinDmg } : undefined,
+        },
+      });
+    }
+    if (aglaeaActor.slot.eidolon >= 2 && aglaeaE2Stacks > 0) {
+      activeBuffs.push({
+        id: "_aglaea_e2_def",
+        label: `E2(防御無視${aglaeaE2Stacks * 14}%)`,
+        sourceSlot: aglaeaActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { defIgnore: aglaeaE2Stacks * 14 },
+      });
+    }
+  };
+
+  const addGoldLcBrocade = (wielder: ActorRuntime) => {
+    if (wielder.lc.id !== "time_woven_into_gold") return;
+    if (goldLcBrocadeStacks[wielder.slotIndex] < 6) {
+      goldLcBrocadeStacks[wielder.slotIndex] += 1;
+    }
+    const stacks = goldLcBrocadeStacks[wielder.slotIndex];
+    const s = Math.max(1, Math.min(5, wielder.slot.superimpose));
+    const perStack = 9 + ((15 - 9) * (s - 1)) / 4;
+    const bid = `_lc_gold_brocade_${wielder.slotIndex}`;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === bid) activeBuffs.splice(i, 1);
+    }
+    const basicDmg = stacks >= 6 ? perStack * 6 : 0;
+    activeBuffs.push({
+      id: bid,
+      label: `錦を織って${stacks}層(CD+${(perStack * stacks).toFixed(0)}%)`,
+      sourceSlot: wielder.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: {
+        cd: perStack * stacks,
+        categoryDmgBonus: basicDmg > 0 ? { basic: basicDmg, enhancedBasic: basicDmg } : undefined,
+      },
+    });
+  };
+
+  // === #36 マダム・ヘルタ 動的状態（解読最大42層・回答最大99層・A2味方攻撃EP+3/体・A4知恵2名CD+80%・必殺3T ATK+80%・触れてはならぬ領域へ） ===
+  const theHertaActor = actors.find((a) => a.char.id === "the_herta");
+  let hertaInterpretation = theHertaActor ? 26 : 0; // 開幕25+1層
+  let hertaAnswer = theHertaActor ? 26 : 0; // A6「回答」最大99層
+
+  const addHertaInterpretation = (n: number) => {
+    if (!theHertaActor || n <= 0) return;
+    hertaInterpretation = Math.min(42, hertaInterpretation + n);
+    hertaAnswer = Math.min(99, hertaAnswer + n);
+  };
+
+  if (theHertaActor) {
+    // 秘技「面白いの見せてよ」：開幕ATK+60%(2T)
+    applyDynamicBuffs(theHertaActor.slotIndex, [
+      { id: "the_herta_tech_atk", label: "秘技(ATK+60%)", target: "self", durationTurns: 2, mods: { atkPct: 60 } },
+    ]);
+    // A4「境界からの便り」：知恵2名以上で味方全体CD+80%
+    if (eruditionCount >= 2) {
+      activeBuffs.push({
+        id: "_the_herta_a4_cd",
+        label: "境界からの便り(味方CD+80%)",
+        sourceSlot: theHertaActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cd: 80 },
+      });
+    }
+    // E2：開幕に追加で第六感+1層
+    if (theHertaActor.slot.eidolon >= 2) {
+      theHertaActor.enhancedCharges = Math.min(4, theHertaActor.enhancedCharges + 1);
+    }
+    // E4：パーティ内の知恵キャラのみ速度+12%
+    if (theHertaActor.slot.eidolon >= 4) {
+      for (const a of actors) {
+        if (a.char.path !== "erudition") continue;
+        activeBuffs.push({
+          id: `_the_herta_e4_spd_${a.slotIndex}`,
+          label: "E4知恵(速度+12%)",
+          sourceSlot: a.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { spdPct: 12 },
+        });
+      }
+    }
+  }
 
   const getRound = (av: number) => (av <= 150 ? 0 : Math.ceil((av - 150) / 100));
 
@@ -492,6 +3136,16 @@ export function runSimulation(input: RunSimInput): SimResult {
     actor.totalDamage += dmg;
     actor.roundDamages[rd] = (actor.roundDamages[rd] ?? 0) + dmg;
     actor.breakdown[cat] = (actor.breakdown[cat] ?? 0) + dmg;
+    // サフェル：味方が与えた確定ダメージ以外のダメージを動的記録（お得意様12%＋他敵8%の敵数加重平均 × A2 × E1）
+    if (cipherActor && cat !== "trueDmg") {
+      const n = Math.max(1, settings.enemyCount);
+      const baseRate = (0.12 + 0.08 * (n - 1)) / n;
+      const e6Extra =
+        actor.char.id === "cipher" && cipherActor.slot.eidolon >= 6 && label === "親切なドロス人(追撃)"
+          ? 0.16
+          : 0;
+      cipherRecordedDmg += dmg * (baseRate + e6Extra) * getCipherRecordMult();
+    }
     if (recordTimeline) {
       timeline.push({
         av: Number(currentAv.toFixed(1)),
@@ -520,20 +3174,48 @@ export function runSimulation(input: RunSimInput): SimResult {
       breakCount += 1;
       const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
       const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
-      const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
+      const breakVulnMult = 1 + ((eff.effMods.vuln ?? 0) + (eff.effMods.breakVuln ?? 0)) / 100;
       const breakDmgMult = 1 + (eff.effMods.breakDmgBonus ?? 0) / 100;
-      const elemMult = ELEMENT_BREAK_MULT[actor.char.element];
-      const maxToughMult = 0.5 + settings.enemyToughness / 120;
-      const breakDmg =
-        BREAK_BASE_DMG_LV80 *
-        elemMult *
-        maxToughMult *
-        (1 + eff.be / 100) *
-        breakDmgMult *
-        defMult *
-        resMult *
-        vulnMult;
-      addDamage(actor, "break", breakDmg, "弱点撃破", true, eff.buffCount);
+      let breakDmg = 0;
+      if (hasRevBreakLeader) {
+        // 逆撃破(靭性破壊)公式：1600 × (1+逆撃破倍率アップ) × (0.5+最大靭性/40) × (1+BE) × (1+弱点撃破ダメ) × (1+基礎遡時+基礎逆撃破) × (1+遡時+逆撃破) × (1+終階増幅) × 会心 × 防御 × 被ダメ(全+遡時+撃破) × 耐性
+        const revMult = 1 + (eff.effMods.revBreakToughMultBonus ?? 0) / 100;
+        const maxToughFactor = 0.5 + settings.enemyToughness / 40;
+        const baseFinalMult =
+          1 + ((eff.effMods.baseRetroDmg ?? 0) + (eff.effMods.baseRevBreakDmg ?? 0)) / 100;
+        const finalDmgMult =
+          1 + ((eff.effMods.retroDmg ?? 0) + (eff.effMods.revBreakDmg ?? 0)) / 100;
+        const ampMult = 1 + (eff.effMods.finalAmp ?? 0) / 100;
+        const critMult = 1 + (Math.min(100, eff.cr) / 100) * (eff.cd / 100);
+        const revVulnMult =
+          1 + ((eff.effMods.vuln ?? 0) + (eff.effMods.retroVuln ?? 0) + (eff.effMods.breakVuln ?? 0)) / 100;
+        breakDmg =
+          1600 *
+          revMult *
+          maxToughFactor *
+          (1 + eff.be / 100) *
+          breakDmgMult *
+          baseFinalMult *
+          finalDmgMult *
+          ampMult *
+          critMult *
+          defMult *
+          resMult *
+          revVulnMult;
+      } else {
+        const elemMult = ELEMENT_BREAK_MULT[actor.char.element];
+        const maxToughMult = 0.5 + settings.enemyToughness / 120;
+        breakDmg =
+          BREAK_BASE_DMG_LV80 *
+          elemMult *
+          maxToughMult *
+          (1 + eff.be / 100) *
+          breakDmgMult *
+          defMult *
+          resMult *
+          breakVulnMult;
+      }
+      addDamage(actor, "break", breakDmg, hasRevBreakLeader ? "逆撃破(靭性破壊)" : "弱点撃破", true, eff.buffCount);
 
       // スタレWiki準拠：基本遅延25% ＋ 属性別追加遅延（量子もつれ20%×(1+BE) / 虚数禁錮30%×(1+BE) / 氷凍結50%）
       const enemyBaseAv = 10000 / Math.max(50, settings.enemySpd);
@@ -550,20 +3232,436 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
   };
 
-  const gainEp = (actor: ActorRuntime, amount: number, flat = false) => {
+  const gainEp = (
+    actor: ActorRuntime,
+    amount: number,
+    flat = false,
+    fromFeiyinReward = false,
+    fromFeiyinOverflow = false,
+  ) => {
     if (amount <= 0) return;
     if (actor.char.specialUltStacks) return;
     const mult = flat ? 1 : actor.stats.err / 100;
-    actor.ep = Math.min(actor.maxEp, actor.ep + amount * mult);
+    const gained = amount * mult;
+    if (actor.char.id === "feiyin") {
+      const space = Math.max(0, actor.maxEp - actor.ep);
+      const toMain = Math.min(space, gained);
+      const toOverflow = Math.max(0, gained - toMain);
+      actor.ep += toMain;
+      if (!fromFeiyinOverflow && toOverflow > 0) {
+        feiyinOverflowEp = Math.min(60, feiyinOverflowEp + toOverflow);
+      }
+      // 天賦：EP獲得時、同量の「爆笑の褒美」を獲得（超過返還や褒美経由EPは非誘発）
+      if (!fromFeiyinReward && !fromFeiyinOverflow) {
+        addFeiyinReward(gained, false);
+      }
+      // 累計EP獲得240ごとに「キツネ先生」追加攻撃発動（1回の加算上限240）
+      feiyinEpAccum += Math.min(240, gained);
+      if (feiyinEpAccum >= 240 && !inFeiyinKitsune) {
+        inFeiyinKitsune = true;
+        while (feiyinEpAccum >= 240) {
+          feiyinEpAccum -= 240;
+          // A4「裁きを下す」：敵に被ダメ+12%(3T)
+          applyDynamicBuffs(actor.slotIndex, [
+            {
+              id: "feiyin_a4_vuln",
+              label: "裁きを下す(敵被ダメ+12%)",
+              target: "enemy",
+              durationTurns: 3,
+              mods: { vuln: 12 },
+            },
+          ]);
+          // 敵全体に攻撃力100%物理ダメージ
+          const kitsuneAtkSpec: CharacterSkillSpec = {
+            label: "キツネ先生(追撃)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 1.0,
+            aoe: true,
+            toughness: 10,
+            epGain: 0,
+            spDelta: 0,
+          };
+          const kAtk = calcSkillDamage({
+            actor,
+            spec: kitsuneAtkSpec,
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(actor, "fua", kAtk.mainDmg, kitsuneAtkSpec.label, true, kAtk.buffCount);
+          if (kAtk.trueDmg > 0) addDamage(actor, "trueDmg", kAtk.trueDmg, "キツネ先生(確定)", false, kAtk.buffCount);
+          // 褒美所持時：敵全体に25%物理愉悦ダメージ
+          const curReward = laughRewards[actor.slotIndex] ?? 0;
+          if (curReward > 0) {
+            const kElatSpec: CharacterSkillSpec = {
+              label: "キツネ先生(愉悦)",
+              category: "elation",
+              scaleStat: "elation",
+              multiplier: 0.25,
+              aoe: true,
+              toughness: 0,
+              epGain: 0,
+              spDelta: 0,
+            };
+            const kElat = calcSkillDamage({
+              actor,
+              spec: kElatSpec,
+              settings,
+              enemyBroken,
+              activeBuffs,
+              laughCount: curReward,
+            });
+            addDamage(actor, "elation", kElat.mainDmg, kElatSpec.label, false, kElat.buffCount);
+          }
+          // 緋英のEPを10回復
+          actor.ep = Math.min(actor.maxEp, actor.ep + 10);
+          addFeiyinReward(10, false);
+          // E1：キツネ先生攻撃後に愉悦スキルを1回追加発動
+          if (actor.slot.eidolon >= 1) {
+            applyBloomingSeasonVuln(actor);
+            const e1ElatSpec: CharacterSkillSpec = {
+              label: "薄紅・不興なれば斬る(E1)",
+              category: "elation",
+              scaleStat: "elation",
+              multiplier: 1.1,
+              aoe: true,
+              toughness: 10,
+              epGain: 0,
+              spDelta: 0,
+            };
+            const e1Res = calcSkillDamage({
+              actor,
+              spec: e1ElatSpec,
+              settings,
+              enemyBroken,
+              activeBuffs,
+              laughCount: Math.max(1, laughRewards[actor.slotIndex] ?? 0),
+            });
+            addDamage(actor, "elation", e1Res.mainDmg, e1ElatSpec.label, true, e1Res.buffCount);
+            addFeiyinReward(15, true); // 愉悦スキル+5 & E1+10
+          }
+        }
+        inFeiyinKitsune = false;
+      }
+      return;
+    }
+    if (actor.char.id === "saber") {
+      const space = Math.max(0, actor.maxEp - actor.ep);
+      const toMain = Math.min(space, gained);
+      const toOver = Math.max(0, gained - toMain);
+      actor.ep += toMain;
+      if (!fromFeiyinOverflow && toOver > 0) {
+        const overCap = actor.slot.eidolon >= 6 ? 200 : 120;
+        saberOverflowEp = Math.min(overCap, saberOverflowEp + toOver);
+      }
+      checkSaberManaBurstTrigger();
+      return;
+    }
+    actor.ep = Math.min(actor.maxEp, actor.ep + gained);
   };
 
   const executeSkill = (
     actor: ActorRuntime,
-    spec: CharacterSkillSpec,
+    specInput: CharacterSkillSpec,
     isFromAllyTrigger = false,
   ) => {
+    let spec = specInput;
+    // 不死途 A6「長の狼」：不死途がフィールドにいる時、味方全体の追加攻撃の会心ダメージ+80%
+    if (fushitoActor && spec.category === "fua") {
+      spec = { ...spec, extraCd: (spec.extraCd ?? 0) + 80 };
+    }
+    if (fushitoActor && fushitoActor.slot.eidolon >= 1) {
+      syncFushitoDynamicBuffs();
+    }
+
+    // マダム・ヘルタ：強化スキル(実解読層数×8~16%＋42層時与ダメ+50%)＆必殺(200%+回答%+E6敵数別ボーナス)
+    if (actor.char.id === "the_herta") {
+      if (spec.category === "enhancedSkill") {
+        const effStacks = hertaInterpretation * (actor.slot.eidolon >= 1 ? 1.5 : 1.0);
+        const perMain = eruditionCount >= 2 ? 0.16 : 0.08;
+        const perOther = eruditionCount >= 2 ? 0.08 : 0.04;
+        const n = Math.max(1, settings.enemyCount);
+        const mainMult = 2.8 + effStacks * perMain;
+        const adjCount = Math.min(2, Math.max(0, n - 1));
+        const farCount = Math.max(0, n - 1 - adjCount);
+        const adjMult = 2.0 + effStacks * perOther;
+        const farMult = 0.4 + effStacks * perOther;
+        const aoeEquiv = (mainMult + adjCount * adjMult + farCount * farMult) / n;
+        spec = {
+          ...spec,
+          label: `大胆なアイデア(解読${hertaInterpretation}層)`,
+          multiplier: aoeEquiv,
+          aoe: true,
+          blastRatio: undefined,
+          extraDmgPct: (spec.extraDmgPct ?? 0) + (hertaInterpretation >= 42 ? 50 : 0),
+        };
+      } else if (spec.category === "ultimate") {
+        const e6Bonus =
+          actor.slot.eidolon >= 6
+            ? settings.enemyCount >= 3
+              ? 1.4
+              : settings.enemyCount === 2
+                ? 2.5
+                : 4.0
+            : 0;
+        spec = { ...spec, multiplier: 2.0 + hertaAnswer * 0.01 + e6Bonus };
+      }
+    }
+    // 前途燃やす血の如き炎（モーディス餅）：スキル/必殺時に最大HP6%(S5:8%)消費＆その回の与ダメ+60%(S5:100%)
+    if (
+      actor.lc.id === "flame_of_blood_blaze_my_path" &&
+      (spec.category === "skill" || spec.category === "enhancedSkill" || spec.category === "ultimate")
+    ) {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const hpPctCost = 6 + ((8 - 6) * (s - 1)) / 4;
+      const halfDmg = 30 + ((50 - 30) * (s - 1)) / 4;
+      const consumedHp = actor.stats.hp * (hpPctCost / 100);
+      spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + (consumedHp > 500 ? halfDmg * 2 : halfDmg) };
+      if (actor.char.id === "mydei") addMydeiCharge(hpPctCost);
+      if (castoriceActor) applyCastoriceHpLossReaction(consumedHp);
+    }
+    // モーディス「血の報復」中：通常スキルが自動で「王を殺め王となる」(110%/66%)に変化
+    if (actor.char.id === "mydei" && spec.category === "skill" && mydeiVendetta) {
+      spec = {
+        ...spec,
+        label: "王を殺め王となる",
+        category: "enhancedSkill",
+        multiplier: 1.1,
+        blastRatio: 0.6,
+      };
+    }
+    // アナイクス スキル：敵1体毎にその回のスキル与ダメ+20%
+    if (actor.char.id === "anaxa" && spec.category === "skill") {
+      spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + settings.enemyCount * 20 };
+    }
+    // セイバー：強化通常(敵数別倍率)、スキル(炉心消費満タン時+14%/E2:+21%×層数)、必殺(全体280%+バウンド10×110%＆E6風耐性貫通+20%)
+    let saberSkillWillConsumeCore = false;
+    if (actor.char.id === "saber") {
+      if (spec.category === "enhancedBasic") {
+        const extraAoe = settings.enemyCount === 1 ? 2.2 : settings.enemyCount === 2 ? 1.5 : 0;
+        spec = { ...spec, multiplier: 1.5 + extraAoe };
+      } else if (spec.category === "skill") {
+        if (canSaberSkillFillEp()) {
+          saberSkillWillConsumeCore = true;
+          const perStack = actor.slot.eidolon >= 2 ? 0.21 : 0.14;
+          spec = {
+            ...spec,
+            label: `風王鉄槌(炉心${saberCoreStacks}層)`,
+            multiplier: 1.5 + saberCoreStacks * perStack,
+          };
+        }
+      } else if (spec.category === "ultimate") {
+        const baseUltMult = 2.8 + 11.0 / Math.max(1, settings.enemyCount);
+        spec = {
+          ...spec,
+          multiplier: baseUltMult,
+          extraDefIgnore: spec.extraDefIgnore,
+        };
+      }
+    }
+    // アーチャー「回路接続」：発動済み層数×100%スキル与ダメ＆E6スキル防御無視20%
+    if (actor.char.id === "archer" && spec.category === "skill") {
+      spec = {
+        ...spec,
+        extraDmgPct: (spec.extraDmgPct ?? 0) + archerCircuitStacks * 100,
+        extraDefIgnore: (spec.extraDefIgnore ?? 0) + (actor.slot.eidolon >= 6 ? 20 : 0),
+      };
+    }
+    // ケリュドラ「爵位」中：軍功対象の戦闘スキルにCD+72%＆E1防御無視+20%
+    if (
+      cerydraActor &&
+      cerydraTarget &&
+      actor.slotIndex === cerydraTarget.slotIndex &&
+      cerydraCharge >= 6 &&
+      (spec.category === "skill" || spec.category === "enhancedSkill")
+    ) {
+      spec = {
+        ...spec,
+        extraCd: (spec.extraCd ?? 0) + 72,
+        extraDefIgnore: (spec.extraDefIgnore ?? 0) + (cerydraActor.slot.eidolon >= 1 ? 20 : 0),
+      };
+    }
+    // ケリュドラ E4：必殺倍率+240%(計480%)
+    if (actor.char.id === "cerydra" && spec.category === "ultimate" && actor.slot.eidolon >= 4) {
+      spec = { ...spec, multiplier: spec.multiplier + 2.4 };
+    }
+    // 長夜月 E1：敵4+/3/2/1体で味方記憶の精霊ダメージ1.2/1.25/1.3/1.5倍
+    if (evernightActor && evernightActor.slot.eidolon >= 1 && spec.category === "memo") {
+      const e1Mult =
+        settings.enemyCount >= 4 ? 1.2 : settings.enemyCount === 3 ? 1.25 : settings.enemyCount === 2 ? 1.3 : 1.5;
+      spec = { ...spec, multiplier: spec.multiplier * e1Mult };
+    }
+    // キュレネ 強化通常「愛と明日へ向かって♪」：単体HP30%+全体HP30%（全体換算0.3 + 0.3/敵数）
+    if (actor.char.id === "cyrene" && spec.category === "enhancedBasic") {
+      spec = { ...spec, multiplier: 0.3 + 0.3 / Math.max(1, settings.enemyCount) };
+    }
+
+    // ダリア必殺「耽溺…墓場に舞い込む灰燼」：ATK300%を敵全体で均等分担
+    if (actor.char.id === "dahlia" && spec.category === "ultimate") {
+      spec = { ...spec, multiplier: 3.0 / Math.max(1, settings.enemyCount) };
+    }
+
+    // 火花：コラボ配信→手持ちSP＆衝撃ネタ全消費トラップ連打(最大20回)→強化通常清算＆SP+1
+    let hibanaTrapCount = 0;
+    if (actor.char.id === "hibana" && spec.category === "enhancedBasic") {
+      while (hibanaTrapCount < 20 && (hibanaShockLaugh > 0 || sp > 0)) {
+        if (hibanaShockLaugh > 0) {
+          hibanaShockLaugh -= 1;
+          if (actor.slot.eidolon >= 2) {
+            applyDynamicBuffs(actor.slotIndex, [
+              {
+                id: "hibana_e2_cd",
+                label: "E2衝撃ネタ(CD+10%)",
+                target: "self",
+                durationTurns: 2,
+                maxStacks: 4,
+                mods: { cd: 10 },
+              },
+            ]);
+          }
+        } else {
+          sp -= 1;
+          spConsumed += 1;
+          actor.spConsumedCount += 1;
+        }
+        hibanaTrapCount += 1;
+        if (actor.lc.id === "dazzling_world") {
+          hibanaLcSpStacks = Math.min(4, hibanaLcSpStacks + 1);
+        }
+        // ギフト20%（5回に1回）大草原(ネタ+2＆SP+2＆万象時褒美10毎ネタ+1最大8) / 80%大爆笑(ネタ+1)
+        hibanaGiftCounter += 1;
+        if (hibanaGiftCounter % 5 === 0) {
+          const rabbitBonus = aeonAhaActor
+            ? Math.min(8, Math.floor((laughRewards[actor.slotIndex] ?? 0) / 10))
+            : 0;
+          addLaughPool(2 + rabbitBonus);
+          sp = Math.min(maxSp, sp + 2);
+          spGenerated += 2;
+          actor.spGenCount += 2;
+        } else {
+          addLaughPool(1);
+        }
+      }
+      if (hibanaTrapCount > 0) {
+        grantRinSpReaction(actor, hibanaTrapCount);
+        triggerRinLcCrownIfEligible(hibanaTrapCount);
+      }
+      if (actor.lc.id === "dazzling_world" && hibanaTrapCount >= 4) {
+        const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+        const pushVal = 20 + ((36 - 20) * (s - 1)) / 4;
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "lc_dazzling_push",
+            label: `配信プッシュ(味方愉悦度+${pushVal}%)`,
+            target: "team",
+            durationTurns: 2,
+            mods: { elationPower: pushVal },
+          },
+        ]);
+      }
+      // 強化通常倍率：メイン(100%+20%×回数) / 隣接(50%+10%×回数)
+      spec = {
+        ...spec,
+        label: `百花繚乱(${hibanaTrapCount}回)`,
+        multiplier: 1.0 + 0.2 * hibanaTrapCount,
+        blastRatio: 0.5,
+      };
+      // 強化通常清算によりSP+1回復
+      sp = Math.min(maxSp, sp + 1);
+      spGenerated += 1;
+      actor.spGenCount += 1;
+    }
+    // 火花 必殺技：敵全体 ATK(0.6×愉悦度+50%)
+    if (actor.char.id === "hibana" && spec.category === "ultimate") {
+      const hEff = getEffectiveModsAndStats(actor, activeBuffs);
+      const ultAtkMult = 0.6 * (hEff.elationPower / 100) + 0.5;
+      spec = { ...spec, multiplier: ultAtkMult };
+    }
+
+    // 開拓者・終焉：パーティにホタル・燐光がいる場合は終焉・逆撃破モードに自動切替（いない場合は遡時モード）
+    if (actor.char.id === "trailblazer_finality" && specInput.multiplier > 0) {
+      if (hasRevBreakLeader && specInput.scaleStat !== "reverseBreak") {
+        const revMult =
+          specInput.category === "basic"
+            ? 2.0
+            : specInput.category === "fua"
+              ? 4.0 // 全体300% + 弱点3個以上+100%
+              : specInput.multiplier;
+        spec = {
+          ...specInput,
+          scaleStat: "reverseBreak",
+          multiplier: revMult,
+          extraCd:
+            (specInput.extraCd ?? 0) +
+            (specInput.category === "fua" && actor.slot.eidolon >= 6 ? 100 : 0),
+        };
+      } else if (!hasRevBreakLeader && specInput.category === "fua") {
+        spec = {
+          ...specInput,
+          extraDmgPct: (specInput.extraDmgPct ?? 0) + 100, // A2: 遡時追撃時与ダメ+100%
+          extraCd: (specInput.extraCd ?? 0) + (actor.slot.eidolon >= 6 ? 100 : 0),
+        };
+      }
+    }
+
+    // 遠坂凛：宝石エネルギー15以上またはSP7以上でスキルが「第二魔法の実験」に動的強化
+    if (actor.char.id === "rin_tohsaka" && specInput.category === "skill" && (rinGemEnergy >= 15 || sp >= 7)) {
+      let extraSpSpent = 0;
+      if (sp > 2) {
+        extraSpSpent = sp - 2;
+        sp = 2;
+        spConsumed += extraSpSpent;
+        actor.spConsumedCount += extraSpSpent;
+        rinGemEnergy += extraSpSpent * 2;
+      }
+      const bounceHits = Math.min(33, Math.floor(rinGemEnergy / 3));
+      const consumedGems = bounceHits * 3;
+      rinGemEnergy = Math.max(0, rinGemEnergy - consumedGems);
+      // 全体90% + バウンド(bounceHits×90%を敵数で分散 → 全体換算 0.9 + bounceHits*0.9/enemyCount)
+      const totalMult = 0.9 + (bounceHits * 0.9) / Math.max(1, settings.enemyCount);
+      spec = {
+        ...specInput,
+        label: `第二魔法の実験(${bounceHits}hit)`,
+        category: "enhancedSkill",
+        multiplier: totalMult,
+        aoe: true,
+      };
+      // A4: 強化スキル発動後3T速度+20%
+      applyDynamicBuffs(actor.slotIndex, [
+        {
+          id: "rin_a4_spd",
+          label: "淑女らしく(速度+20%)",
+          target: "self",
+          durationTurns: 3,
+          mods: { spdPct: 20 },
+        },
+      ]);
+      triggerRinLcCrownIfEligible(1 + extraSpSpent);
+    }
+
     // 行動固有の動的バフ/デバフを先に付与（デバフ付与→ダメージ判定の順）
     applyDynamicBuffs(actor.slotIndex, spec.appliesBuffs);
+    // 開拓者・終焉 A2（逆撃破時追撃BE+100%）を一時バフとして適用
+    const tempBeBuff =
+      actor.char.id === "trailblazer_finality" && hasRevBreakLeader && spec.category === "fua";
+    if (tempBeBuff) {
+      activeBuffs.push({
+        id: "_tb_finality_a2_be",
+        label: "A2追撃BE+100%",
+        sourceSlot: actor.slotIndex,
+        target: "self",
+        remainingTurns: 1,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { be: 100 },
+      });
+    }
+
+    // 遡時ダメージ判定：終焉パーティでナクシビト自身/航海士(1枠目) または 遡時状態の終焉開拓者
+    const isRetro =
+      (hasFinalityParty && hasNakushibito && (actor.char.id === "nakushibito" || actor.slotIndex === 0)) ||
+      (actor.char.id === "trailblazer_finality" && !hasRevBreakLeader);
 
     const { mainDmg, superBreakDmg, trueDmg, buffCount } = calcSkillDamage({
       actor,
@@ -571,7 +3669,14 @@ export function runSimulation(input: RunSimInput): SimResult {
       settings,
       enemyBroken,
       activeBuffs,
+      isRetro,
+      laughCount: laughRewards[actor.slotIndex] ?? 10,
+      allowUnbrokenSuperBreak: dahliaZoneTurns > 0,
     });
+    if (tempBeBuff) {
+      const idx = activeBuffs.findIndex((b) => b.id === "_tb_finality_a2_be");
+      if (idx >= 0) activeBuffs.splice(idx, 1);
+    }
 
     const totalHit = mainDmg + superBreakDmg + trueDmg;
     if (mainDmg > 0) {
@@ -602,17 +3707,45 @@ export function runSimulation(input: RunSimInput): SimResult {
     applyToughness(actor, spec.toughness);
     gainEp(actor, spec.epGain + (isFromAllyTrigger ? 0 : (actor.lc.epOnAction ?? 0)));
 
-    if (actor.char.specialUltStacks && !isFromAllyTrigger) {
+    if (actor.char.specialUltStacks && !isFromAllyTrigger && actor.char.id !== "cyrene" && actor.char.id !== "phainon" && actor.char.id !== "castorice") {
       actor.specialStacks += 1;
+    }
+    // キュレネ：通常+1/スキル+3＆2T結界/強化通常+3＆他味方「未来」消費で+1（記憶精霊は非消費+1）
+    if (cyreneActor) {
+      if (actor.slotIndex === cyreneActor.slotIndex && !isFromAllyTrigger) {
+        if (spec.category === "basic") addCyreneMemory(1);
+        else if (spec.category === "enhancedBasic") addCyreneMemory(3);
+        else if (spec.category === "skill") {
+          addCyreneMemory(3);
+          if (!cyreneTransformed) {
+            cyreneZoneTurns = 2;
+            syncCyreneZoneBuff();
+          }
+        }
+        grantCyreneFutureToAllies();
+      } else if (actor.slotIndex !== cyreneActor.slotIndex) {
+        if (spec.category === "memo") {
+          // A2「記憶の浄き子」：味方の記憶精霊行動時は未来非消費で追憶+1
+          addCyreneMemory(1, actor.slotIndex);
+        } else if (!isFromAllyTrigger && cyreneFuture[actor.slotIndex]) {
+          cyreneFuture[actor.slotIndex] = false;
+          addCyreneMemory(1, actor.slotIndex);
+        }
+      }
     }
 
     if (spec.triggersDotDetonate && spec.triggersDotDetonate > 0) {
+      let detCount = 0;
       for (const a of actors) {
         if (a.char.dotSpec) {
-          const detDmg = calcDotDamage(a, settings, enemyBroken, activeBuffs, spec.triggersDotDetonate);
+          const e1Mult = hysilensActor && hysilensActor.slot.eidolon >= 1 ? 1.16 : 1.0;
+          const hE1Stack = a.char.id === "hysilens" && a.slot.eidolon >= 1 ? 2 : 1;
+          const detDmg = calcDotDamage(a, settings, enemyBroken, activeBuffs, spec.triggersDotDetonate * e1Mult * hE1Stack);
           addDamage(a, "dot", detDmg, `${a.char.dotSpec.label}(起爆)`, true);
+          detCount += a.char.id === "hysilens" ? (a.slot.eidolon >= 1 ? 8 : 4) : 1;
         }
       }
+      triggerHysilensZoneBonusDot(detCount, "起爆");
     }
 
     if (spec.actionAdvanceSelf && spec.actionAdvanceSelf > 0) {
@@ -645,8 +3778,1564 @@ export function runSimulation(input: RunSimInput): SimResult {
       spGenerated += spec.spToParty;
       actor.spGenCount += spec.spToParty;
     }
+    // ギルガメッシュ E1：王が認める(防御無視30%味方化・自身ATK+60%・スキルEP+40) & スキルで興クリア
+    if (actor.char.id === "gilgamesh" && spec.category === "skill") {
+      gilInterest = 0;
+      if (actor.slot.eidolon >= 1) {
+        gainEp(actor, 40, true);
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "gil_e1_team_def",
+            label: "E1王が認める(味方防御無視30%)",
+            target: "team",
+            durationTurns: 3,
+            mods: { defIgnore: 30 },
+          },
+          {
+            id: "gil_e1_self_atk",
+            label: "E1王が認める(自身ATK+60%)",
+            target: "self",
+            durationTurns: 3,
+            mods: { atkPct: 60 },
+          },
+        ]);
+      }
+    }
+    // ギルガメッシュ「興」加算（味方行動+1）＆ セイバーとの連携「攻撃を許す」(累計8回)
+    if (gilActor && actor.slotIndex !== gilActor.slotIndex && !isFromAllyTrigger) {
+      addGilInterest(1);
+    }
+    if (
+      gilActor &&
+      saberActor &&
+      spec.multiplier > 0 &&
+      spec.label !== "攻撃を許す(連携・ギル)" &&
+      spec.label !== "攻撃を許す(連携・セイバー)" &&
+      (actor.char.id === "gilgamesh" || actor.char.id === "saber")
+    ) {
+      gilSaberJointCount += 1;
+      if (gilSaberJointCount >= 8) {
+        gilSaberJointCount = 0;
+        executeSkill(
+          gilActor,
+          {
+            label: "攻撃を許す(連携・ギル)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 4.0,
+            aoe: true,
+            toughness: 20,
+            epGain: 0,
+            spDelta: 0,
+          },
+          true,
+        );
+        executeSkill(
+          saberActor,
+          {
+            label: "攻撃を許す(連携・セイバー)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 6.0,
+            aoe: true,
+            toughness: 20,
+            epGain: 0,
+            spDelta: 0,
+          },
+          true,
+        );
+        addGilInterest(3);
+        gainEp(saberActor, 120, true);
+        saberNextUltDouble = true;
+      }
+    }
+    // 煉獄に焼かれし新身（千冶・刃餅）：スキル攻撃後2T「煉獄」(敵被CD+30%＆装備者からさらに+30%)
+    if (
+      actor.lc.id === "new_body_forged_in_purgatory" &&
+      (spec.category === "skill" || spec.category === "enhancedSkill" || spec.label === "因果清算(追撃)")
+    ) {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const cdVal = 30 + ((60 - 30) * (s - 1)) / 4;
+      applyDynamicBuffs(actor.slotIndex, [
+        {
+          id: "lc_purgatory_team_cd",
+          label: `煉獄(味方CD+${cdVal}%)`,
+          target: "team",
+          durationTurns: 2,
+          mods: { cd: cdVal },
+        },
+        {
+          id: "lc_purgatory_self_cd",
+          label: `煉獄(自身CD+${cdVal}%)`,
+          target: "self",
+          durationTurns: 2,
+          mods: { cd: cdVal },
+        },
+      ]);
+    }
+    // 千冶・刃：結界展開中に味方が攻撃すると修羅の炎更新＆チャージ+1（9層/E2:7層でEP+25＆追加攻撃扱いのスキル発動）
+    if (
+      bladeSenjiActor &&
+      currentAv < bladeSenjiZoneEndAv &&
+      spec.multiplier > 0 &&
+      spec.label !== "因果清算(追撃)"
+    ) {
+      applyShuraFlame();
+      bladeSenjiCharge += 1;
+      const cap = bladeSenjiActor.slot.eidolon >= 2 ? 7 : 9;
+      if (bladeSenjiCharge >= cap) {
+        bladeSenjiCharge -= cap;
+        gainEp(bladeSenjiActor, 25, true);
+        if (bladeSenjiActor.slot.eidolon >= 1) {
+          bladeSenjiZoneEndAv += (10000 / 70) * 0.15;
+        }
+        executeSkill(
+          bladeSenjiActor,
+          {
+            label: "因果清算(追撃)",
+            category: "fua",
+            scaleStat: "hp",
+            multiplier: 1.68,
+            aoe: true,
+            toughness: 15,
+            epGain: 0,
+            spDelta: 0,
+          },
+          true,
+        );
+      }
+    }
+    // 夜を照らす導きの星（姫子・旅立ち餅）：支援スキル発動時、EP+6＆動的スタック「出航」(2T/最大3層)
+    if (actor.lc.id === "guiding_star_of_night" && spec.category === "skill") {
+      gainEp(actor, 6, true);
+      const sFactor = 1 + (Math.max(1, Math.min(5, actor.slot.superimpose)) - 1) / 4; // S1:1x -> S5:2x
+      const perStack = 20 * sFactor;
+      applyDynamicBuffs(actor.slotIndex, [
+        {
+          id: "lc_guiding_star_sail",
+          label: "出航(支援スキル与ダメUP)",
+          target: "self",
+          durationTurns: 2,
+          maxStacks: 3,
+          mods: { categoryDmgBonus: { skill: perStack } },
+        },
+      ]);
+      const sail = activeBuffs.find(
+        (b) => b.id === "lc_guiding_star_sail" && b.sourceSlot === actor.slotIndex,
+      );
+      if (sail && sail.stacks >= 3) {
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "lc_guiding_star_sail_ult",
+            label: "出航3層(必殺与ダメUP)",
+            target: "self",
+            durationTurns: 2,
+            mods: { categoryDmgBonus: { ultimate: perStack * 3 } },
+          },
+        ]);
+      }
+    }
+    // === マダム・ヘルタ ＆ 触れてはならぬ領域へ ===
+    if (actor.lc.id === "into_the_unreachable_veil" && spec.category === "ultimate") {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const dmgVal = 60 + ((100 - 60) * (s - 1)) / 4;
+      applyDynamicBuffs(actor.slotIndex, [
+        {
+          id: `lc_veil_dmg_${actor.slotIndex}`,
+          label: `マインドゲーム(スキル/必殺+${dmgVal}%)`,
+          target: "self",
+          durationTurns: 3,
+          mods: { categoryDmgBonus: { skill: dmgVal, enhancedSkill: dmgVal, ultimate: dmgVal } },
+        },
+      ]);
+      if (actor.maxEp >= 140) {
+        sp = Math.min(maxSp, sp + 1);
+        spGenerated += 1;
+        actor.spGenCount += 1;
+      }
+    }
+    if (actor.char.id === "the_herta") {
+      if (spec.category === "ultimate") {
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "the_herta_ult_atk", label: "魔法(ATK+80%)", target: "self", durationTurns: 3, mods: { atkPct: 80 } },
+        ]);
+        if (actor.slot.eidolon >= 2) {
+          actor.enhancedCharges = Math.min(4, actor.enhancedCharges + 1); // 計+2層
+        }
+      } else if (spec.category === "enhancedSkill") {
+        hertaInterpretation = actor.slot.eidolon >= 1 ? 15 : 1;
+        if (actor.slot.eidolon >= 2) {
+          const bAv = 10000 / actor.stats.spd;
+          actor.nextAv = Math.max(currentAv, actor.nextAv - bAv * 0.35);
+        }
+      } else if (spec.category === "skill") {
+        addHertaInterpretation(1);
+      }
+    }
+    // マダム・ヘルタ A2＆A4：味方が攻撃後、解読付与＆命中敵1体毎固定EP+3(最大5体、知恵2名以上時最低3体保証)
+    if (theHertaActor && spec.multiplier > 0) {
+      const rawHits = spec.aoe
+        ? Math.max(1, settings.enemyCount)
+        : spec.blastRatio
+          ? Math.min(3, Math.max(1, settings.enemyCount))
+          : 1;
+      const epTargets = Math.min(5, eruditionCount >= 2 ? Math.max(3, rawHits) : rawHits);
+      gainEp(theHertaActor, epTargets * 3, true);
+      const stackAdd =
+        1 + (eruditionCount >= 2 ? 1 + (actor.char.path === "erudition" ? 2 : 0) : 0);
+      addHertaInterpretation(stackAdd);
+    }
+    // === アグライア ＆ 光陰を織り黄金と成す ===
+    if (actor.lc.id === "time_woven_into_gold" && spec.multiplier > 0) {
+      addGoldLcBrocade(actor);
+    }
+    if (aglaeaActor && actor.slotIndex !== aglaeaActor.slotIndex && (spec.category === "skill" || spec.category === "enhancedSkill")) {
+      if (aglaeaE2Stacks > 0) {
+        aglaeaE2Stacks = 0;
+        syncAglaeaBuffs();
+      }
+    }
+    if (actor.char.id === "aglaea") {
+      if (spec.category === "skill" && !aglaeaGarmentActive) {
+        aglaeaGarmentActive = true;
+        aglaeaGarmentAv = currentAv; // 召喚時即行動
+        actor.nextAv = currentAv; // アグライアも即行動
+      } else if (spec.category === "ultimate") {
+        aglaeaGarmentActive = true;
+        aglaeaSupreme = true;
+        aglaeaCountdownAv = currentAv + 100; // 速度100カウントダウン開始／リセット
+        if (aglaeaGarmentAv === Infinity) aglaeaGarmentAv = currentAv;
+        syncAglaeaBuffs();
+      } else if (spec.multiplier > 0) {
+        // 天賦：隙を縫う糸の敵攻撃後にATK30%雷付加ダメ
+        const aAdd = calcSkillDamage({
+          actor,
+          spec: { label: "薔薇色の指先(付加30%)", category: "additional", scaleStat: "atk", multiplier: 0.3, aoe: false, toughness: 0, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(actor, "additional", aAdd.mainDmg, "薔薇色の指先(付加30%)", false, aAdd.buffCount);
+        if (actor.slot.eidolon >= 1) gainEp(actor, 20, false);
+        if (actor.slot.eidolon >= 2) {
+          aglaeaE2Stacks = Math.min(3, aglaeaE2Stacks + 1);
+        }
+        if (actor.slot.eidolon >= 4 && aglaeaGarmentActive) {
+          aglaeaSpdStacks = Math.min(7, aglaeaSpdStacks + 1);
+        }
+        syncAglaeaBuffs();
+      }
+    }
+    // === トリビー ＆ もしも時が花だったら ===
+    if (actor.lc.id === "if_time_were_a_flower" && spec.category === "fua") {
+      applyTimeFlowerLc(actor, true);
+    }
+    if (actor.char.id === "tribbie") {
+      if (spec.category === "skill") {
+        tribbieNuminosityTurns = 3;
+        syncTribbieBuffs();
+      } else if (spec.category === "ultimate") {
+        tribbieZoneTurns = 2;
+        for (let i = 0; i < tribbieAllyFuaUsed.length; i++) tribbieAllyFuaUsed[i] = false;
+        syncTribbieBuffs();
+        if (actor.slot.eidolon >= 6) {
+          castTribbieTalentFua();
+        }
+      }
+    }
+    if (tribbieActor && spec.multiplier > 0) {
+      const hitEnemies = spec.aoe
+        ? Math.max(1, settings.enemyCount)
+        : spec.blastRatio
+          ? Math.min(3, Math.max(1, settings.enemyCount))
+          : 1;
+      // A6：トリビー以外の味方が攻撃後、命中した敵1体につきトリビーEP+1.5
+      if (actor.slotIndex !== tribbieActor.slotIndex) {
+        gainEp(tribbieActor, 1.5 * hitEnemies, false);
+      }
+      // 結界展開中：味方が攻撃後、命中敵1体につきHP12%量子付加ダメ（E2: 1.2倍＆さらに+1回、キュレネ詩: トリビー追撃時+1回）
+      if (tribbieZoneTurns > 0) {
+        const isE2 = tribbieActor.slot.eidolon >= 2;
+        const cyreneExtra =
+          cyreneActor &&
+          cyreneGiftedSlots.has(tribbieActor.slotIndex) &&
+          actor.slotIndex === tribbieActor.slotIndex &&
+          spec.category === "fua"
+            ? 1
+            : 0;
+        const procs = hitEnemies + (isE2 ? 1 : 0) + cyreneExtra;
+        const multPerProc = 0.12 * (isE2 ? 1.2 : 1.0);
+        const tzRes = calcSkillDamage({
+          actor: tribbieActor,
+          spec: {
+            label: "トリビー結界(付加)",
+            category: "additional",
+            scaleStat: "hp",
+            multiplier: multPerProc * procs,
+            aoe: false,
+            toughness: 0,
+            epGain: 0,
+            spDelta: 0,
+          },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(tribbieActor, "additional", tzRes.mainDmg, "トリビー結界(付加)", false, tzRes.buffCount);
+      }
+    }
+    // トリビー天賦追撃：他味方必殺後、各味方1回限り発動（必殺でリセット）
+    if (
+      tribbieActor &&
+      actor.slotIndex !== tribbieActor.slotIndex &&
+      spec.category === "ultimate" &&
+      !tribbieAllyFuaUsed[actor.slotIndex]
+    ) {
+      tribbieAllyFuaUsed[actor.slotIndex] = true;
+      castTribbieTalentFua();
+    }
+    // === モーディス ===
+    if (actor.char.id === "mydei") {
+      if (spec.category === "skill") {
+        // 万死に悔いなし：残りHP50%消費→チャージ+50
+        addMydeiCharge(50);
+        if (castoriceActor) applyCastoriceHpLossReaction(actor.stats.hp * 0.5);
+      } else if (spec.label === "王を殺め王となる") {
+        // 王を殺め王となる：残りHP35%消費→チャージ+35
+        addMydeiCharge(35);
+        if (castoriceActor) applyCastoriceHpLossReaction(actor.stats.hp * 0.35);
+      } else if (spec.category === "ultimate") {
+        addMydeiCharge(20);
+      }
+    }
+    // モーディス E2：味方の治癒行動で治癒量40%分をチャージ変換(最大40)
+    if (
+      mydeiActor &&
+      mydeiActor.slot.eidolon >= 2 &&
+      (actor.char.path === "abundance" || actor.char.id === "hyacine" || actor.char.id === "pearl")
+    ) {
+      addMydeiCharge(16);
+    }
+    // === キャストリス ＆ 永訣よ美しくあれ ===
+    if (actor.char.id === "castorice" && spec.category === "skill") {
+      // 味方全員のHP30%消費 → 新蕾加算＆天賦与ダメ＆冥花防御無視＆ヒアンシーE2連動
+      let totalLost = 0;
+      for (const ally of actors) {
+        totalLost += ally.stats.hp * 0.3;
+        if (hyacineActor && hyacineActor.slot.eidolon >= 2) {
+          applyDynamicBuffs(ally.slotIndex, [
+            { id: `hyacine_e2_spd_${ally.slotIndex}`, label: "E2(速度+30%)", target: "self", durationTurns: 2, mods: { spdPct: 30 } },
+          ]);
+        }
+      }
+      applyCastoriceHpLossReaction(totalLost);
+      applyFarewellLcFlower(actor);
+      if (castoriceE2NextSkillBud) {
+        castoriceE2NextSkillBud = false;
+        applyCastoriceHpLossReaction(CASTORICE_BUD_MAX * 0.3);
+      }
+    }
+    // 他味方の治癒行動（霊砂・フォフォ・羅刹・ギャラガー等）でもキャストリスA2新蕾変換
+    if (
+      castoriceActor &&
+      actor.char.id !== "hyacine" &&
+      (actor.char.path === "abundance" || actor.char.id === "pearl")
+    ) {
+      const approxHeal = actor.stats.hp * 0.25 * actors.length;
+      const capPerAction = CASTORICE_BUD_MAX * 0.12 * actors.length;
+      const capRatio = cyreneActor && cyreneGiftedSlots.has(castoriceActor.slotIndex) ? 2.0 : 1.0;
+      castoriceBud = Math.min(CASTORICE_BUD_MAX * capRatio, castoriceBud + Math.min(capPerAction, approxHeal));
+      castoriceActor.specialStacks = Math.floor((castoriceBud / CASTORICE_BUD_MAX) * 100);
+    }
+    // === アナイクス ＆ 生命、焼滅すべし ===
+    if (actor.lc.id === "life_should_be_cast_to_flames" && spec.multiplier > 0) {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const defVal = 12 + ((24 - 12) * (s - 1)) / 4;
+      applyDynamicBuffs(actor.slotIndex, [
+        { id: "lc_flames_def", label: `溶錬(敵防御-${defVal}%)`, target: "enemy", durationTurns: 2, mods: { defIgnore: defVal } },
+      ]);
+    }
+    if (actor.char.id === "anaxa") {
+      if (spec.category === "ultimate") {
+        anaxaWeaknessCount = 7;
+        anaxaHasImplanted = true;
+        syncAnaxaWeaknessBuffs();
+      } else if (spec.multiplier > 0) {
+        const hitAdd = spec.category === "skill" ? 2 : 1;
+        anaxaWeaknessCount = Math.min(7, anaxaWeaknessCount + hitAdd);
+        anaxaHasImplanted = true;
+        syncAnaxaWeaknessBuffs();
+      }
+      if (spec.category === "skill") {
+        if (actor.slot.eidolon >= 1) {
+          if (!anaxaE1FirstSkillUsed) {
+            anaxaE1FirstSkillUsed = true;
+            sp = Math.min(maxSp, sp + 1);
+            spGenerated += 1;
+            actor.spGenCount += 1;
+          }
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "anaxa_e1_def", label: "E1(敵防御-16%)", target: "enemy", durationTurns: 2, mods: { defIgnore: 16 } },
+          ]);
+        }
+        if (actor.slot.eidolon >= 4) {
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "anaxa_e4_atk", label: "E4(ATK+30%)", target: "self", durationTurns: 2, maxStacks: 2, mods: { atkPct: 30 } },
+          ]);
+        }
+      }
+      // 本質暴露(弱点5個以上)：通常またはスキル後にSP非消費で戦闘スキルを追加1回発動
+      if (
+        !inAnaxaExtraSkill &&
+        anaxaWeaknessCount >= 5 &&
+        (spec.category === "basic" || spec.category === "skill")
+      ) {
+        inAnaxaExtraSkill = true;
+        executeSkill(actor, { ...actor.char.skill, label: "分形、誤謬の駆逐(本質暴露)", spDelta: 0 }, true);
+        inAnaxaExtraSkill = false;
+      }
+    }
+    // === ヒアンシー ＆ 空の虹が消えぬように ===
+    if (
+      actor.lc.id === "may_rainbows_stay_in_the_sky" &&
+      (spec.category === "basic" || spec.category === "skill" || spec.category === "ultimate")
+    ) {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const hpRatio = 0.01 + ((0.02 - 0.01) * (s - 1)) / 4;
+      let totalConsumed = 0;
+      for (const ally of actors) {
+        totalConsumed += ally.stats.hp * hpRatio;
+        // ヒアンシーE2：味方HP減少時、その味方の速度+30%(2T)
+        if (hyacineActor && hyacineActor.slot.eidolon >= 2) {
+          applyDynamicBuffs(ally.slotIndex, [
+            { id: `hyacine_e2_spd_${ally.slotIndex}`, label: "E2(速度+30%)", target: "self", durationTurns: 2, mods: { spdPct: 30 } },
+          ]);
+        }
+      }
+      rainbowLcHpConsumed[actor.slotIndex] += totalConsumed;
+      // イカルン精霊天賦の自動回復（味方HP減少時）
+      if (hyacineActor && hyacineIcaSummoned) {
+        const autoHeal = (hyacineActor.stats.hp * 0.02 + 20) * actors.length * (hyacineAfterRainTurns > 0 ? 2 : 1);
+        addHyacineHeal(autoHeal);
+      }
+    }
+    if (actor.char.id === "hyacine") {
+      if (spec.category === "skill") {
+        summonHyacineIcaIfNeeded();
+        // 全体(HP8%+160)×人数 + イカルン(HP10%+200)
+        addHyacineHeal((actor.stats.hp * 0.08 + 160) * actors.length + (actor.stats.hp * 0.1 + 200));
+        if (hyacineAfterRainTurns > 0) castHyacineIcaSkill();
+      } else if (spec.category === "basic") {
+        if (hyacineAfterRainTurns > 0) castHyacineIcaSkill();
+      } else if (spec.category === "ultimate") {
+        summonHyacineIcaIfNeeded();
+        hyacineAfterRainTurns = 3;
+        syncHyacineAfterRain();
+        addHyacineHeal((actor.stats.hp * 0.1 + 200) * actors.length + (actor.stats.hp * 0.12 + 240));
+        castHyacineIcaSkill();
+      }
+    }
+    // ヒアンシー E1：雨上がり中、味方が攻撃後にヒアンシーHP8%回復（累計治癒量加算）
+    if (hyacineActor && hyacineActor.slot.eidolon >= 1 && hyacineAfterRainTurns > 0 && spec.multiplier > 0) {
+      addHyacineHeal(hyacineActor.stats.hp * 0.08);
+    }
+    // === サフェル ＆ 風に揺蕩う虚言 ===
+    if (actor.lc.id === "lc_23043" && spec.multiplier > 0) {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const d1 = 16 + ((24 - 16) * (s - 1)) / 4;
+      const d2 = actor.stats.spd >= 170 ? 8 + ((12 - 8) * (s - 1)) / 4 : 0;
+      applyDynamicBuffs(actor.slotIndex, [
+        {
+          id: "lc_23043_def",
+          label: d2 > 0 ? `茫然+盗難(防御-${d1 + d2}%)` : `茫然(防御-${d1}%)`,
+          target: "enemy",
+          durationTurns: 2,
+          mods: { defIgnore: d1 + d2 },
+        },
+      ]);
+    }
+    if (actor.char.id === "cipher") {
+      if (actor.slot.eidolon >= 2 && spec.multiplier > 0) {
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "cipher_e2_vuln", label: "E2(敵被ダメ+30%)", target: "enemy", durationTurns: 2, mods: { vuln: 30 } },
+        ]);
+      }
+      if (spec.category === "ultimate" && cipherRecordedDmg > 0) {
+        // 必殺技：記録したダメージの100%分を確定ダメージとして解放→クリア（E6は20%返還）
+        const released = cipherRecordedDmg;
+        cipherRecordedDmg = actor.slot.eidolon >= 6 ? released * 0.2 : 0;
+        addDamage(actor, "trueDmg", released, "怪盗ニャンコ(記録解放)", true, 0);
+      }
+    }
+    if (cipherActor && actor.slotIndex !== cipherActor.slotIndex && spec.multiplier > 0 && !inCipherFua) {
+      // E4：味方攻撃後にお得意様へATK50%量子付加ダメ
+      if (cipherActor.slot.eidolon >= 4) {
+        const cE4 = calcSkillDamage({
+          actor: cipherActor,
+          spec: { label: "E4量子付加(50%)", category: "additional", scaleStat: "atk", multiplier: 0.5, aoe: false, toughness: 0, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(cipherActor, "additional", cE4.mainDmg, "E4量子付加(50%)", false, cE4.buffCount);
+      }
+      // 天賦追撃（サフェル1T1回）：ATK150%・EP+5・A6 CD+100%・E6与ダメ+350%・E1 ATK+80%(2T)
+      if (!cipherFuaUsedThisTurn) {
+        cipherFuaUsedThisTurn = true;
+        inCipherFua = true;
+        if (cipherActor.slot.eidolon >= 1) {
+          applyDynamicBuffs(cipherActor.slotIndex, [
+            { id: "cipher_e1_atk", label: "E1追撃(ATK+80%)", target: "self", durationTurns: 2, mods: { atkPct: 80 } },
+          ]);
+        }
+        executeSkill(
+          cipherActor,
+          {
+            label: "親切なドロス人(追撃)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 1.5,
+            toughness: 10,
+            epGain: 5,
+            spDelta: 0,
+            extraCd: 100, // A6: 天賦追撃CD+100%
+            extraDmgPct: cipherActor.slot.eidolon >= 6 ? 350 : 0,
+          },
+          true,
+        );
+        inCipherFua = false;
+      }
+    }
+    // === ファイノン ＆ 燃え盛る黎明のように ===
+    if (actor.lc.id === "thus_burns_the_dawn" && spec.category === "ultimate") {
+      dawnLcSunActive[actor.slotIndex] = true;
+      syncDawnLcSun(actor);
+    }
+    if (phainonActor) {
+      if (actor.slotIndex === phainonActor.slotIndex && spec.category === "skill" && !phainonTransformed) {
+        addPhainonCore(2);
+      } else if (actor.slotIndex !== phainonActor.slotIndex && spec.multiplier === 0) {
+        // 味方のサポートスキル／必殺対象で火種+1＆CD+30%(3T)（EP回復スキルならA4でさらに+1）
+        const epBonus = (spec.energyToTarget ?? 0) > 0 || (spec.energyToParty ?? 0) > 0 ? 1 : 0;
+        addPhainonCore(1 + epBonus);
+        applyDynamicBuffs(phainonActor.slotIndex, [
+          { id: "phainon_talent_cd", label: "炬火(CD+30%)", target: "self", durationTurns: 3, mods: { cd: 30 } },
+        ]);
+        // A4：味方の治癒／バリア受領時、与ダメ+45%(4T)
+        if (actor.char.path === "abundance" || actor.char.path === "preservation" || actor.char.id === "hyacine" || actor.char.id === "pearl") {
+          applyDynamicBuffs(phainonActor.slotIndex, [
+            { id: "phainon_a4_dmg", label: "幾千万の炎(与ダメ+45%)", target: "self", durationTurns: 4, mods: { dmgBonus: 45 } },
+          ]);
+        }
+      }
+    }
+    // === セイバー ＆ 報われぬ戴冠 ===
+    if (actor.lc.id === "uncrowned_coronation" && spec.category === "ultimate") {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const atkHalf = 40 + ((80 - 40) * (s - 1)) / 4;
+      const isHighEp = actor.maxEp >= 300;
+      applyDynamicBuffs(actor.slotIndex, [
+        {
+          id: `lc_coronation_atk_${actor.slotIndex}`,
+          label: `騎士王(ATK+${isHighEp ? atkHalf * 2 : atkHalf}%)`,
+          target: "self",
+          durationTurns: 2,
+          mods: { atkPct: isHighEp ? atkHalf * 2 : atkHalf },
+        },
+      ]);
+      if (isHighEp) {
+        gainEp(actor, actor.maxEp * 0.1, true);
+      }
+    }
+    if (actor.char.id === "saber") {
+      if (spec.category === "enhancedBasic") {
+        addSaberCore(2);
+        saberManaBurst = true;
+        if (actor.slot.eidolon >= 1) addSaberCore(1);
+        checkSaberManaBurstTrigger();
+      } else if (spec.category === "basic") {
+        if (actor.slot.eidolon >= 1) addSaberCore(1);
+      } else if (spec.category === "skill") {
+        // A6「星の冠」：スキル発動時CD+50%(2T)
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "saber_a6_cd", label: "星の冠(CD+50%)", target: "self", durationTurns: 2, mods: { cd: 50 } },
+        ]);
+        if (saberSkillWillConsumeCore) {
+          const used = saberCoreStacks;
+          saberCoreStacks = 0;
+          gainEp(actor, used * 8, true);
+        } else {
+          addSaberCore(3);
+        }
+        if (actor.slot.eidolon >= 1) addSaberCore(1);
+      } else if (spec.category === "ultimate") {
+        saberForceEnhBasic = true;
+        saberUltCount += 1;
+        if (actor.slot.eidolon >= 4) {
+          saberE4Stacks = Math.min(3, saberE4Stacks + 1);
+          syncSaberCumulativeBuffs();
+        }
+        // A4超過EP返還
+        if (saberOverflowEp > 0) {
+          const ref = saberOverflowEp;
+          saberOverflowEp = 0;
+          gainEp(actor, ref, true, false, true);
+        }
+        // E6：初回必殺＆以降3回毎に固定EP+300回復
+        if (actor.slot.eidolon >= 6 && (saberUltCount === 1 || (saberUltCount - 1) % 3 === 0)) {
+          gainEp(actor, 300, true);
+        }
+      }
+    }
+    // セイバー天賦：任意の味方が必殺発動時、与ダメ+60%(2T)＆炉心+3層
+    if (saberUnit && spec.category === "ultimate") {
+      applyDynamicBuffs(saberUnit.slotIndex, [
+        { id: "saber_talent_dmg", label: "竜の炉心(与ダメ+60%)", target: "self", durationTurns: 2, mods: { dmgBonus: 60 } },
+      ]);
+      addSaberCore(3);
+    }
+    // === アーチャー ＆ 理想を焼く奈落で ===
+    if (actor.lc.id === "hell_where_ideals_burn" && (spec.category === "skill" || spec.category === "enhancedSkill")) {
+      if (hellLcSkillStacks[actor.slotIndex] < 4) {
+        hellLcSkillStacks[actor.slotIndex] += 1;
+        const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+        const perStack = 10 + ((20 - 10) * (s - 1)) / 4;
+        const bid = `_lc_hell_sk_${actor.slotIndex}`;
+        for (let i = activeBuffs.length - 1; i >= 0; i--) {
+          if (activeBuffs[i].id === bid) activeBuffs.splice(i, 1);
+        }
+        activeBuffs.push({
+          id: bid,
+          label: `赤原猟兵スキル(ATK+${(perStack * hellLcSkillStacks[actor.slotIndex]).toFixed(0)}%)`,
+          sourceSlot: actor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { atkPct: perStack * hellLcSkillStacks[actor.slotIndex] },
+        });
+      }
+    }
+    if (actor.char.id === "archer") {
+      if (spec.category === "skill") {
+        const cap = actor.slot.eidolon >= 6 ? 3 : 2;
+        archerCircuitStacks = Math.min(cap, archerCircuitStacks + 1);
+      }
+      if (spec.category === "ultimate") {
+        archerCharge = Math.min(4, archerCharge + 2);
+        if (actor.slot.eidolon >= 2) {
+          applyDynamicBuffs(actor.slotIndex, [
+            {
+              id: "archer_e2_respen",
+              label: "E2量子弱点(量子耐性-20%)",
+              target: "enemy",
+              durationTurns: 2,
+              mods: { resPen: 20 },
+            },
+          ]);
+          triggerDahliaWeaknessImplant(actor);
+        }
+      }
+    }
+    // アーチャー天賦「心眼（真）」：他味方が敵攻撃後、チャージ1消費してATK200%追撃(EP+5)＆SP+1
+    if (
+      archerUnit &&
+      actor.slotIndex !== archerUnit.slotIndex &&
+      spec.multiplier > 0 &&
+      archerCharge >= 1 &&
+      !inArcherFua
+    ) {
+      archerCharge -= 1;
+      inArcherFua = true;
+      executeSkill(
+        archerUnit,
+        {
+          label: "心眼（真）",
+          category: "fua",
+          scaleStat: "atk",
+          multiplier: 2.0,
+          toughness: 10,
+          epGain: 5,
+          spDelta: 0,
+          spToParty: 1,
+        },
+        true,
+      );
+      inArcherFua = false;
+      checkArcherA6SpGain();
+    }
+    // === 丹恒・騰荒 ＆ 万里の山河を越えて ===
+    if (actor.lc.id === "beyond_mountains_and_rivers" && spec.category === "ultimate") {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const baseDmg = 24 + ((48 - 24) * (s - 1)) / 4;
+      const summonBonus = 12 + ((24 - 12) * (s - 1)) / 4;
+      for (const a of actors) {
+        const hasSummon =
+          a.char.path === "remembrance" ||
+          (dhtBondActor && a.slotIndex === dhtBondActor.slotIndex) ||
+          a.char.id === "jing_yuan" ||
+          a.char.id === "topaz" ||
+          a.char.id === "lingsha";
+        applyDynamicBuffs(a.slotIndex, [
+          {
+            id: `lc_beyond_mtn_${a.slotIndex}`,
+            label: `守護(与ダメ+${baseDmg + (hasSummon ? summonBonus : 0)}%)`,
+            target: "self",
+            durationTurns: 3,
+            mods: { dmgBonus: baseDmg + (hasSummon ? summonBonus : 0) },
+          },
+        ]);
+      }
+    }
+    if (actor.char.id === "danheng_terravox") {
+      if (spec.category === "skill") applyDhtBond();
+      if (spec.category === "ultimate") {
+        dhtDragonEnhanced += actor.slot.eidolon >= 2 ? 4 : 2;
+        if (actor.slot.eidolon >= 1) {
+          sp = Math.min(maxSp, sp + 1);
+          spGenerated += 1;
+          actor.spGenCount += 1;
+          if (dhtBondActor) {
+            applyDynamicBuffs(dhtBondActor.slotIndex, [
+              { id: "dht_e1_respen", label: "E1同袍(全耐性貫通+18%)", target: "self", durationTurns: 3, mods: { resPen: 18 } },
+            ]);
+          }
+        }
+        if (actor.slot.eidolon >= 2) {
+          dhtDragonAv = currentAv; // E2: 龍霊行動順100%前進
+        }
+        if (actor.slot.eidolon >= 6 && dhtBondActor) {
+          const e6Res = calcSkillDamage({
+            actor: dhtBondActor,
+            spec: { label: "E6同袍付加(330%)", category: "additional", scaleStat: "atk", multiplier: 3.3, aoe: true, toughness: 0, epGain: 0, spDelta: 0 },
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(dhtBondActor, "additional", e6Res.mainDmg, "E6同袍付加(330%)", true, e6Res.buffCount);
+        }
+      }
+    }
+    if (dhtActor && dhtBondActor && actor.slotIndex === dhtBondActor.slotIndex && spec.multiplier > 0) {
+      // A4「百花」：同袍攻撃時に丹恒EP+6＆龍霊行動順15%前進
+      gainEp(dhtActor, 6, false);
+      dhtDragonAv = Math.max(currentAv, dhtDragonAv - (10000 / 165) * 0.15);
+    }
+
+    // === 長夜月 ＆ 長き夜に輝く星へ ===
+    if (actor.char.id === "evernight") {
+      if (spec.category === "skill") {
+        if (!evernightActive) {
+          evernightActive = true;
+          evernightMemoAv = currentAv;
+        }
+        applyEvernightSkillCdBuff();
+        // HP減少(10%+A2 5%)により天賦CD+60%(2T)&憶質+2 + A2 CD+15%(2T) + スキル憶質+2(至暗の謎中+12)
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "en_hp_loss_cd", label: "今夜、アタシと共に(CD+60%)", target: "self", durationTurns: 2, mods: { cd: 60 } },
+          { id: "en_a2_cd", label: "暗い夜の孤独な月(CD+15%)", target: "self", durationTurns: 2, mods: { cd: 15 } },
+        ]);
+        addEvernightMemoria(2 + 2 + (evernightDarkCharges > 0 ? 12 : 0));
+        syncEvernightBuffs();
+      }
+      if (spec.category === "ultimate") {
+        if (!evernightActive) {
+          evernightActive = true;
+          evernightMemoAv = currentAv;
+        }
+        evernightDarkCharges += actor.slot.eidolon >= 2 ? 4 : 2;
+        syncEvernightBuffs();
+      }
+    }
+    if (evernightActor && spec.category === "memo" && actor.slotIndex !== evernightActor.slotIndex) {
+      // A4：味方の記憶精霊がスキル発動時、長夜月EP+5＆憶質+1
+      gainEp(evernightActor, 5, false);
+      addEvernightMemoria(1);
+    }
+
+    // === ケリュドラ ＆ 黄金の血で刻む時代 ===
+    if (actor.char.id === "cerydra") {
+      if (spec.category === "skill") castCerydraSkillEffect(false);
+      if (spec.category === "ultimate") {
+        cerydraCharge = Math.min(8, cerydraCharge + 2);
+        cerydraAddDmgLeft = 20;
+        syncCerydraBuffs();
+      }
+    }
+    if (cerydraActor && cerydraTarget && actor.slotIndex === cerydraTarget.slotIndex) {
+      if (spec.category === "ultimate" && !cerydraA4UltChargeUsed && cerydraCharge < 8) {
+        cerydraA4UltChargeUsed = true;
+        cerydraCharge = Math.min(8, cerydraCharge + 1);
+        syncCerydraBuffs();
+      }
+      if (!inCerydraAmbush && (spec.category === "basic" || spec.category === "enhancedBasic" || spec.category === "skill" || spec.category === "enhancedSkill")) {
+        cerydraCharge = Math.min(8, cerydraCharge + 1);
+        gainEp(cerydraActor, 5, false); // A6 EP+5
+        syncCerydraBuffs();
+      }
+      // 天賦：軍功対象攻撃後にATK60%(E6:360%)風付加ダメ（最大20回）
+      if (spec.multiplier > 0 && cerydraAddDmgLeft > 0) {
+        cerydraAddDmgLeft -= 1;
+        const cAddMult = cerydraActor.slot.eidolon >= 6 ? 3.6 : 0.6;
+        const cAdd = calcSkillDamage({
+          actor: cerydraActor,
+          spec: { label: "栄光をカイザーに(付加)", category: "additional", scaleStat: "atk", multiplier: cAddMult, aoe: false, toughness: 0, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(cerydraActor, "additional", cAdd.mainDmg, "栄光をカイザーに(付加)", false, cAdd.buffCount);
+      }
+      // 爵位(チャージ>=6)中に戦闘スキル発動→奇襲（スキルをもう1回コピー発動！）＆チャージ6消費
+      if (!inCerydraAmbush && cerydraCharge >= 6 && (spec.category === "skill" || spec.category === "enhancedSkill")) {
+        inCerydraAmbush = true;
+        executeSkill(cerydraTarget, { ...spec, label: `${spec.label}(奇襲コピー)`, spDelta: 0 }, true);
+        inCerydraAmbush = false;
+        cerydraCharge = Math.max(0, cerydraCharge - 6);
+        // キュレネ「法に捧ぐ詩」：奇襲終了後にケリュドラチャージ+1
+        if (cyreneActor && cyreneGiftedSlots.has(cerydraActor.slotIndex)) {
+          cerydraCharge = Math.min(8, cerydraCharge + 1);
+        }
+        syncCerydraBuffs();
+      }
+    }
+
+    // === セイレンス ＆ 海の歌は何がため ===
+    if (actor.char.id === "hysilens" && spec.category === "ultimate") {
+      applyHysilensZone();
+    }
+    if (hysilensActor && spec.multiplier > 0) {
+      // 天賦：味方攻撃時に持続デバフ付与 → 海の歌は何がため「魂迷」累積
+      if (hysilensActor.lc.id === "why_does_the_ocean_sing") {
+        applyOceanSongLc(hysilensActor, hysilensActor.slot.eidolon >= 1 ? 2 : 1);
+        // 魂迷状態の敵を攻撃した味方の速度+10%(S5:20%) 3T
+        const s = Math.max(1, Math.min(5, hysilensActor.slot.superimpose));
+        const spdVal = 10 + ((20 - 10) * (s - 1)) / 4;
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: `lc_ocean_spd_${actor.slotIndex}`, label: `魂迷(速度+${spdVal}%)`, target: "self", durationTurns: 3, mods: { spdPct: spdVal } },
+        ]);
+      }
+    }
+    // ダリア：スキル3T結界更新、必殺で弱点付与＆彼女の炎SP回数リセット、相方攻撃後1T1回5hit(E4:10hit)追撃(超撃破200%)、耐久行動でA2 BE3T更新
+    if (actor.lc.id === "never_forget_her_flame" && spec.category === "ultimate") {
+      flameLcSpReady[actor.slotIndex] = true;
+    }
+    if (actor.char.id === "dahlia" && spec.category === "skill") {
+      applyDahliaZone();
+    }
+    if (actor.char.id === "dahlia" && spec.category === "ultimate") {
+      triggerDahliaWeaknessImplant(actor);
+    }
+    // ホタル強化スキル・ブートヒル必殺・アナイクス等の弱点付与でダリアA6発動
+    if (
+      dahliaActor &&
+      ((actor.char.id === "firefly" && spec.category === "enhancedSkill") ||
+        (actor.char.id === "boothill" && spec.category === "ultimate") ||
+        (actor.char.id === "anaxa" && spec.category === "ultimate") ||
+        (actor.char.id === "silverwolf" && spec.category === "skill"))
+    ) {
+      triggerDahliaWeaknessImplant(actor);
+    }
+    // 耐久キャラの治癒／バリア行動でダリアA2 BEバフ(3T)を更新
+    if (
+      dahliaActor &&
+      actor.slotIndex !== dahliaActor.slotIndex &&
+      (actor.char.path === "abundance" || actor.char.path === "preservation" || actor.char.id === "hyacine" || actor.char.id === "pearl")
+    ) {
+      applyDahliaA2BeBuff(3);
+    }
+    // ダリア天賦：共に舞う者（相方）の攻撃後に1T1回、5hit(E4:10hit)×ATK30%追撃＆超撃破200%
+    if (
+      dahliaActor &&
+      dahliaPartner &&
+      actor.slotIndex === dahliaPartner.slotIndex &&
+      spec.multiplier > 0 &&
+      !dahliaFuaUsedThisTurn
+    ) {
+      dahliaFuaUsedThisTurn = true;
+      dahliaFuaTotalCount += 1;
+      // E1：敵最大靭性25%追加削靭（最小10/最大300、1回）
+      if (dahliaActor.slot.eidolon >= 1 && !dahliaE1Used) {
+        dahliaE1Used = true;
+        const extraTough = Math.max(10, Math.min(300, settings.enemyToughness * 0.25));
+        applyToughness(dahliaPartner, extraTough);
+      }
+      if (dahliaActor.slot.eidolon >= 4) {
+        applyDynamicBuffs(dahliaActor.slotIndex, [
+          {
+            id: "dahlia_e4_vuln",
+            label: "E4追撃(敵被ダメ+12%)",
+            target: "enemy",
+            durationTurns: 2,
+            mods: { vuln: 12 },
+          },
+        ]);
+      }
+      // A4「故人に哀悼を」：天賦追撃2回毎に味方SP+1
+      if (dahliaFuaTotalCount % 2 === 0) {
+        sp = Math.min(maxSp, sp + 1);
+        spGenerated += 1;
+        dahliaActor.spGenCount += 1;
+      }
+      const hits = dahliaActor.slot.eidolon >= 4 ? 10 : 5;
+      executeSkill(
+        dahliaActor,
+        {
+          label: `コンスタンス追撃(${hits}hit)`,
+          category: "fua",
+          scaleStat: "atk",
+          multiplier: 0.3 * hits,
+          toughness: 3 * hits,
+          epGain: 2 * hits,
+          spDelta: 0,
+          superBreakBonus: 140, // 基礎60% + 140% = 200%超撃破転換
+        },
+        true,
+      );
+      // E6：天賦追撃時、共に舞う者全員の行動順20%前進
+      if (dahliaActor.slot.eidolon >= 6) {
+        for (const d of [dahliaActor, dahliaPartner]) {
+          const bAv = 10000 / d.stats.spd;
+          d.nextAv = Math.max(currentAv, d.nextAv - bAv * 0.2);
+        }
+      }
+    }
+    // 火花：強化通常＆必殺の天賦炎愉悦追撃＋必殺A4/E4ネタ＆衝撃ネタ加算
+    if (actor.char.id === "hibana" && spec.category === "enhancedBasic") {
+      const hReward = laughRewards[actor.slotIndex] ?? 0;
+      if (hReward > 0) {
+        const hDefIg =
+          getHibanaElationDefIgnore(actor) + (yaoguangActor && yaoguangActor.slot.eidolon >= 1 ? 20 : 0);
+        // 拡散(メイン40%/隣接20%)
+        const hBlast = calcSkillDamage({
+          actor,
+          spec: {
+            label: "百花繚乱(愉悦拡散)",
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: 0.4,
+            blastRatio: 0.5,
+            toughness: 0,
+            epGain: 0,
+            spDelta: 0,
+          },
+          settings,
+          enemyBroken,
+          activeBuffs,
+          laughCount: hReward,
+          elationDefIgnoreBonus: hDefIg,
+        });
+        addDamage(actor, "elation", hBlast.mainDmg, "百花繚乱(愉悦拡散)", false, hBlast.buffCount);
+        // トラップ回数×ランダム単体20%
+        if (hibanaTrapCount > 0) {
+          const hTrap = calcSkillDamage({
+            actor,
+            spec: {
+              label: `トラップ愉悦(${hibanaTrapCount}hit)`,
+              category: "elation",
+              scaleStat: "elation",
+              multiplier: 0.2 * hibanaTrapCount,
+              aoe: false,
+              toughness: 0,
+              epGain: 0,
+              spDelta: 0,
+            },
+            settings,
+            enemyBroken,
+            activeBuffs,
+            laughCount: hReward,
+            elationDefIgnoreBonus: hDefIg,
+          });
+          addDamage(actor, "elation", hTrap.mainDmg, `トラップ愉悦(${hibanaTrapCount}hit)`, false, hTrap.buffCount);
+        }
+      }
+    }
+    if (actor.char.id === "hibana" && spec.category === "ultimate") {
+      const a4Laugh = elationAllyCount >= 3 ? 8 : elationAllyCount === 2 ? 4 : 2;
+      const a4Shock = elationAllyCount >= 3 ? 4 : 1;
+      addLaughPool(2 + a4Laugh + (actor.slot.eidolon >= 4 ? 5 : 0));
+      hibanaShockLaugh += a4Shock;
+      if (actor.slot.eidolon >= 4) {
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "hibana_e4_elation",
+            label: "E4表情管理(愉悦度+36%)",
+            target: "self",
+            durationTurns: 3,
+            mods: { elationPower: 36 },
+          },
+        ]);
+      }
+      const hReward = laughRewards[actor.slotIndex] ?? 0;
+      if (hReward > 0) {
+        const hDefIg =
+          getHibanaElationDefIgnore(actor) + (yaoguangActor && yaoguangActor.slot.eidolon >= 1 ? 20 : 0);
+        const hUltElat = calcSkillDamage({
+          actor,
+          spec: {
+            label: "カメラは止めないで(愉悦)",
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: 0.48,
+            aoe: true,
+            toughness: 0,
+            epGain: 0,
+            spDelta: 0,
+          },
+          settings,
+          enemyBroken,
+          activeBuffs,
+          laughCount: hReward,
+          elationDefIgnoreBonus: hDefIg,
+        });
+        addDamage(actor, "elation", hUltElat.mainDmg, "カメラは止めないで(愉悦)", false, hUltElat.buffCount);
+      }
+    }
+    // 彼女が視ると決めた時（爻光餅）：味方対象必殺（非攻撃必殺）発動時に3T「超大吉」付与
+    if (actor.lc.id === "when_she_decides_to_see" && spec.category === "ultimate" && spec.multiplier === 0) {
+      applySheDecidesGreatLuck(actor);
+    }
+    // 爻光：スキル3T結界展開、通常/スキルで結界中ネタ+3、必殺でネタ+5＆3T耐性貫通+20%＆万象EP+12/ネタ+10＆ネタ非消費アッハ追加ターン即発動
+    if (actor.char.id === "yaoguang") {
+      if (spec.category === "skill") {
+        applyYaoguangZone();
+      }
+      if ((spec.category === "basic" || spec.category === "skill") && yaoguangZoneTurns > 0) {
+        addLaughPool(3);
+      }
+      if (spec.category === "ultimate") {
+        addLaughPool(5);
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "yaoguang_ult_respen",
+            label: "六爻はすべて吉(味方耐性貫通+20%)",
+            target: "team",
+            durationTurns: 3,
+            mods: { resPen: 20 },
+          },
+        ]);
+        if (aeonAhaActor) {
+          gainEp(actor, 12, true);
+          addLaughPool(10);
+        }
+        if (hasElationParty) {
+          triggerAhaTime({
+            fixedLaugh: actor.slot.eidolon >= 1 ? 40 : 20,
+            consumeLaugh: false,
+            dmgBoost: actor.slot.eidolon >= 4 ? 1.5 : 1.0,
+          });
+        }
+      }
+    }
+    // 爻光 天賦「大吉大利」：爻光が褒美所持時、味方攻撃後にランダム単体へ20%(万象24%)対応属性愉悦ダメ（SP消費攻撃なら2回、攻撃者愉悦<爻光なら爻光愉悦参照）
+    if (
+      yaoguangActor &&
+      spec.multiplier > 0 &&
+      (laughRewards[yaoguangActor.slotIndex] ?? 0) > 0 &&
+      spec.label !== "大吉大利(愉悦)"
+    ) {
+      const ygReward = laughRewards[yaoguangActor.slotIndex] ?? 0;
+      const ygElation = getYaoguangElationPower();
+      const hits = spec.spDelta < 0 ? 2 : 1;
+      const multPerHit = 0.2 * (aeonAhaActor ? 1.2 : 1.0);
+      const dkjSpec: CharacterSkillSpec = {
+        label: "大吉大利(愉悦)",
+        category: "elation",
+        scaleStat: "elation",
+        multiplier: multPerHit * hits,
+        aoe: false,
+        toughness: 0,
+        epGain: 0,
+        spDelta: 0,
+      };
+      const dRes = calcSkillDamage({
+        actor,
+        spec: dkjSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+        laughCount: ygReward,
+        elationPowerOverride: ygElation,
+        elationDefIgnoreBonus: yaoguangActor.slot.eidolon >= 1 ? 20 : 0,
+      });
+      addDamage(actor, "elation", dRes.mainDmg, dkjSpec.label, false, dRes.buffCount);
+    }
+    // パール：愉悦スキル「理性の描画、愉悦の脱構築」で付与された味方次回攻撃への追加愉悦ダメージ
+    if (pearlActor && spec.multiplier > 0 && pearlElationFollowReady[actor.slotIndex] && pearlElationFollowMult > 0) {
+      pearlElationFollowReady[actor.slotIndex] = false;
+      const pFollowSpec: CharacterSkillSpec = {
+        label: "理性の描画(追撃愉悦)",
+        category: "elation",
+        scaleStat: "elation",
+        multiplier: pearlElationFollowMult,
+        aoe: false,
+        toughness: 0,
+        epGain: 0,
+        spDelta: 0,
+      };
+      const pfRes = calcSkillDamage({
+        actor,
+        spec: pFollowSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+        laughCount: Math.max(1, laughRewards[actor.slotIndex] ?? laughRewards[pearlActor.slotIndex] ?? 0),
+      });
+      addDamage(actor, "elation", pfRes.mainDmg, pFollowSpec.label, false, pfRes.buffCount);
+    }
+    // パール：スキル褒美+15、強化通常(星月の幻造)でパール15%＋美学の底本ステータス参照60%(E6:+240%)氷愉悦、必殺で深層学習チャージ3＆行動順短縮/愉悦4名追加ターン
+    if (actor.char.id === "pearl" && spec.category === "skill") {
+      addPearlReward(15);
+    }
+    if (actor.char.id === "pearl" && spec.category === "enhancedBasic") {
+      const pReward = laughRewards[actor.slotIndex] ?? 0;
+      if (pReward > 0) {
+        const pSelfElat = calcSkillDamage({
+          actor,
+          spec: {
+            label: "星月の幻造(パール愉悦15%)",
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: 0.15,
+            aoe: true,
+            toughness: 0,
+            epGain: 0,
+            spDelta: 0,
+          },
+          settings,
+          enemyBroken,
+          activeBuffs,
+          laughCount: pReward,
+        });
+        addDamage(actor, "elation", pSelfElat.mainDmg, "星月の幻造(パール愉悦15%)", false, pSelfElat.buffCount);
+      }
+      if (pearlModelActor && pearlModelActor.char.path === "elation") {
+        const modelMult = 0.6 + (actor.slot.eidolon >= 6 ? 2.4 : 0);
+        const pModelElat = calcSkillDamage({
+          actor: pearlModelActor,
+          spec: {
+            label: "星月の幻造(底本参照愉悦)",
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: modelMult,
+            aoe: true,
+            toughness: 0,
+            epGain: 0,
+            spDelta: 0,
+          },
+          settings,
+          enemyBroken,
+          activeBuffs,
+          laughCount: Math.max(1, laughRewards[pearlModelActor.slotIndex] ?? pReward),
+        });
+        addDamage(pearlModelActor, "elation", pModelElat.mainDmg, "星月の幻造(底本参照愉悦)", false, pModelElat.buffCount);
+      }
+    }
+    if (actor.char.id === "pearl" && spec.category === "ultimate") {
+      addPearlReward(20);
+      actor.enhancedCharges = 3;
+      syncPearlDeepLearningBuff();
+      if (pearlModelActor) {
+        if (pearlModelActor.char.path === "elation") {
+          pearlA6Ready = true;
+        }
+        if (elationAllyCount >= 4) {
+          // 愉悦4名以上：美学の底本に追加ターン+1（褒美+30＆ネタ+60、E2は2倍）
+          pearlModelActor.nextAv = currentAv;
+          const mult2 = actor.slot.eidolon >= 2 ? 2 : 1;
+          const rAdd = 30 * mult2;
+          const lAdd = 60 * mult2;
+          laughRewards[pearlModelActor.slotIndex] = (laughRewards[pearlModelActor.slotIndex] ?? 0) + rAdd;
+          addLaughPool(lAdd);
+          pearlExtraTurnState = {
+            slotIndex: pearlModelActor.slotIndex,
+            rewardBonus: rAdd,
+            laughBonus: lAdd,
+          };
+        } else {
+          const adv = elationAllyCount === 3 ? 0.3 : elationAllyCount === 2 ? 0.15 : 0.1;
+          const baseAv = 10000 / pearlModelActor.stats.spd;
+          pearlModelActor.nextAv = Math.max(currentAv, pearlModelActor.nextAv - baseAv * adv);
+          if (actor.slot.eidolon >= 2) {
+            for (const other of actors) {
+              if (
+                other.slotIndex !== actor.slotIndex &&
+                other.slotIndex !== pearlModelActor.slotIndex &&
+                other.char.path === "elation"
+              ) {
+                const oBase = 10000 / other.stats.spd;
+                other.nextAv = Math.max(currentAv, other.nextAv - oBase * adv);
+              }
+            }
+          }
+        }
+      }
+    }
+    // パール A6「芸術という壁」：愉悦の美学の底本が必殺発動時、パールのEP固定+90回復
+    if (
+      pearlActor &&
+      pearlModelActor &&
+      pearlA6Ready &&
+      actor.slotIndex === pearlModelActor.slotIndex &&
+      spec.category === "ultimate"
+    ) {
+      pearlA6Ready = false;
+      gainEp(pearlActor, 90, true);
+    }
+    // 或る嘘の終幕（不死途餅）：追加攻撃を累計4回発動するたびに3T「影喰い」付与
+    if (actor.lc.id === "end_of_a_certain_lie" && spec.category === "fua") {
+      lieLcFuaCounts[actor.slotIndex] += 1;
+      if (lieLcFuaCounts[actor.slotIndex] >= 4) {
+        lieLcFuaCounts[actor.slotIndex] = 0;
+        applyEndOfLieShadow(actor);
+      }
+    }
+    // 不死途：スキルA2暴食+1、必殺A2暴食+2＆E4ATK+40%(3T)＆チャージ+3＆暴食4層毎の強化追撃連打
+    if (actor.char.id === "fushito" && spec.category === "skill") {
+      addFushitoGluttony(1);
+    }
+    if (actor.char.id === "fushito" && spec.category === "ultimate") {
+      addFushitoGluttony(2);
+      if (actor.slot.eidolon >= 4) {
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "fushito_e4_atk",
+            label: "E4真実(ATK+40%)",
+            target: "self",
+            durationTurns: 3,
+            mods: { atkPct: 40 },
+          },
+        ]);
+      }
+      fushitoCharge = Math.min(3, fushitoCharge + 3);
+      let consumedTotal = 0;
+      inFushitoFua = true;
+      while (fushitoGluttony >= 4) {
+        fushitoGluttony -= 4;
+        consumedTotal += 4;
+        syncFushitoDynamicBuffs();
+        executeSkill(
+          actor,
+          {
+            label: "饗宴・強化追撃(暴食-4)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 2.0,
+            toughness: 10,
+            epGain: 0,
+            spDelta: 0,
+          },
+          true,
+        );
+      }
+      inFushitoFua = false;
+      if (actor.slot.eidolon >= 2 && consumedTotal > 0) {
+        addFushitoGluttony(Math.floor(consumedTotal * 0.35));
+      }
+    }
+    // 不死途 天賦「深き怨み、牙で晴らそう」：他味方が攻撃後EP+8、チャージ1消費してATK200%追撃＆暴食+2
+    if (
+      fushitoActor &&
+      actor.slotIndex !== fushitoActor.slotIndex &&
+      spec.multiplier > 0 &&
+      !inFushitoFua
+    ) {
+      gainEp(fushitoActor, 8, false);
+      if (fushitoCharge >= 1) {
+        fushitoCharge -= 1;
+        inFushitoFua = true;
+        executeSkill(
+          fushitoActor,
+          {
+            label: "深き怨み、牙で晴らそう",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 2.0,
+            toughness: 10,
+            epGain: 5,
+            spDelta: 0,
+          },
+          true,
+        );
+        inFushitoFua = false;
+        addFushitoGluttony(2);
+      }
+    }
+    // 銀狼LV.999：戦闘スキルで爆笑ネタ+5
+    if (actor.char.id === "silverwolf_999" && spec.category === "skill") {
+      addLaughPool(5);
+    }
+    // 開拓者・愉悦：攻撃後EP+10＆ネタ+3、スキルで褒美+20(A6:+2)＆味方最大褒美参照の全体30%雷愉悦ダメ
+    if (actor.char.id === "trailblazer_elation" && (spec.category === "basic" || spec.category === "skill")) {
+      gainEp(actor, 10, true);
+      addLaughPool(3);
+      if (spec.category === "skill") {
+        const gainR = 20 + (tbElationA6Ready ? 2 : 0);
+        tbElationA6Ready = false;
+        laughRewards[actor.slotIndex] = (laughRewards[actor.slotIndex] ?? 0) + gainR;
+        if (actor.slot.eidolon >= 1) {
+          tbElationE1Stacks = Math.min(3, tbElationE1Stacks + 1);
+        }
+        const maxReward = Math.max(0, ...laughRewards);
+        if (maxReward > 0) {
+          const tbSkillElatSpec: CharacterSkillSpec = {
+            label: "風が騒がしい(愉悦)",
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: 0.3,
+            aoe: true,
+            toughness: 0,
+            epGain: 0,
+            spDelta: 0,
+          };
+          const tRes = calcSkillDamage({
+            actor,
+            spec: tbSkillElatSpec,
+            settings,
+            enemyBroken,
+            activeBuffs,
+            laughCount: maxReward,
+          });
+          addDamage(actor, "elation", tRes.mainDmg, tbSkillElatSpec.label, false, tRes.buffCount);
+        }
+      }
+    }
+    // 開拓者・愉悦：必殺技「飛べ、開拓と共に！」
+    if (actor.char.id === "trailblazer_elation" && spec.category === "ultimate") {
+      addLaughPool(5);
+      // A4「はじけよう！」：必殺後に味方SP+1
+      sp = Math.min(maxSp, sp + 1);
+      actor.spGenCount += 1;
+      const targetActor =
+        actors.find((a) => a.slotIndex !== actor.slotIndex && a.slotIndex === 0) ??
+        actors.find((a) => a.slotIndex !== actor.slotIndex && a.char.elationSpec) ??
+        actors.find((a) => a.slotIndex !== actor.slotIndex) ??
+        actor;
+      // 愉悦溢れる祝福(lc_24006)：味方単体必殺で対象愉悦度+12%(S5:24%) 2T
+      applyElationBlessingLc(actor, targetActor.slotIndex);
+      // 会心ダメバフ3T（星神アッハ/万象昇格時：+70%味方全体化、通常時：対象単体+50%）
+      if (aeonAhaActor) {
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "tb_elation_ult_cd_team",
+            label: "主人公補正(味方CD+70%)",
+            target: "team",
+            durationTurns: 3,
+            mods: { cd: 70 },
+          },
+        ]);
+      } else {
+        applyDynamicBuffs(targetActor.slotIndex, [
+          {
+            id: `tb_elation_ult_cd_${targetActor.slotIndex}`,
+            label: "飛べ、開拓と共に(CD+50%)",
+            target: "self",
+            durationTurns: 3,
+            mods: { cd: 50 },
+          },
+        ]);
+      }
+      // E2：対象単体の愉悦度+12% 2T
+      if (actor.slot.eidolon >= 2) {
+        applyDynamicBuffs(targetActor.slotIndex, [
+          {
+            id: `tb_elation_e2_${targetActor.slotIndex}`,
+            label: "E2名シーン準備中(愉悦度+12%)",
+            target: "self",
+            durationTurns: 2,
+            mods: { elationPower: 12 },
+          },
+        ]);
+      }
+      if (targetActor.char.elationSpec) {
+        const rewardAdd = 10 + tbElationE1Stacks * 2;
+        tbElationE1Stacks = 0;
+        if (targetActor.char.id === "feiyin") {
+          addFeiyinReward(rewardAdd, true);
+        } else {
+          laughRewards[targetActor.slotIndex] = (laughRewards[targetActor.slotIndex] ?? 0) + rewardAdd;
+        }
+        // 万象★主人公補正：対象が星神★アッハの場合、直前に開拓者の愉悦スキルを3倍＆味方最大褒美で発動し、その20%をアッハ確定ダメへ加算
+        let protagonistExtraTrue = 0;
+        if (targetActor.char.id === "aeon_aha") {
+          if (actor.slot.eidolon >= 4) {
+            applyDynamicBuffs(actor.slotIndex, [
+              { id: "tb_elation_e4_vuln", label: "E4(敵被ダメ+10%)", target: "enemy", durationTurns: 2, mods: { vuln: 10 } },
+            ]);
+          }
+          if (actor.slot.eidolon >= 6) {
+            applyDynamicBuffs(actor.slotIndex, [
+              { id: "tb_elation_e6_cd", label: "E6(自身CD+100%)", target: "self", durationTurns: 3, mods: { cd: 100 } },
+            ]);
+          }
+          const maxR = Math.max(20, ...laughRewards);
+          const tbProtagSpec: CharacterSkillSpec = {
+            label: "愉悦って言ったの聞こえなかった？(主人公補正3倍)",
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: (2.2 * 3) / Math.max(1, settings.enemyCount),
+            aoe: true,
+            toughness: 10,
+            epGain: 5,
+            spDelta: 0,
+          };
+          const pRes = calcSkillDamage({
+            actor,
+            spec: tbProtagSpec,
+            settings,
+            enemyBroken,
+            activeBuffs,
+            laughCount: maxR,
+          });
+          addDamage(actor, "elation", pRes.mainDmg, tbProtagSpec.label, true, pRes.buffCount);
+          protagonistExtraTrue = pRes.mainDmg * 0.2;
+        }
+        // 対象の愉悦スキルを爆笑ネタ固定20で即座に1回発動
+        applyBloomingSeasonVuln(targetActor);
+        tbElationA6Ready = true;
+        if (targetActor.char.id === "pearl") {
+          triggerPearlElationSkill(targetActor);
+        } else {
+          const instantMult =
+            targetActor.char.id === "trailblazer_elation"
+              ? 2.2 / Math.max(1, settings.enemyCount)
+              : targetActor.char.elationSpec.ahaTimeMultiplier;
+          const instSpec: CharacterSkillSpec = {
+            label: `${targetActor.char.name}・即愉悦スキル(ネタ20)`,
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: instantMult,
+            aoe: true,
+            toughness: 10,
+            epGain: 0,
+            spDelta: 0,
+          };
+          const instRes = calcSkillDamage({
+            actor: targetActor,
+            spec: instSpec,
+            settings,
+            enemyBroken,
+            activeBuffs,
+            isAhaTime: true,
+            laughCount: 20,
+          });
+          addDamage(targetActor, "elation", instRes.mainDmg, instSpec.label, true, instRes.buffCount);
+          if (protagonistExtraTrue > 0) {
+            addDamage(targetActor, "trueDmg", protagonistExtraTrue, "主人公補正(アッハ確定)", false, instRes.buffCount);
+          }
+          if (targetActor.char.id === "feiyin") {
+            addFeiyinReward(5 + (targetActor.slot.eidolon >= 1 ? 10 : 0), true);
+          }
+        }
+      } else {
+        // 愉悦スキルを持たない味方：行動順50%前進
+        const baseAv = 10000 / targetActor.stats.spd;
+        targetActor.nextAv = Math.max(currentAv, targetActor.nextAv - baseAv * 0.5);
+      }
+    }
+    // 緋英：戦闘スキルで爆笑ネタ+10＆褒美所持時に攻撃対象へ16%物理愉悦ダメージ
+    if (actor.char.id === "feiyin" && spec.category === "skill") {
+      addLaughPool(10);
+      const curReward = laughRewards[actor.slotIndex] ?? 0;
+      if (curReward > 0) {
+        const blastTargets = Math.min(3, settings.enemyCount);
+        const fSkillElatSpec: CharacterSkillSpec = {
+          label: "風紀・量刀にて裁かん(愉悦)",
+          category: "elation",
+          scaleStat: "elation",
+          multiplier: 0.16 * (blastTargets / Math.max(1, settings.enemyCount)),
+          aoe: true,
+          toughness: 0,
+          epGain: 0,
+          spDelta: 0,
+        };
+        const fRes = calcSkillDamage({
+          actor,
+          spec: fSkillElatSpec,
+          settings,
+          enemyBroken,
+          activeBuffs,
+          laughCount: curReward,
+        });
+        addDamage(actor, "elation", fRes.mainDmg, fSkillElatSpec.label, false, fRes.buffCount);
+      }
+    }
+    // 緋英：必殺技「剣歌・神鬼無赦」の動的バウンド(A2)・累計480の1.75倍・最低480褒美参照の愉悦ダメージ
+    if (actor.char.id === "feiyin" && spec.category === "ultimate") {
+      const a2ExtraBounces = settings.enemyCount >= 3 ? 1 : settings.enemyCount === 2 ? 2 : 4;
+      const bounceHits = 5 + a2ExtraBounces;
+      const boost = feiyinNextUltBoosted ? 1.75 : 1;
+      // 既に加算された全体160%分に対し、1.75倍差分＋バウンド(bounceHits×120%)を追加計算
+      const extraAtkMult = 1.6 * (boost - 1) + (bounceHits * 1.2 * boost) / Math.max(1, settings.enemyCount);
+      const fUltBounceSpec: CharacterSkillSpec = {
+        label: "剣歌・神鬼無赦(バウンド)",
+        category: "ultimate",
+        scaleStat: "atk",
+        multiplier: extraAtkMult,
+        aoe: true,
+        toughness: 0,
+        epGain: 0,
+        spDelta: 0,
+      };
+      const bRes = calcSkillDamage({
+        actor,
+        spec: fUltBounceSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+      });
+      addDamage(actor, "ultimate", bRes.mainDmg, fUltBounceSpec.label, false, bRes.buffCount);
+      // 必殺技の天賦愉悦ダメージ：全体24%＋バウンド各28%（褒美カウントは最低480）
+      const ultReward = Math.max(actor.maxEp, laughRewards[actor.slotIndex] ?? 0);
+      const ultElatMult = (0.24 + (bounceHits * 0.28) / Math.max(1, settings.enemyCount)) * boost;
+      const fUltElatSpec: CharacterSkillSpec = {
+        label: "剣歌・神鬼無赦(愉悦)",
+        category: "elation",
+        scaleStat: "elation",
+        multiplier: ultElatMult,
+        aoe: true,
+        toughness: 0,
+        epGain: 0,
+        spDelta: 0,
+      };
+      const uElatRes = calcSkillDamage({
+        actor,
+        spec: fUltElatSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+        laughCount: ultReward,
+      });
+      addDamage(actor, "elation", uElatRes.mainDmg, fUltElatSpec.label, false, uElatRes.buffCount);
+      feiyinNextUltBoosted = false;
+      feiyinUltCount += 1;
+      // 万象：超過EP(最大60)を返還（褒美非誘発）
+      if (feiyinOverflowEp > 0) {
+        const refund = feiyinOverflowEp;
+        feiyinOverflowEp = 0;
+        gainEp(actor, refund, true, true, true);
+      }
+      // E6：初回必殺および必殺4回ごとにEP+120固定回復
+      if (actor.slot.eidolon >= 6 && (feiyinUltCount === 1 || (feiyinUltCount - 1) % 4 === 0)) {
+        gainEp(actor, 120, true, false, false);
+      }
+    }
     if (isFromAllyTrigger && (spec.category === "fua" || spec.category === "memo" || spec.category === "elation")) {
       actor.fuaCount += 1;
+    }
+    // ロビン・夏空の歌：動的ムード加算（スキル+6、味方攻撃+1、スペシャルゲスト+2、E2+2）
+    if (robinSummerActor) {
+      if (actor.char.id === "robin_summer" && spec.category === "skill") {
+        addRobinSummerMood(6);
+      } else if (actor.char.id === "robin_summer" && spec.category === "ultimate") {
+        robinSummerSpecialGuestTurns = 2;
+      } else if (spec.multiplier > 0 && actor.slotIndex !== robinSummerActor.slotIndex) {
+        let gain = 1;
+        if (actor.slotIndex === 0 && robinSummerSpecialGuestTurns > 0) gain += 2;
+        if (robinSummerActor.slot.eidolon >= 2) gain += 2;
+        addRobinSummerMood(gain);
+        gainEp(robinSummerActor, 3, true); // A4 グルーヴEP+3
+      }
     }
   };
 
@@ -700,20 +5389,84 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (a.char.id === "firefly" && currentAv < fireflyCombustionEndAv) {
       return false;
     }
+    if (a.char.id === "phainon") {
+      return !phainonTransformed && a.specialStacks >= 12;
+    }
+    if (a.char.id === "cyrene") {
+      const need = cyreneTransformed ? 12 : 24;
+      return a.specialStacks >= need;
+    }
     if (a.char.specialUltStacks) {
       return a.specialStacks >= a.char.specialUltStacks;
     }
     return a.maxEp > 0 && a.ep >= a.maxEp - 0.01;
   };
 
-  const triggerAhaTime = () => {
-    for (const a of actors) {
+  const triggerAhaTime = (opts?: { fixedLaugh?: number; consumeLaugh?: boolean; dmgBoost?: number }) => {
+    let ahaTimeNonTrueTotal = 0;
+    const usedLaugh = opts?.fixedLaugh ?? laughPool;
+    const consumeLaugh = opts?.consumeLaugh ?? true;
+    const dmgBoost = opts?.dmgBoost ?? 1.0;
+    const ygE1DefIgnore = yaoguangActor && yaoguangActor.slot.eidolon >= 1 ? 20 : 0;
+    // 星神★アッハは常にアッハタイムの最後に発動するため、他の愉悦キャラを先に処理
+    const orderedActors = [
+      ...actors.filter((a) => a.char.id !== "aeon_aha"),
+      ...actors.filter((a) => a.char.id === "aeon_aha"),
+    ];
+    for (const a of orderedActors) {
       if (!a.char.elationSpec) continue;
+      applyBloomingSeasonVuln(a);
+      if (tbElationActor) tbElationA6Ready = true;
+      if (a.char.id === "trailblazer_elation") {
+        if (a.slot.eidolon >= 4) {
+          applyDynamicBuffs(a.slotIndex, [
+            { id: "tb_elation_e4_vuln", label: "E4(敵被ダメ+10%)", target: "enemy", durationTurns: 2, mods: { vuln: 10 } },
+          ]);
+        }
+        if (a.slot.eidolon >= 6) {
+          applyDynamicBuffs(a.slotIndex, [
+            { id: "tb_elation_e6_cd", label: "E6(自身CD+100%)", target: "self", durationTurns: 3, mods: { cd: 100 } },
+          ]);
+        }
+      }
+      if (a.char.id === "pearl") {
+        triggerPearlElationSkill(a);
+        gainEp(a, 5);
+        continue;
+      }
+      if (a.char.id === "yaoguang") {
+        // 爻光 愉悦スキル「君に卦を贈る」：凶星の囁き(敵被ダメ+16% 3T)＆A4 SP+1
+        applyDynamicBuffs(a.slotIndex, [
+          {
+            id: "yaoguang_elation_vuln",
+            label: "凶星の囁き(敵被ダメ+16%)",
+            target: "enemy",
+            durationTurns: 3,
+            mods: { vuln: 16 },
+          },
+        ]);
+        sp = Math.min(maxSp, sp + 1);
+        a.spGenCount += 1;
+      }
+      const baseAhaMult =
+        a.char.id === "trailblazer_elation"
+          ? 2.2 / Math.max(1, settings.enemyCount)
+          : a.char.id === "yaoguang"
+            ? (1.0 + 1.0 / Math.max(1, settings.enemyCount)) * (a.slot.eidolon >= 6 ? 2 : 1)
+            : a.char.id === "hibana"
+              ? (0.5 +
+                  (0.25 * (20 + (a.slot.eidolon >= 6 ? Math.min(40, Math.floor(usedLaugh)) : 0))) /
+                    Math.max(1, settings.enemyCount)) *
+                (aeonAhaActor ? 1.5 : 1.0)
+              : a.char.elationSpec.ahaTimeMultiplier;
+      if (a.char.id === "hibana") {
+        hibanaShockLaugh += 2;
+      }
       const ahaSpec: CharacterSkillSpec = {
-        label: "アッハタイム",
+        label: a.char.id === "aeon_aha" ? "月満ちる時に神はあり" : "アッハタイム",
         category: "elation",
         scaleStat: "elation",
-        multiplier: a.char.elationSpec.ahaTimeMultiplier,
+        multiplier: baseAhaMult * dmgBoost,
         aoe: true,
         toughness: 15,
         epGain: 10,
@@ -726,10 +5479,75 @@ export function runSimulation(input: RunSimInput): SimResult {
         enemyBroken,
         activeBuffs,
         isAhaTime: true,
+        laughCount:
+          a.char.id === "silverwolf_999" && a.slot.eidolon >= 4 ? usedLaugh * 5 : usedLaugh,
+        elationDefIgnoreBonus: ygE1DefIgnore + getHibanaElationDefIgnore(a),
       });
-      addDamage(a, "elation", mainDmg, "アッハタイム", true, buffCount);
+      addDamage(a, "elation", mainDmg, ahaSpec.label, true, buffCount);
+      ahaTimeNonTrueTotal += mainDmg;
       if (trueDmg > 0) addDamage(a, "trueDmg", trueDmg, "アッハ(確定)", false, buffCount);
+      // 緋英：愉悦スキル発動で自身に「爆笑の褒美」+5（E1:+10追加）
+      if (a.char.id === "feiyin") {
+        addFeiyinReward(5 + (a.slot.eidolon >= 1 ? 10 : 0), true);
+      }
+      // 銀狼LV.999 A4「トゥルーエンドの解放条件」：爆笑ネタ20/40以上でシークレットスコア+20/+40
+      if (a.char.id === "silverwolf_999" && sw999Actor) {
+        const bonusScore = laughPool >= 40 ? 40 : laughPool >= 20 ? 20 : 0;
+        if (bonusScore > 0) {
+          const cap = aeonAhaActor ? 360 : 240;
+          sw999SecretScore = Math.min(cap, sw999SecretScore + bonusScore);
+          sw999Actor.specialStacks = sw999SecretScore;
+          syncSw999ScoreBuff();
+        }
+      }
+      // 星神★アッハ：今回のアッハタイム合計ダメの20%（E4: 25%）を確定ダメージとして最後に発動＋味方全体CD+40%(3T)動的付与
+      if (a.char.id === "aeon_aha") {
+        const trueRatio = a.slot.eidolon >= 4 ? 0.25 : 0.2;
+        const ahaTrueDmg = ahaTimeNonTrueTotal * trueRatio;
+        if (ahaTrueDmg > 0) {
+          addDamage(a, "trueDmg", ahaTrueDmg, "月満ちる時に神はあり(確定)", false, buffCount);
+        }
+        a.specialStacks = Math.min(10, a.specialStacks + 1);
+        applyDynamicBuffs(a.slotIndex, [
+          {
+            id: "aeon_aha_talent_cd",
+            label: "爆笑ネタ40達成(味方CD+40%)",
+            target: "team",
+            durationTurns: 3,
+            mods: { cd: 40 },
+          },
+        ]);
+      }
       gainEp(a, 10);
+    }
+    // アッハタイム終了：爆笑ネタを各キャラの「爆笑の褒美」へ変換（爻光必殺の追加ターンはネタ非消費、星神アッハがいれば10%保持）
+    for (let i = 0; i < actors.length; i++) {
+      const prevReward = laughRewards[i] ?? 0;
+      // 緋英 A6「咲きても散らず」：他味方の褒美終了時に50%を緋英へ転換（E2でさらに+100%＝計100%）
+      if (feiyinActor && i !== feiyinActor.slotIndex && prevReward > 0) {
+        const a6Mult = feiyinActor.slot.eidolon >= 2 ? 1.0 : 0.5;
+        addFeiyinReward(prevReward * a6Mult, true);
+      }
+      laughRewards[i] = Math.max(laughRewards[i], usedLaugh);
+      // 緋英 A2「楽しむ大衆を眺めて」：出演番号が緋英より小さい味方が褒美獲得時に50%獲得（E2で1.5倍＝75%）
+      if (feiyinActor && i < feiyinActor.slotIndex && usedLaugh > 0) {
+        const a2Mult = feiyinActor.slot.eidolon >= 2 ? 0.75 : 0.5;
+        addFeiyinReward(usedLaugh * a2Mult, true);
+      }
+    }
+    if (feiyinActor) syncFeiyinDynamicBuffs();
+    if (consumeLaugh) {
+      laughPool = aeonAhaActor ? Math.floor(laughPool * 0.1) : 0;
+    }
+    if (hibanaActor) {
+      if (hibanaActor.slot.eidolon >= 1) {
+        addLaughPool(5);
+      }
+      if (hibanaActor.slot.eidolon >= 2) {
+        hibanaActor.nextAv = currentAv;
+        hibanaShockLaugh += 2;
+      }
+      syncHibanaLaughBuffs();
     }
   };
 
@@ -739,7 +5557,80 @@ export function runSimulation(input: RunSimInput): SimResult {
       const ready = actors.find((a) => canCastUlt(a));
       if (!ready) break;
       safety += 1;
-      if (ready.char.specialUltStacks) {
+      if (ready.char.id === "castorice") {
+        const overflowPct = Math.max(0, (castoriceBud / CASTORICE_BUD_MAX - 1) * 100);
+        castoriceBud = 0;
+        ready.specialStacks = 0;
+        farewellLcAdvReady = true;
+        if (ready.slot.eidolon >= 2) {
+          ready.nextAv = currentAv; // E2: 死竜召喚時キャストリス行動順100%前進
+          castoriceE2NextSkillBud = true;
+        }
+        triggerCastoriceDragonCycle(1.0, overflowPct);
+      } else if (ready.char.id === "phainon") {
+        ready.specialStacks -= 12;
+        phainonTransformed = true;
+        phainonTransformStartAv = currentAv;
+        phainonExtraTurnsLeft = 8;
+        phainonScourge += 4;
+        if (ready.slot.eidolon >= 1) {
+          applyDynamicBuffs(ready.slotIndex, [
+            { id: "phainon_e1_cd", label: "E1変身(CD+50%)", target: "self", durationTurns: 3, mods: { cd: 50 } },
+          ]);
+        }
+        const khaslanaRatio = ready.slot.eidolon >= 1 ? 0.66 : 0.6;
+        const pBaseSpd =
+          ready.char.base.spd +
+          (ready.lc.id === "thus_burns_the_dawn"
+            ? 12 + (8 * (Math.max(1, Math.min(5, ready.slot.superimpose)) - 1)) / 4
+            : (ready.lc.selfMods?.spdFlat ?? 0));
+        const khaslanaSpd = pBaseSpd * khaslanaRatio;
+        phainonKhaslanaAv = currentAv + 10000 / Math.max(30, khaslanaSpd);
+        syncPhainonBuffs();
+      } else if (ready.char.id === "cyrene") {
+        const need = cyreneTransformed ? 12 : 24;
+        ready.specialStacks -= need;
+        const wasFirst = !cyreneTransformed;
+        if (wasFirst) {
+          cyreneTransformed = true;
+          cyreneZoneTurns = 999;
+          syncCyreneZoneBuff();
+          // デミウルゴス召喚：キュレネ＆デミウルゴスHP+24%・CR+50%
+          activeBuffs.push({
+            id: "_cyrene_demiurge_self",
+            label: "過去のさざ波(HP+24%/CR+50%)",
+            sourceSlot: ready.slotIndex,
+            target: "self",
+            remainingTurns: 99,
+            stacks: 1,
+            maxStacks: 1,
+            mods: { hpPct: 24, cr: 50 },
+          });
+          // 初回必殺：自身以外の全味方の必殺技を即座に発動可能にする
+          for (const other of actors) {
+            if (other.slotIndex === ready.slotIndex) continue;
+            if (other.char.specialUltStacks) {
+              other.specialStacks = Math.max(other.specialStacks, other.char.specialUltStacks);
+            } else {
+              other.ep = other.maxEp;
+            }
+          }
+          // E6：初回必殺時に味方全体行動順100%前進
+          if (ready.slot.eidolon >= 6) {
+            for (const a of actors) {
+              a.nextAv = currentAv;
+            }
+          }
+          cyreneStories += 1; // 召喚時物語+1
+        }
+        // 必殺発動後物語+1＆デミウルゴス追加ターン（詩付与または花と矢の舞曲）
+        cyreneStories += 1;
+        castDemiurgePoem();
+        if (cyreneStories >= 3) {
+          cyreneStories = 0;
+          castDemiurgeFlowerArrow(true);
+        }
+      } else if (ready.char.specialUltStacks) {
         ready.specialStacks -= ready.char.specialUltStacks;
       } else {
         ready.ep = 0;
@@ -756,12 +5647,89 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (ready.char.enhancedChargesOnUlt) {
         ready.enhancedCharges = Math.max(ready.enhancedCharges, ready.char.enhancedChargesOnUlt);
       }
-      executeSkill(ready, ready.char.ultimate, false);
+      // 「在るがままの我」必殺発動時：消費EP×0.2%(最大72%/S5:144%)の必殺与ダメ＆3T味方全体CD+24%(S5:48%)
+      let ultSpecToCast = ready.char.ultimate;
+      if (ready.lc.id === "as_i_am") {
+        const sFactor = 1 + (Math.max(1, Math.min(5, ready.slot.superimpose)) - 1) / 4;
+        const ultBonus = Math.min(72 * sFactor, ready.maxEp * 0.2 * sFactor);
+        ultSpecToCast = {
+          ...ultSpecToCast,
+          extraDmgPct: (ultSpecToCast.extraDmgPct ?? 0) + ultBonus,
+        };
+        applyDynamicBuffs(ready.slotIndex, [
+          {
+            id: "lc_as_i_am_cd",
+            label: `王の娯楽(味方CD+${24 * sFactor}%)`,
+            target: "team",
+            durationTurns: 3,
+            mods: { cd: 24 * sFactor },
+          },
+        ]);
+      }
+      // セイバー：ギルガメッシュ連携後の次必殺与ダメ200%
+      if (ready.char.id === "saber" && saberNextUltDouble) {
+        saberNextUltDouble = false;
+        ultSpecToCast = { ...ultSpecToCast, multiplier: ultSpecToCast.multiplier * 2.0 };
+      }
+      // 千冶・刃：結界未展開なら「骨は炉に、血肉は薪にす」（結界展開・速度70カウントダウン）、結界中なら全体350%HP（E6:×1.5）
+      if (ready.char.id === "blade_senji") {
+        if (currentAv >= bladeSenjiZoneEndAv) {
+          bladeSenjiZoneEndAv = currentAv + 10000 / 70;
+          syncBladeSenjiZoneBuffs(true);
+          applyShuraFlame();
+          ultSpecToCast = {
+            label: "骨は炉に、血肉は薪にす(結界展開)",
+            category: "ultimate",
+            scaleStat: "hp",
+            multiplier: 0,
+            toughness: 0,
+            epGain: 5,
+            spDelta: 0,
+          };
+        } else if (ready.slot.eidolon >= 6) {
+          ultSpecToCast = { ...ultSpecToCast, multiplier: ultSpecToCast.multiplier * 1.5 };
+        }
+      }
+      executeSkill(ready, ultSpecToCast, false);
+      // 遠坂凛 A6: 必殺時宝石エネルギー+12（E6: +24＆追加ターン）
+      if (ready.char.id === "rin_tohsaka") {
+        rinGemEnergy += ready.slot.eidolon >= 6 ? 24 : 12;
+        if (ready.slot.eidolon >= 6) {
+          ready.nextAv = currentAv;
+        }
+      }
+      // ギルガメッシュ：自身必殺で興+2(E2:+5)、味方必殺で「王が背負う」(3T必殺+40%)＆A2興+2＆消費EP30%固定回復
+      if (gilActor) {
+        if (ready.char.id === "gilgamesh") {
+          addGilInterest(2 + (ready.slot.eidolon >= 2 ? 5 : 0));
+        } else {
+          addGilInterest(2);
+          gainEp(gilActor, ready.maxEp * 0.3, true);
+          applyDynamicBuffs(gilActor.slotIndex, [
+            {
+              id: "gil_king_burden",
+              label: "王が背負う(必殺与ダメ+40%)",
+              target: "self",
+              durationTurns: 3,
+              mods: { categoryDmgBonus: { ultimate: 40 } },
+            },
+          ]);
+        }
+      }
 
       if (ready.lc.spOnUlt) {
         sp = Math.min(maxSp, sp + ready.lc.spOnUlt);
         spGenerated += ready.lc.spOnUlt;
         ready.spGenCount += ready.lc.spOnUlt;
+      }
+      if (ready.lc.actionAdvancePartyOnUlt) {
+        for (const a of actors) {
+          const baseAv = 10000 / a.stats.spd;
+          a.nextAv = Math.max(
+            currentAv,
+            a.nextAv - baseAv * (ready.lc.actionAdvancePartyOnUlt / 100),
+          );
+        }
       }
       if (ready.relic.actionAdvanceOnUlt) {
         const baseAv = 10000 / ready.stats.spd;
@@ -773,11 +5741,492 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (ready.char.ultimate.triggersElationTime && hasElationParty) {
         triggerAhaTime();
       }
+      // 星神★アッハ必殺：アッハタイム行動順20%前進（E6初回は100%前進）
+      if (ready.char.id === "aeon_aha" && hasElationParty) {
+        if (ready.slot.eidolon >= 6 && !aeonAhaE6Used) {
+          aeonAhaE6Used = true;
+          ahaTimeNextAv = currentAv;
+          addLaughPool(100);
+        } else {
+          ahaTimeNextAv = Math.max(currentAv, ahaTimeNextAv - ahaBaseAv * 0.2);
+        }
+      }
+      // 銀狼LV.999 必殺「無敵プレイヤー」：A6でスコア+20、銀狼餅で爆笑ネタ+20(S5:40)、E1結界被ダメ+20%
+      if (ready.char.id === "silverwolf_999") {
+        sw999Invincible = true;
+        const cap = aeonAhaActor ? 360 : 240;
+        sw999SecretScore = Math.min(cap, sw999SecretScore + 20);
+        if (ready.lc.id === "welcome_to_galaxy_city") {
+          const s = Math.max(1, Math.min(5, ready.slot.superimpose));
+          addLaughPool(20 + ((40 - 20) * (s - 1)) / 4);
+        }
+        if (ready.slot.eidolon >= 1) {
+          applyDynamicBuffs(ready.slotIndex, [
+            {
+              id: "sw999_e1_vuln",
+              label: "E1結界(敵被ダメ+20%)",
+              target: "enemy",
+              durationTurns: 3,
+              mods: { vuln: 20 },
+            },
+          ]);
+        }
+        syncSw999ScoreBuff();
+      }
+      // ホタル・燐光 × 開拓者・終焉 連携追加攻撃「色褪せぬ誓い」（各自の個別ステータスで計算）
+      if (ready.char.id === "firefly_phosphor" || ready.char.id === "trailblazer_finality") {
+        const ffActor = actors.find((a) => a.char.id === "firefly_phosphor");
+        const tbActor = actors.find((a) => a.char.id === "trailblazer_finality");
+        if (ffActor && tbActor) {
+          const hasMatsuro = tbActor.lc.id === "lc_23070";
+          starWishStacks += hasMatsuro ? 2 : 1;
+          while (starWishStacks >= 2) {
+            starWishStacks -= 2;
+            const matsuroJointBreakBonus = hasMatsuro
+              ? 30 + ((70 - 30) * (Math.max(1, Math.min(5, tbActor.slot.superimpose)) - 1)) / 4
+              : 0;
+            if (matsuroJointBreakBonus > 0) {
+              activeBuffs.push({
+                id: "_matsuro_joint_break",
+                label: "末路連携弱点撃破ダメ",
+                sourceSlot: tbActor.slotIndex,
+                target: "team",
+                remainingTurns: 1,
+                stacks: 1,
+                maxStacks: 1,
+                mods: { breakDmgBonus: matsuroJointBreakBonus },
+              });
+            }
+            executeSkill(
+              ffActor,
+              {
+                label: "色褪せぬ誓い(連携・ホタル)",
+                category: "fua",
+                scaleStat: "reverseBreak",
+                multiplier: 3.5,
+                aoe: true,
+                toughness: 20,
+                epGain: 0,
+                spDelta: 0,
+              },
+              true,
+            );
+            executeSkill(
+              tbActor,
+              {
+                label: "色褪せぬ誓い(連携・開拓者)",
+                category: "fua",
+                scaleStat: "reverseBreak",
+                multiplier: 2.5,
+                aoe: true,
+                toughness: 20,
+                epGain: 0,
+                spDelta: 0,
+              },
+              true,
+            );
+            if (matsuroJointBreakBonus > 0) {
+              const jIdx = activeBuffs.findIndex((b) => b.id === "_matsuro_joint_break");
+              if (jIdx >= 0) activeBuffs.splice(jIdx, 1);
+            }
+          }
+        }
+      }
+      // エレン × アストラ・ヤオ 連携「零号リンク」（各自の個別ステータスで計算）
+      if (ready.char.id === "ellen" || ready.char.id === "astra_yao") {
+        const ellenActor = actors.find((a) => a.char.id === "ellen");
+        const astraActor = actors.find((a) => a.char.id === "astra_yao");
+        if (ellenActor && astraActor) {
+          const jointDiveSpec: CharacterSkillSpec = {
+            label: "極海潜水式(零号リンク)",
+            category: "enhancedBasic",
+            scaleStat: "atk",
+            multiplier: 10.0, // 400%/240%拡散 + 3×200%バウンド
+            blastRatio: 0.45,
+            toughness: 30,
+            epGain: 20,
+            spDelta: 0,
+          };
+          if (ready.char.id === "astra_yao") {
+            // アストラ必殺後：アストラ強化通常(160%全体) → エレン通常(100%) → エレン極海潜水式
+            executeSkill(astraActor, astraActor.char.basic, true);
+            executeSkill(ellenActor, ellenActor.char.basic, true);
+            executeSkill(ellenActor, jointDiveSpec, true);
+          } else {
+            // エレン必殺後：エレン極海潜水式 → アストラ拡散通常(180%/90%) → アストラ追加ターン(100%前進)
+            executeSkill(ellenActor, jointDiveSpec, true);
+            executeSkill(
+              astraActor,
+              {
+                label: "ダンス、弾む音色(零号リンク)",
+                category: "enhancedBasic",
+                scaleStat: "atk",
+                multiplier: 1.8,
+                blastRatio: 0.5,
+                toughness: 15,
+                epGain: 20,
+                spDelta: 0,
+                actionAdvanceSelf: 100,
+              },
+              true,
+            );
+          }
+        } else if (ready.char.id === "astra_yao" && !ellenActor) {
+          // エレン不在時：アストラ・ヤオは必殺後にEP+40回復
+          gainEp(ready, 40, true);
+        }
+      }
       triggerAllyReactions(ready.slotIndex, true);
     }
   };
 
-  // 開幕バフ & 秘技フェーズ (AV = 0)
+  // 千冶・刃 動的状態（無量忿怒結界 速度70カウントダウン・修羅の炎・A6万淬の心・因果清算チャージ9）
+  const bladeSenjiActor = actors.find((a) => a.char.id === "blade_senji");
+  let bladeSenjiZoneEndAv = -1;
+  let bladeSenjiCharge = 0;
+
+  const syncBladeSenjiZoneBuffs = (active: boolean) => {
+    if (!bladeSenjiActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id.startsWith("_bs_zone_")) activeBuffs.splice(i, 1);
+    }
+    if (!active) return;
+    const hasOtherNihility = actors.some(
+      (a) => a.slotIndex !== bladeSenjiActor.slotIndex && a.char.path === "nihility",
+    );
+    // 無量忿怒：自身CR+20%/CD+60% + 他虚無不在ならA6自身与ダメ+75%
+    activeBuffs.push({
+      id: "_bs_zone_self",
+      label: "無量忿怒(自身CR+20%/CD+60%)",
+      sourceSlot: bladeSenjiActor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: { cr: 20, cd: 60, dmgBonus: hasOtherNihility ? 0 : 75 },
+    });
+    // A6万淬の心：味方与ダメ+50%(E4:+100%) + 他虚無ありなら味方必殺+75% + E1全属性耐性-20%
+    activeBuffs.push({
+      id: "_bs_zone_team",
+      label: "万淬の心(結界)",
+      sourceSlot: bladeSenjiActor.slotIndex,
+      target: "team",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: {
+        dmgBonus: bladeSenjiActor.slot.eidolon >= 4 ? 100 : 50,
+        categoryDmgBonus: hasOtherNihility ? { ultimate: 75 } : undefined,
+        resPen: bladeSenjiActor.slot.eidolon >= 1 ? 20 : 0,
+      },
+    });
+  };
+
+  const applyShuraFlame = () => {
+    if (!bladeSenjiActor) return;
+    applyDynamicBuffs(bladeSenjiActor.slotIndex, [
+      {
+        id: "bs_shura_flame",
+        label: "修羅の炎(防御-30%/被ダメ+50%)",
+        target: "enemy",
+        durationTurns: 2,
+        mods: { defIgnore: 30, vuln: 50 },
+      },
+    ]);
+  };
+
+  // 遠坂凛 動的状態（A2優雅たれ・A4速度20% 3T・宝石エネルギー・自在遠坂流連携・静かに瞬く小さな火）
+  const rinActor = actors.find((a) => a.char.id === "rin_tohsaka");
+  const archerActor = actors.find((a) => a.char.id === "archer");
+  let rinGemEnergy = rinActor ? 30 : 0; // 開幕20 + 秘技10
+  let rinJointUsedThisTurn = false;
+
+  const grantRinSpReaction = (actingActor: ActorRuntime, spChangedAbs: number) => {
+    if (!rinActor || spChangedAbs <= 0) return;
+    rinGemEnergy += spChangedAbs;
+    const isRinSelf = actingActor.slotIndex === rinActor.slotIndex;
+    applyDynamicBuffs(actingActor.slotIndex, [
+      {
+        id: `rin_gem_cd_${actingActor.slotIndex}`,
+        label: "宝石魔術(CD+70%)",
+        target: "self",
+        durationTurns: 2,
+        maxStacks: isRinSelf && rinActor.slot.eidolon >= 4 ? 2 : 1,
+        mods: { cd: 70 },
+      },
+    ]);
+  };
+
+  const triggerRinLcCrownIfEligible = (spSpentThisTurn: number) => {
+    if (spSpentThisTurn < 4) return;
+    for (const a of actors) {
+      if (a.lc.id !== "quietly_flickering_small_fire") continue;
+      const s = Math.max(1, Math.min(5, a.slot.superimpose));
+      const defIg = 20 + ((36 - 20) * (s - 1)) / 4;
+      const skDmg = 72 + ((120 - 72) * (s - 1)) / 4;
+      applyDynamicBuffs(a.slotIndex, [
+        {
+          id: "lc_rin_crown_def",
+          label: `輝く王冠(味方防御無視${defIg}%)`,
+          target: "team",
+          durationTurns: 3,
+          mods: { defIgnore: defIg },
+        },
+        {
+          id: "lc_rin_crown_skill",
+          label: `輝く王冠(スキル与ダメ+${skDmg}%)`,
+          target: "self",
+          durationTurns: 3,
+          mods: { categoryDmgBonus: { skill: skDmg, enhancedSkill: skDmg } },
+        },
+      ]);
+    }
+  };
+
+  if (rinActor) {
+    // A2「優雅たれ」：戦闘開始時、遠坂凛（＆同PTアーチャー）にATK+150%・量子耐性貫通+15%
+    const targets = [rinActor, ...(archerActor ? [archerActor] : [])];
+    for (const t of targets) {
+      activeBuffs.push({
+        id: `_rin_a2_grace_${t.slotIndex}`,
+        label: "優雅たれ(ATK+150%/量子貫通15%)",
+        sourceSlot: t.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { atkPct: 150, resPen: 15 },
+      });
+    }
+    // A4「淑女らしく」：開幕3T速度+20%
+    applyDynamicBuffs(rinActor.slotIndex, [
+      {
+        id: "rin_a4_spd",
+        label: "淑女らしく(速度+20%)",
+        target: "self",
+        durationTurns: 3,
+        mods: { spdPct: 20 },
+      },
+    ]);
+  }
+
+  if (castoriceActor) {
+    // 秘技「慟哭、死の兆しを贈る」：開幕死竜HP50%で即召喚＆味方HP40%消費
+    let techHpLost = 0;
+    for (const ally of actors) techHpLost += ally.stats.hp * 0.4;
+    applyCastoriceHpLossReaction(techHpLost);
+    triggerCastoriceDragonCycle(0.5, 0);
+  }
+
+  if (cipherActor) {
+    // 秘技「長靴をはいた猫」：開幕敵全体ATK100%（このダメージの記録値+200%＝追加で2倍加算）
+    const cTech = calcSkillDamage({
+      actor: cipherActor,
+      spec: { label: "長靴をはいた猫(秘技)", category: "basic", scaleStat: "atk", multiplier: 1.0, aoe: true, toughness: 10, epGain: 0, spDelta: 0 },
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(cipherActor, "basic", cTech.mainDmg, "長靴をはいた猫(秘技)", true, cTech.buffCount);
+    const n = Math.max(1, settings.enemyCount);
+    cipherRecordedDmg += cTech.mainDmg * ((0.12 + 0.08 * (n - 1)) / n) * 2 * getCipherRecordMult();
+  }
+
+  if (phainonActor) {
+    // 秘技「終わりの始まり」：開幕敵全体ATK200%
+    const pTech = calcSkillDamage({
+      actor: phainonActor,
+      spec: { label: "終わりの始まり(秘技)", category: "basic", scaleStat: "atk", multiplier: 2.0, aoe: true, toughness: 10, epGain: 0, spDelta: 0 },
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(phainonActor, "basic", pTech.mainDmg, "終わりの始まり(秘技)", true, pTech.buffCount);
+  }
+
+  if (archerUnit) {
+    // 秘技「千里眼」：開幕敵全体ATK200%（チャージ+1は初期2に反映済）
+    const aTech = calcSkillDamage({
+      actor: archerUnit,
+      spec: { label: "千里眼(秘技)", category: "basic", scaleStat: "atk", multiplier: 2.0, aoe: true, toughness: 10, epGain: 0, spDelta: 0 },
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(archerUnit, "basic", aTech.mainDmg, "千里眼(秘技)", true, aTech.buffCount);
+    checkArcherA6SpGain();
+  }
+
+  if (hibanaActor) {
+    // 秘技「収益化」：開幕敵全体ATK50%＆SP+2
+    const hTechSpec: CharacterSkillSpec = {
+      label: "収益化(秘技)",
+      category: "basic",
+      scaleStat: "atk",
+      multiplier: 0.5,
+      aoe: true,
+      toughness: 10,
+      epGain: 0,
+      spDelta: 0,
+    };
+    const htRes = calcSkillDamage({
+      actor: hibanaActor,
+      spec: hTechSpec,
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(hibanaActor, "basic", htRes.mainDmg, hTechSpec.label, true, htRes.buffCount);
+    sp = Math.min(maxSp, sp + 2);
+    spGenerated += 2;
+    hibanaActor.spGenCount += 2;
+    syncHibanaLaughBuffs();
+  }
+
+  if (fushitoActor) {
+    syncFushitoDynamicBuffs();
+    // 秘技「憎き手よ、食らうがいい」：開幕敵全体ATK100%（チャージ+1は初期3に反映済）
+    const fTechSpec: CharacterSkillSpec = {
+      label: "憎き手よ、食らうがいい(秘技)",
+      category: "basic",
+      scaleStat: "atk",
+      multiplier: 1.0,
+      aoe: true,
+      toughness: 10,
+      epGain: 0,
+      spDelta: 0,
+    };
+    const ftRes = calcSkillDamage({
+      actor: fushitoActor,
+      spec: fTechSpec,
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(fushitoActor, "basic", ftRes.mainDmg, fTechSpec.label, true, ftRes.buffCount);
+  }
+
+  if (feiyinActor) {
+    syncFeiyinDynamicBuffs();
+    // 秘技「落英・思い出も散りて」：開幕敵全体ATK100%＋「爆笑の褒美」20獲得（天賦でEP+20連動）
+    const techSpec: CharacterSkillSpec = {
+      label: "落英・思い出も散りて(秘技)",
+      category: "basic",
+      scaleStat: "atk",
+      multiplier: 1.0,
+      aoe: true,
+      toughness: 10,
+      epGain: 0,
+      spDelta: 0,
+    };
+    const tRes = calcSkillDamage({
+      actor: feiyinActor,
+      spec: techSpec,
+      settings,
+      enemyBroken,
+      activeBuffs,
+    });
+    addDamage(feiyinActor, "basic", tRes.mainDmg, techSpec.label, true, tRes.buffCount);
+    addFeiyinReward(20, true);
+  }
+
+  // ギルガメッシュ 動的状態（A6王の争覇・興・A4孤高の英雄・セイバー連携8回・在るがままの我）
+  const gilActor = actors.find((a) => a.char.id === "gilgamesh");
+  const saberActor = actors.find((a) => a.char.id === "saber");
+  let gilInterest = 0; // 興
+  let gilA4Stacks = 0; // A4 孤高の英雄（最大6層: 各CD+25%）
+  let gilSaberJointCount = 0; // 攻撃を許す 累計攻撃回数（8で発動）
+  let saberNextUltDouble = false;
+
+  const addGilInterest = (n: number) => {
+    if (!gilActor || n <= 0) return;
+    gilInterest += n;
+    const prevA4 = gilA4Stacks;
+    gilA4Stacks = Math.min(6, gilA4Stacks + n);
+    if (gilA4Stacks > prevA4) {
+      for (let i = activeBuffs.length - 1; i >= 0; i--) {
+        if (activeBuffs[i].id === "_gil_a4_cd") activeBuffs.splice(i, 1);
+      }
+      activeBuffs.push({
+        id: "_gil_a4_cd",
+        label: `孤高の英雄(CD+${gilA4Stacks * 25}%)`,
+        sourceSlot: gilActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { cd: gilA4Stacks * 25 },
+      });
+    }
+  };
+
+  if (gilActor) {
+    // 秘技で興+3（E2でさらに+5）
+    addGilInterest(3 + (gilActor.slot.eidolon >= 2 ? 5 : 0));
+    // A6「王の争覇」：各味方の最大EP140超過分に応じてATK&CD+20%〜120%を個別付与
+    for (const a of actors) {
+      const epOver = Math.max(0, Math.min(100, a.char.base.maxEp - 140));
+      const bonus = 20 + epOver;
+      activeBuffs.push({
+        id: `_gil_a6_ep_${a.slotIndex}`,
+        label: `王の争覇(ATK/CD+${bonus}%)`,
+        sourceSlot: a.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { atkPct: bonus, cd: bonus },
+      });
+    }
+  }
+  // 「在るがままの我」開幕3T 味方全体CD+24%(S5:48%)
+  for (const a of actors) {
+    if (a.lc.id === "as_i_am") {
+      const cdVal = 24 * (1 + (Math.max(1, Math.min(5, a.slot.superimpose)) - 1) / 4);
+      applyDynamicBuffs(a.slotIndex, [
+        {
+          id: "lc_as_i_am_cd",
+          label: `王の娯楽(味方CD+${cdVal}%)`,
+          target: "team",
+          durationTurns: 3,
+          mods: { cd: cdVal },
+        },
+      ]);
+    }
+  }
+
+  // 姫子・旅立ち：PT内に他の開拓仲間（開拓者・丹恒・三月なのか・ヴェルト）がいる場合のみ同行協定を動的発動
+  const himekoDepActor = actors.find((a) => a.char.id === "himeko_departure");
+  if (himekoDepActor) {
+    const EXPRESS_IDS = new Set([
+      "trailblazer_destruction",
+      "trailblazer_preservation",
+      "trailblazer_harmony",
+      "trailblazer_remembrance",
+      "trailblazer_elation",
+      "trailblazer_finality",
+      "dan_heng",
+      "danheng_il",
+      "danheng_terravox",
+      "march7th",
+      "march7th_hunt",
+      "welt",
+    ]);
+    const hasExpressAlly = actors.some(
+      (a) => a.slotIndex !== himekoDepActor.slotIndex && EXPRESS_IDS.has(a.char.id),
+    );
+    if (hasExpressAlly) {
+      applyDynamicBuffs(himekoDepActor.slotIndex, [
+        {
+          id: "himeko_dep_agreement",
+          label: "同行協定：裁決(与ダメ+100%/必殺+100%)",
+          target: "self",
+          durationTurns: 99,
+          mods: { dmgBonus: 100, categoryDmgBonus: { ultimate: 100 } },
+        },
+      ]);
+    }
+  }
   for (const a of actors) {
     applyDynamicBuffs(a.slotIndex, a.char.onStartBuffs);
     if (a.char.technique) {
@@ -793,8 +6242,20 @@ export function runSimulation(input: RunSimInput): SimResult {
   while (iter < MAX_ITER) {
     iter += 1;
 
-    let minAv = Math.min(enemyNextAv, ahaTimeNextAv);
+    let minAv = Math.min(
+      enemyNextAv,
+      phainonTransformed ? Infinity : ahaTimeNextAv,
+      phainonTransformed ? Infinity : robinSummerCountdownAv,
+      phainonTransformed ? Infinity : dhtDragonAv,
+      phainonTransformed ? Infinity : evernightMemoAv,
+      phainonTransformed ? Infinity : aglaeaGarmentAv,
+      phainonTransformed ? Infinity : aglaeaCountdownAv,
+      phainonKhaslanaAv,
+      bladeSenjiZoneEndAv > currentAv ? bladeSenjiZoneEndAv : Infinity,
+    );
     for (const a of actors) {
+      if (phainonTransformed && a.char.id !== "phainon") continue;
+      if (phainonTransformed && a.char.id === "phainon") continue; // カスライナは追加ターン(phainonKhaslanaAv)のみ行動
       if (a.nextAv < minAv) minAv = a.nextAv;
       if (a.periodicFuaAv < minAv) minAv = a.periodicFuaAv;
     }
@@ -802,9 +6263,276 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (minAv > settings.totalAv + 0.001) break;
     currentAv = minAv;
 
+    // 千冶・刃「無量忿怒」カウントダウン終了（結界解除＆A2: EP75%未満なら75%回復）
+    if (bladeSenjiActor && bladeSenjiZoneEndAv > 0 && Math.abs(currentAv - bladeSenjiZoneEndAv) < 0.01) {
+      bladeSenjiZoneEndAv = -1;
+      syncBladeSenjiZoneBuffs(false);
+      if (bladeSenjiActor.ep < bladeSenjiActor.maxEp * 0.75) {
+        bladeSenjiActor.ep = bladeSenjiActor.maxEp * 0.75;
+      }
+      castReadyUlts();
+      continue;
+    }
+
+    // ロビン・夏空の歌 フィーバーカウントダウン（速度140：現在ムードの50%/最低12消費、0で終了＆50%前進）
+    if (robinSummerActor && Math.abs(currentAv - robinSummerCountdownAv) < 0.01) {
+      const consume = Math.max(12, Math.floor(robinSummerMood * 0.5));
+      robinSummerMood = Math.max(0, robinSummerMood - consume);
+      if (robinSummerMood <= 0) {
+        robinSummerFever = false;
+        robinSummerCountdownAv = Infinity;
+        const baseAv = 10000 / robinSummerActor.stats.spd;
+        robinSummerActor.nextAv = Math.max(currentAv, robinSummerActor.nextAv - baseAv * 0.5);
+      } else {
+        robinSummerCountdownAv = currentAv + 10000 / 140;
+        if (robinSummerActor.slot.eidolon >= 6) gainEp(robinSummerActor, 140, true);
+      }
+      syncRobinSummerDynamicBuffs();
+      castReadyUlts();
+      continue;
+    }
+
+    // アグライア「至高の姿」カウントダウン終了（速度100）：ラフトラ退場＆EP+20＆A4で速度層数1層保持
+    if (aglaeaActor && aglaeaSupreme && Math.abs(currentAv - aglaeaCountdownAv) < 0.01) {
+      aglaeaSupreme = false;
+      aglaeaGarmentActive = false;
+      aglaeaCountdownAv = Infinity;
+      aglaeaGarmentAv = Infinity;
+      aglaeaSpdStacks = Math.min(1, aglaeaSpdStacks);
+      gainEp(aglaeaActor, 20, false);
+      syncAglaeaBuffs();
+      castReadyUlts();
+      continue;
+    }
+
+    // アグライア精霊「ラフトラ」行動（サイフォスの罠110%/66%・EP+10・速度+55最大6/E4:7層・E1 EP+20）
+    if (aglaeaActor && aglaeaGarmentActive && Math.abs(currentAv - aglaeaGarmentAv) < 0.01) {
+      if (aglaeaActor.lc.id === "time_woven_into_gold") addGoldLcBrocade(aglaeaActor);
+      const gRes = calcSkillDamage({
+        actor: aglaeaActor,
+        spec: { label: "サイフォスの罠(ラフトラ)", category: "memo", scaleStat: "atk", multiplier: 1.1, blastRatio: 0.6, toughness: 10, epGain: 0, spDelta: 0 },
+        settings,
+        enemyBroken,
+        activeBuffs,
+      });
+      addDamage(aglaeaActor, "memo", gRes.mainDmg, "サイフォスの罠(ラフトラ)", true, gRes.buffCount);
+      if (gRes.trueDmg > 0) addDamage(aglaeaActor, "trueDmg", gRes.trueDmg, "ラフトラ(確定)", false, gRes.buffCount);
+      applyToughness(aglaeaActor, 10);
+      gainEp(aglaeaActor, 10 + (aglaeaActor.slot.eidolon >= 1 ? 20 : 0), false);
+      const maxSpdStacks = aglaeaActor.slot.eidolon >= 4 ? 7 : 6;
+      aglaeaSpdStacks = Math.min(maxSpdStacks, aglaeaSpdStacks + 1);
+      if (aglaeaActor.slot.eidolon >= 2) aglaeaE2Stacks = Math.min(3, aglaeaE2Stacks + 1);
+      syncAglaeaBuffs();
+      const { gmSpd } = getAglaeaEffectiveSpds();
+      aglaeaGarmentAv = currentAv + 10000 / Math.max(30, gmSpd);
+      if (cyreneActor) addCyreneMemory(1, aglaeaActor.slotIndex);
+      if (evernightActor) {
+        gainEp(evernightActor, 5, false);
+        addEvernightMemoria(1);
+      }
+      castReadyUlts();
+      continue;
+    }
+
+    // ファイノン「カスライナ」追加ターン行動（壊傷4層以上で隕石1170%・未満で血荊、最終ターンにラストアタック960%＆変身解除）
+    if (phainonActor && phainonTransformed && Math.abs(currentAv - phainonKhaslanaAv) < 0.01) {
+      if (phainonScourge >= 4) {
+        phainonScourge -= 4;
+        const meteorMult = 11.7 / Math.max(1, settings.enemyCount);
+        const mRes = calcSkillDamage({
+          actor: phainonActor,
+          spec: { label: "支柱・死星の天裁(隕石)", category: "enhancedSkill", scaleStat: "atk", multiplier: meteorMult, aoe: true, toughness: 30, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(phainonActor, "enhancedSkill", mRes.mainDmg, "支柱・死星の天裁(隕石)", true, mRes.buffCount);
+        if (mRes.trueDmg > 0) addDamage(phainonActor, "trueDmg", mRes.trueDmg, "隕石(確定)", false, mRes.buffCount);
+        if (phainonActor.slot.eidolon >= 6) {
+          addDamage(phainonActor, "trueDmg", mRes.mainDmg * 0.36, "E6隕石(確定36%)", false, mRes.buffCount);
+        }
+        applyToughness(phainonActor, 30);
+        if (phainonActor.slot.eidolon >= 2) {
+          phainonExtraTurnsLeft += 1; // E2: 壊傷4層消費で追加ターン+1
+        }
+      } else {
+        phainonScourge += 2;
+        const bRes = calcSkillDamage({
+          actor: phainonActor,
+          spec: { label: "創生・血荊の葬送", category: "enhancedBasic", scaleStat: "atk", multiplier: 2.5, blastRatio: 0.3, toughness: 20, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(phainonActor, "enhancedBasic", bRes.mainDmg, "創生・血荊の葬送", true, bRes.buffCount);
+        if (bRes.trueDmg > 0) addDamage(phainonActor, "trueDmg", bRes.trueDmg, "血荊(確定)", false, bRes.buffCount);
+        applyToughness(phainonActor, 20);
+      }
+      phainonExtraTurnsLeft -= 1;
+      if (phainonExtraTurnsLeft <= 0) {
+        // ラストアタック（均等分担ATK960%）＆変身解除
+        const lastMult = 9.6 / Math.max(1, settings.enemyCount);
+        const lRes = calcSkillDamage({
+          actor: phainonActor,
+          spec: { label: "ラストアタック(960%)", category: "ultimate", scaleStat: "atk", multiplier: lastMult, aoe: true, toughness: 30, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(phainonActor, "ultimate", lRes.mainDmg, "ラストアタック(960%)", true, lRes.buffCount);
+        if (lRes.trueDmg > 0) addDamage(phainonActor, "trueDmg", lRes.trueDmg, "ラストアタック(確定)", false, lRes.buffCount);
+        applyToughness(phainonActor, 30);
+
+        const elapsed = currentAv - phainonTransformStartAv;
+        phainonTransformed = false;
+        phainonKhaslanaAv = Infinity;
+        for (const a of actors) {
+          if (a.char.id !== "phainon") {
+            a.nextAv += elapsed;
+          } else {
+            a.nextAv = currentAv + 10000 / a.stats.spd;
+          }
+        }
+        // 変身終了時：味方速度+15%(1T)、A2火種+3＆保存超過火種反映、A6 ATK+50% 2層目
+        applyDynamicBuffs(phainonActor.slotIndex, [
+          { id: "phainon_end_spd", label: "変身終了(味方速度+15%)", target: "team", durationTurns: 1, mods: { spdPct: 15 } },
+        ]);
+        phainonA6Stacks = Math.min(2, phainonA6Stacks + 1);
+        syncPhainonBuffs();
+        const refundCore = phainonOverflowCore;
+        phainonOverflowCore = 0;
+        addPhainonCore(3 + refundCore);
+      } else {
+        const khaslanaRatio = phainonActor.slot.eidolon >= 1 ? 0.66 : 0.6;
+        const pBaseSpd =
+          phainonActor.char.base.spd +
+          (phainonActor.lc.id === "thus_burns_the_dawn"
+            ? 12 + (8 * (Math.max(1, Math.min(5, phainonActor.slot.superimpose)) - 1)) / 4
+            : (phainonActor.lc.selfMods?.spdFlat ?? 0));
+        const khaslanaSpd = pBaseSpd * khaslanaRatio;
+        phainonKhaslanaAv = currentAv + 10000 / Math.max(30, khaslanaSpd);
+      }
+      castReadyUlts();
+      continue;
+    }
+
+    // 丹恒・騰荒「龍霊」行動（速度165：通常はデバフ解除＆バリアのみ、必殺強化中のみATK80%全体＋同袍ATK80%+単体40%付加ダメ、E2は同袍付加2倍）
+    if (dhtActor && Math.abs(currentAv - dhtDragonAv) < 0.01) {
+      if (dhtDragonEnhanced > 0) {
+        dhtDragonEnhanced -= 1;
+        const dRes = calcSkillDamage({
+          actor: dhtActor,
+          spec: { label: "龍霊(強化追撃)", category: "fua", scaleStat: "atk", multiplier: 0.8, aoe: true, toughness: 15, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(dhtActor, "fua", dRes.mainDmg, "龍霊(強化追撃)", true, dRes.buffCount);
+        if (dhtBondActor) {
+          const e2Mult = dhtActor.slot.eidolon >= 2 ? 2 : 1;
+          const bondMult = (0.8 + 0.4 / Math.max(1, settings.enemyCount)) * e2Mult;
+          const bRes = calcSkillDamage({
+            actor: dhtBondActor,
+            spec: { label: "龍霊・同袍付加", category: "additional", scaleStat: "atk", multiplier: bondMult, aoe: true, toughness: 0, epGain: 0, spDelta: 0 },
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(dhtBondActor, "additional", bRes.mainDmg, "龍霊・同袍付加", false, bRes.buffCount);
+        }
+      }
+      dhtDragonAv = currentAv + 10000 / 165;
+      castReadyUlts();
+      continue;
+    }
+
+    // 長夜月 精霊「長夜」行動（速度160：憶質16以上で自爆「露のように儚い夢」＋A2 SP+1＋退場、16未満は「雨のように降る記憶」）
+    if (evernightActor && evernightActive && Math.abs(currentAv - evernightMemoAv) < 0.01) {
+      applyEvernightStarsLc(evernightActor);
+      gainEp(evernightActor, 5, false); // A4 EP+5
+      if (evernightMemoria >= 16) {
+        const memUsed = evernightMemoria;
+        evernightMemoria = 0;
+        evernightInstantUsed = false;
+        // 長夜HP = 長夜月HP×50%：メイン12%×憶質(=6%×憶質) + 他6%×憶質(=3%×憶質)
+        const totalMult =
+          (0.06 * memUsed + 0.03 * memUsed * Math.max(0, settings.enemyCount - 1)) /
+          Math.max(1, settings.enemyCount);
+        const e1Mult =
+          evernightActor.slot.eidolon >= 1
+            ? settings.enemyCount >= 4
+              ? 1.2
+              : settings.enemyCount === 3
+                ? 1.25
+                : settings.enemyCount === 2
+                  ? 1.3
+                  : 1.5
+            : 1.0;
+        const mRes = calcSkillDamage({
+          actor: evernightActor,
+          spec: { label: `露のように儚い夢(憶質${memUsed})`, category: "memo", scaleStat: "hp", multiplier: totalMult * e1Mult, aoe: true, toughness: 20, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(evernightActor, "memo", mRes.mainDmg, `露のように儚い夢(憶質${memUsed})`, true, mRes.buffCount);
+        // A2：味方SP+1
+        sp = Math.min(maxSp, sp + 1);
+        spGenerated += 1;
+        evernightActor.spGenCount += 1;
+        // 至暗の謎チャージ-1
+        if (evernightDarkCharges > 0) evernightDarkCharges -= 1;
+        // 退場＆長夜月速度+10%+min(40,憶質)% (1T)
+        evernightActive = false;
+        evernightMemoAv = Infinity;
+        const spdBonus = 10 + Math.min(40, memUsed);
+        applyDynamicBuffs(evernightActor.slotIndex, [
+          { id: "en_depart_spd", label: `さようなら(速度+${spdBonus}%)`, target: "self", durationTurns: 1, mods: { spdPct: spdBonus } },
+        ]);
+        // 長夜月餅：精霊退場時EP+8(S5:16)
+        if (evernightActor.lc.id === "to_evernights_stars") {
+          const s = Math.max(1, Math.min(5, evernightActor.slot.superimpose));
+          gainEp(evernightActor, 8 + ((16 - 8) * (s - 1)) / 4, false);
+        }
+        // E6：消費憶質の30%返還
+        if (evernightActor.slot.eidolon >= 6) {
+          addEvernightMemoria(Math.floor(memUsed * 0.3));
+        }
+        syncEvernightBuffs();
+      } else {
+        // 雨のように降る記憶：長夜HP(50% + floor(憶質/4)*10%)単体 → 長夜月HPの半分
+        const singleMult = (0.5 + Math.floor(evernightMemoria / 4) * 0.1) * 0.5;
+        const e1Mult =
+          evernightActor.slot.eidolon >= 1
+            ? settings.enemyCount >= 4
+              ? 1.2
+              : settings.enemyCount === 3
+                ? 1.25
+                : settings.enemyCount === 2
+                  ? 1.3
+                  : 1.5
+            : 1.0;
+        const rRes = calcSkillDamage({
+          actor: evernightActor,
+          spec: { label: "雨のように降る記憶", category: "memo", scaleStat: "hp", multiplier: singleMult * e1Mult, aoe: false, toughness: 10, epGain: 0, spDelta: 0 },
+          settings,
+          enemyBroken,
+          activeBuffs,
+        });
+        addDamage(evernightActor, "memo", rRes.mainDmg, "雨のように降る記憶", true, rRes.buffCount);
+        addEvernightMemoria(2); // スキル+1 & A4+1
+        if (evernightActive) {
+          evernightMemoAv = currentAv + 10000 / 160;
+        }
+      }
+      if (cyreneActor) addCyreneMemory(1, evernightActor.slotIndex);
+      castReadyUlts();
+      continue;
+    }
+
     if (Math.abs(ahaTimeNextAv - currentAv) < 0.01) {
       triggerAhaTime();
-      ahaTimeNextAv = currentAv + 80;
+      ahaTimeNextAv = currentAv + ahaBaseAv;
       castReadyUlts();
       continue;
     }
@@ -820,6 +6548,77 @@ export function runSimulation(input: RunSimInput): SimResult {
     const nextActor = actors.find((a) => Math.abs(a.nextAv - currentAv) < 0.01);
     if (nextActor) {
       nextActor.actionCount += 1;
+      // トリビー：ターン開始時に「神の啓示」-1T＆「結界」-1T
+      if (nextActor.char.id === "tribbie") {
+        if (tribbieNuminosityTurns > 0) tribbieNuminosityTurns -= 1;
+        if (tribbieZoneTurns > 0) tribbieZoneTurns -= 1;
+        syncTribbieBuffs();
+      }
+      // 生命、焼滅すべし（アナイクス餅）：ターン開始時EP+10
+      if (nextActor.lc.id === "life_should_be_cast_to_flames") {
+        gainEp(nextActor, 10, false);
+      }
+      // アナイクス A2「流浪の記号」：ターン開始時に本質暴露の敵がいなければEP+30
+      if (nextActor.char.id === "anaxa" && anaxaWeaknessCount < 5) {
+        gainEp(nextActor, 30, false);
+      }
+      // ヒアンシー：ターン開始時に「雨上がり」-1T
+      if (nextActor.char.id === "hyacine" && hyacineAfterRainTurns > 0) {
+        hyacineAfterRainTurns -= 1;
+        syncHyacineAfterRain();
+      }
+      // サフェル：ターン開始時に天賦追撃1T1回リセット
+      if (nextActor.char.id === "cipher") {
+        cipherFuaUsedThisTurn = false;
+      }
+      // 燃え盛る黎明のように（ファイノン餅）：通常ターン開始時に「烈日」解除
+      if (nextActor.lc.id === "thus_burns_the_dawn" && dawnLcSunActive[nextActor.slotIndex]) {
+        dawnLcSunActive[nextActor.slotIndex] = false;
+        syncDawnLcSun(nextActor);
+      }
+      // アーチャー E6：ターン開始時SP+1
+      if (nextActor.char.id === "archer" && nextActor.slot.eidolon >= 6) {
+        sp = Math.min(maxSp, sp + 1);
+        spGenerated += 1;
+        nextActor.spGenCount += 1;
+        checkArcherA6SpGain();
+      }
+      // パール A4「感受性の許容差」：味方のターン開始時にパールが「爆笑の褒美」+5
+      if (pearlActor) {
+        addPearlReward(5);
+      }
+      // 爻光：ターン開始時に結界継続時間-1T（0で解除）
+      if (nextActor.char.id === "yaoguang" && yaoguangZoneTurns > 0) {
+        yaoguangZoneTurns -= 1;
+        if (yaoguangZoneTurns <= 0) {
+          for (let i = activeBuffs.length - 1; i >= 0; i--) {
+            if (activeBuffs[i].id === "_yaoguang_zone_team") activeBuffs.splice(i, 1);
+          }
+        }
+      }
+      // ダリア：ターン開始時に結界-1T＆天賦追撃1T1回リセット
+      if (nextActor.char.id === "dahlia") {
+        dahliaFuaUsedThisTurn = false;
+        if (dahliaZoneTurns > 0) {
+          dahliaZoneTurns -= 1;
+          if (dahliaZoneTurns <= 0) {
+            for (let i = activeBuffs.length - 1; i >= 0; i--) {
+              if (activeBuffs[i].id === "_dahlia_zone_team") activeBuffs.splice(i, 1);
+            }
+          }
+        }
+      }
+      // セイレンス：ターン開始時に結界-1T（0で解除）
+      if (nextActor.char.id === "hysilens" && hysilensZoneTurns > 0) {
+        hysilensZoneTurns -= 1;
+        if (hysilensZoneTurns <= 0) {
+          for (let i = activeBuffs.length - 1; i >= 0; i--) {
+            if (activeBuffs[i].id === "_hysilens_zone_enemy" || activeBuffs[i].id === "_hysilens_e2_team") {
+              activeBuffs.splice(i, 1);
+            }
+          }
+        }
+      }
       const ai = nextActor.slot.aiPolicy;
       const inFireflyCombustion =
         nextActor.char.id === "firefly" && currentAv < fireflyCombustionEndAv;
@@ -827,13 +6626,39 @@ export function runSimulation(input: RunSimInput): SimResult {
         nextActor.char.enhancedSkill &&
           (nextActor.enhancedCharges > 0 || inFireflyCombustion),
       );
+      // キュレネ：変身前はターン開始時に結界-1T、変身後は強化通常のみ発動
+      if (nextActor.char.id === "cyrene" && !cyreneTransformed && cyreneZoneTurns > 0) {
+        cyreneZoneTurns -= 1;
+        syncCyreneZoneBuff();
+      }
+      const hasEnhancedBasic = Boolean(
+        (nextActor.char.id === "pearl" && nextActor.char.enhancedBasic && nextActor.enhancedCharges > 0) ||
+          (nextActor.char.id === "cyrene" && nextActor.char.enhancedBasic && cyreneTransformed) ||
+          (nextActor.char.id === "saber" && nextActor.char.enhancedBasic && saberForceEnhBasic) ||
+          (nextActor.char.id === "aglaea" && nextActor.char.enhancedBasic && aglaeaSupreme),
+      );
 
       let chosen: CharacterSkillSpec = nextActor.char.basic;
-      if (hasEnhanced && nextActor.char.enhancedSkill) {
+      if (hasEnhancedBasic && nextActor.char.enhancedBasic) {
+        chosen = nextActor.char.enhancedBasic;
+        if (nextActor.char.id === "pearl") {
+          nextActor.enhancedCharges -= 1;
+          syncPearlDeepLearningBuff();
+        } else if (nextActor.char.id === "saber") {
+          saberForceEnhBasic = false;
+        }
+      } else if (hasEnhanced && nextActor.char.enhancedSkill) {
         const cost = Math.max(0, -nextActor.char.enhancedSkill.spDelta);
         if (sp >= cost) {
           chosen = nextActor.char.enhancedSkill;
           if (!inFireflyCombustion) nextActor.enhancedCharges -= 1;
+          // 銀狼LV.999：強化通常3回終了時に無敵プレイヤー解除＆スコアクリア（E1:20%保持）
+          if (nextActor.char.id === "silverwolf_999" && nextActor.enhancedCharges <= 0 && sw999Invincible) {
+            sw999Invincible = false;
+            sw999SecretScore = nextActor.slot.eidolon >= 1 ? Math.floor(sw999SecretScore * 0.2) : 0;
+            nextActor.specialStacks = sw999SecretScore;
+            syncSw999ScoreBuff();
+          }
         }
       } else {
         const skillCost = Math.max(0, -nextActor.char.skill.spDelta);
@@ -941,11 +6766,15 @@ export function runSimulation(input: RunSimInput): SimResult {
         sp = Math.min(maxSp, sp + chosen.spDelta);
         spGenerated += chosen.spDelta;
         nextActor.spGenCount += chosen.spDelta;
+        grantRinSpReaction(nextActor, chosen.spDelta);
+        checkArcherA6SpGain();
       } else if (chosen.spDelta < 0) {
         const spent = Math.min(sp, -chosen.spDelta);
         sp -= spent;
         spConsumed += spent;
         nextActor.spConsumedCount += spent;
+        grantRinSpReaction(nextActor, spent);
+        triggerRinLcCrownIfEligible(spent);
       }
 
       if (chosen.category === "basic" || chosen.category === "enhancedBasic") {
@@ -954,9 +6783,90 @@ export function runSimulation(input: RunSimInput): SimResult {
         nextActor.skillCount += 1;
       }
 
-      nextActor.nextAv = currentAv + 10000 / nextActor.stats.spd;
+      const agCurSpd =
+        nextActor.char.id === "aglaea" && aglaeaSupreme
+          ? getAglaeaEffectiveSpds().agSpd
+          : nextActor.stats.spd;
+      nextActor.nextAv = currentAv + 10000 / agCurSpd;
 
       executeSkill(nextActor, chosen, false);
+
+      // パール 愉悦4名以上追加ターン終了時：一時付与した褒美・爆笑ネタをクリア（星神アッハ昇格時は10%保持）
+      const pExtra = pearlExtraTurnState as { slotIndex: number; rewardBonus: number; laughBonus: number } | null;
+      if (pExtra && pExtra.slotIndex === nextActor.slotIndex) {
+        const keepRatio = aeonAhaActor ? 0.1 : 0;
+        const removeR = pExtra.rewardBonus * (1 - keepRatio);
+        const removeL = pExtra.laughBonus * (1 - keepRatio);
+        laughRewards[nextActor.slotIndex] = Math.max(0, (laughRewards[nextActor.slotIndex] ?? 0) - removeR);
+        laughPool = Math.max(0, laughPool - removeL);
+        pearlExtraTurnState = null;
+      }
+
+      // アーチャー「回路接続」：1発目のスキルに続き、SPが2以上ある限り最大5発まで連続発動（E1は3発目後にSP+2）
+      if (nextActor.char.id === "archer" && chosen.category === "skill") {
+        let shots = 1;
+        while (shots < 5 && sp >= 2) {
+          sp -= 2;
+          spConsumed += 2;
+          nextActor.spConsumedCount += 2;
+          grantRinSpReaction(nextActor, 2);
+          triggerRinLcCrownIfEligible(2);
+          shots += 1;
+          nextActor.skillCount += 1;
+          executeSkill(nextActor, { ...chosen, label: `偽・螺旋剣(${shots}発目)` }, false);
+          if (shots === 3 && nextActor.slot.eidolon >= 1) {
+            sp = Math.min(maxSp, sp + 2);
+            spGenerated += 2;
+            nextActor.spGenCount += 2;
+            checkArcherA6SpGain();
+          }
+        }
+        archerCircuitStacks = 0;
+      }
+
+      // 遠坂凛 × アーチャー 連携「自在遠坂流」（各自個別ステ参照、全体300%×2＆味方SP+4）
+      if (
+        rinActor &&
+        archerActor &&
+        nextActor.char.id === "archer" &&
+        chosen.category === "skill" &&
+        !rinJointUsedThisTurn
+      ) {
+        rinJointUsedThisTurn = true;
+        executeSkill(
+          rinActor,
+          {
+            label: "自在遠坂流(連携・凛)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 3.0,
+            aoe: true,
+            toughness: 15,
+            epGain: 10,
+            spDelta: 0,
+            spToParty: 4,
+          },
+          true,
+        );
+        executeSkill(
+          archerActor,
+          {
+            label: "自在遠坂流(連携・アーチャー)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 3.0,
+            aoe: true,
+            toughness: 15,
+            epGain: 10,
+            spDelta: 0,
+          },
+          true,
+        );
+        grantRinSpReaction(rinActor, 4);
+      }
+      if (rinActor && nextActor.char.id === "rin_tohsaka") {
+        rinJointUsedThisTurn = false;
+      }
 
       if (nextActor.char.fua?.trigger === "onOwnTurn") {
         executeSkill(nextActor, nextActor.char.fua.spec, true);
@@ -995,14 +6905,23 @@ export function runSimulation(input: RunSimInput): SimResult {
         enemyBroken = false;
         enemyToughness = settings.enemyToughness;
       }
+      let enemyTurnDotCount = 0;
       for (const a of actors) {
         if (a.char.dotSpec) {
-          const dotDmg = calcDotDamage(a, settings, enemyBroken, activeBuffs, 1.0);
+          const e1Mult = hysilensActor && hysilensActor.slot.eidolon >= 1 ? 1.16 : 1.0;
+          const hE1Stack = a.char.id === "hysilens" && a.slot.eidolon >= 1 ? 2 : 1;
+          const dotDmg = calcDotDamage(a, settings, enemyBroken, activeBuffs, 1.0 * e1Mult * hE1Stack);
           addDamage(a, "dot", dotDmg, `${a.char.dotSpec.label}(敵ターン)`, true);
+          enemyTurnDotCount += a.char.id === "hysilens" ? (a.slot.eidolon >= 1 ? 8 : 4) : 1;
         }
       }
+      triggerHysilensZoneBonusDot(enemyTurnDotCount, "敵ターン");
       for (const a of actors) {
         gainEp(a, 10);
+        // モーディス：挑発により敵攻撃の被弾でチャージ獲得（HP15%被弾 × A6倍率）
+        if (a.char.id === "mydei") {
+          addMydeiCharge(15 * mydeiA6HitChargeMult);
+        }
         if (a.char.fua?.trigger === "onEnemyHit") {
           executeSkill(a, a.char.fua.spec, true);
         }

@@ -43,8 +43,17 @@ export function mergeStatMods(list: (StatMods | undefined)[]): StatMods {
     out.defIgnore = (out.defIgnore ?? 0) + (m.defIgnore ?? 0);
     out.resPen = (out.resPen ?? 0) + (m.resPen ?? 0);
     out.vuln = (out.vuln ?? 0) + (m.vuln ?? 0);
+    out.breakVuln = (out.breakVuln ?? 0) + (m.breakVuln ?? 0);
+    out.retroVuln = (out.retroVuln ?? 0) + (m.retroVuln ?? 0);
+    out.baseRetroDmg = (out.baseRetroDmg ?? 0) + (m.baseRetroDmg ?? 0);
+    out.baseRevBreakDmg = (out.baseRevBreakDmg ?? 0) + (m.baseRevBreakDmg ?? 0);
+    out.retroDmg = (out.retroDmg ?? 0) + (m.retroDmg ?? 0);
+    out.revBreakDmg = (out.revBreakDmg ?? 0) + (m.revBreakDmg ?? 0);
+    out.finalAmp = (out.finalAmp ?? 0) + (m.finalAmp ?? 0);
+    out.revBreakToughMultBonus = (out.revBreakToughMultBonus ?? 0) + (m.revBreakToughMultBonus ?? 0);
     out.trueDmgMult = (out.trueDmgMult ?? 0) + (m.trueDmgMult ?? 0);
     out.elationPower = (out.elationPower ?? 0) + (m.elationPower ?? 0);
+    out.elationSuperBoost = (out.elationSuperBoost ?? 0) + (m.elationSuperBoost ?? 0);
     out.elationCoeff = (out.elationCoeff ?? 0) + (m.elationCoeff ?? 0);
     if (m.categoryDmgBonus) {
       for (const [k, v] of Object.entries(m.categoryDmgBonus)) {
@@ -191,11 +200,25 @@ export function computeCharStats(params: {
   const baseDef = char.base.def + lc.baseDef;
   const lcSelf = scaleLcMods(lc.selfMods, slot.superimpose, lc.superimposeScale);
   // 基礎速度+12系光円錐（アグライア餅・ファイノン餅・星神アッハ餅）は基礎速度そのものに加算する
-  const lcBaseSpdBonus = lcSelf?.spdFlat ?? 0;
+  // 燃え盛る黎明のように（ファイノン餅）：基礎速度+12(S5:+20) / 防御無視18%(S5:36%)
+  const lcBaseSpdBonus =
+    lc.id === "thus_burns_the_dawn" || lc.id === "time_woven_into_gold"
+      ? 12 + ((20 - 12) * (Math.max(1, Math.min(5, slot.superimpose)) - 1)) / 4
+      : (lcSelf?.spdFlat ?? 0);
   const baseSpd = char.base.spd + lcBaseSpdBonus;
   const lcSelfNoBaseSpd: StatMods | undefined = lcSelf
     ? { ...lcSelf, spdFlat: 0 }
     : undefined;
+  // 再び花が咲く季節に（緋英餅）：EP効率+10%(S5:16%) ＋ 最大EP120超過分10につき+0.3%(最大超過360=+10.8%)
+  const bloomingSeasonErrMod: StatMods | undefined =
+    lc.id === "meeting_next_blooming_season"
+      ? {
+          err:
+            10 +
+            ((16 - 10) * (Math.max(1, Math.min(5, slot.superimpose)) - 1)) / 4 +
+            (Math.min(360, Math.max(0, char.base.maxEp - 120)) / 10) * 0.3,
+        }
+      : undefined;
   const eid = getEidolonMods(char, slot.eidolon);
   const mainMods = getMainMods(resolvedMains);
 
@@ -203,6 +226,7 @@ export function computeCharStats(params: {
     char.traceSpd ? { spdFlat: char.traceSpd } : undefined,
     char.selfMods,
     lcSelfNoBaseSpd,
+    bloomingSeasonErrMod,
     relic.selfMods,
     planar.selfMods,
     eid.self,
@@ -308,15 +332,27 @@ export function computeCharStats(params: {
       const order: SubStatKey[] = ["atkPct", "spd", "hpPct", "defPct"];
       bestKey = order.find((k) => canAddFree(k)) ?? null;
     } else {
-      // 会心アタッカー（ATK / HP / DEF / 愉悦）: 期待ダメージ (mainStat * critMult) の限界増分が最大のサブステを選ぶ
-      const scaleKey: SubStatKey =
-        arch === "critHp" ? "hpPct" : arch === "critDef" || arch === "elationDef" ? "defPct" : "atkPct";
+      // 会心アタッカー（ATK / HP / DEF / 愉悦 / 逆撃破）: 期待ダメージ (mainStat * critMult) の限界増分が最大のサブステを選ぶ
+      const isRevBreak = char.basic.scaleStat === "reverseBreak";
+      const scaleKey: SubStatKey = isRevBreak
+        ? "be"
+        : arch === "critHp"
+          ? "hpPct"
+          : arch === "critDef" || arch === "elationDef"
+            ? "defPct"
+            : "atkPct";
       const candidates: SubStatKey[] = ["cr", "cd", scaleKey];
       let bestGain = -1;
       for (const k of candidates) {
         if (!canAddFree(k)) continue;
         const cur = getCurrentStats();
-        const baseMain = scaleKey === "hpPct" ? cur.hp : scaleKey === "defPct" ? cur.def : cur.atk;
+        const baseMain = isRevBreak
+          ? 1 + cur.be / 100
+          : scaleKey === "hpPct"
+            ? cur.hp
+            : scaleKey === "defPct"
+              ? cur.def
+              : cur.atk;
         const baseCrit = 1 + (Math.min(100, cur.cr) / 100) * (cur.cd / 100);
         const curScore = baseMain * baseCrit;
 
@@ -325,6 +361,7 @@ export function computeCharStats(params: {
         let nextCd = cur.cd;
         if (k === "cr") nextCr += SUB_ROLL_AVG.cr;
         if (k === "cd") nextCd += SUB_ROLL_AVG.cd;
+        if (k === "be") nextMain += SUB_ROLL_AVG.be / 100;
         if (k === "hpPct") nextMain += (baseHp * SUB_ROLL_AVG.hpPct) / 100;
         if (k === "atkPct") nextMain += (baseAtk * SUB_ROLL_AVG.atkPct) / 100;
         if (k === "defPct") nextMain += (baseDef * SUB_ROLL_AVG.defPct) / 100;

@@ -61,7 +61,7 @@ export type DamageCategory =
   | "technique"
   | "trueDmg";
 
-export type ScaleStat = "atk" | "hp" | "def" | "break" | "elation";
+export type ScaleStat = "atk" | "hp" | "def" | "break" | "elation" | "reverseBreak";
 
 export type BuildArchetype =
   | "critAtk"
@@ -114,8 +114,17 @@ export interface StatMods {
   defIgnore?: number; // 防御無視/防御ダウン %
   resPen?: number; // 属性耐性貫通/ダウン %
   vuln?: number; // 被ダメUP %
+  breakVuln?: number; // 被弱点撃破ダメUP %
+  retroVuln?: number; // 被遡時ダメUP %
+  baseRetroDmg?: number; // 基礎遡時ダメ %
+  baseRevBreakDmg?: number; // 基礎逆撃破ダメ %
+  retroDmg?: number; // 遡時ダメUP %
+  revBreakDmg?: number; // 逆撃破ダメUP %
+  finalAmp?: number; // 終階増幅 / 逆撃破増幅 %
+  revBreakToughMultBonus?: number; // 逆撃破(靭性破壊)倍率アップ %
   trueDmgMult?: number; // 確定ダメージ追加倍率 %
   elationPower?: number; // 愉悦度 %
+  elationSuperBoost?: number; // 上笑 % (愉悦ダメージ専用独立乗算枠)
   elationCoeff?: number; // 愉悦係数加算
 }
 
@@ -186,6 +195,7 @@ export interface CharacterDef {
   /** 基本行動定義 */
   technique?: CharacterSkillSpec;
   basic: CharacterSkillSpec;
+  enhancedBasic?: CharacterSkillSpec;
   skill: CharacterSkillSpec;
   enhancedSkill?: CharacterSkillSpec;
   ultimate: CharacterSkillSpec;
@@ -251,6 +261,7 @@ export interface LightConeDef {
   epOnAction?: number;
   epOnStart?: number;
   spOnUlt?: number;
+  actionAdvancePartyOnUlt?: number; // 必殺発動時、味方全体の行動順引き上げ (%)
   notes?: string;
 }
 
