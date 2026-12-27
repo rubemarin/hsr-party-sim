@@ -2363,20 +2363,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 「生生」終了時、HP満タンの味方のEPを8回復"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 必殺技発動後、白露の治癒量+15%（2T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 戦闘スキルによる治癒を受けるたび、その味方の与ダメージ+10%（最大3層＝+30%、2T）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 1戦闘中の天賦蘇生発動可能回数+1"
       }
     },
     "basic": {
@@ -2510,7 +2506,7 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "targetSpd": 135,
     "defaultMains": {
-      "body": "cr",
+      "body": "cd",
       "feet": "spd",
       "orb": "elemDmg",
       "rope": "atkPct"
@@ -2519,26 +2515,20 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 28,
       "dmgBonus": 14.4,
-      "hpPct": 10,
-      "cr": 35,
-      "cd": 45
+      "hpPct": 10
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 凍結状態の敵へ攻撃時、ATK60%分の氷付加ダメージ"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 「智剣連心」保持中、EP回復効率+10%"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 残りHP80%以上の時、氷属性耐性貫通+12%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 敵を倒した時、「智剣連心」または必殺技バフの継続時間+1T"
       }
     },
     "basic": {
@@ -2567,18 +2557,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 30,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "onOwnTurn",
-      "spec": {
-        "label": "呼影剣",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 0.5,
-        "toughness": 10,
-        "epGain": 10,
-        "spDelta": 0
-      }
     }
   },
   {
@@ -2748,25 +2726,23 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 28,
       "hpPct": 18,
-      "defPct": 12.5,
-      "spdPct": 20
+      "defPct": 12.5
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 弱点撃破状態の敵に対して戦闘スキルを発動した後、SP+1"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 「剣勢」発動後、被ダメージ-20%（1T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "self": {
+          "be": 40
+        },
+        "note": "E4: 素裳の撃破特効+40%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 天賦の加速効果(+20%)が最大2層累積可能、戦闘開始時に1層獲得"
       }
     },
     "basic": {
@@ -2782,7 +2758,7 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "雲騎剣経・山傾",
       "category": "skill",
       "scaleStat": "atk",
-      "multiplier": 3.1,
+      "multiplier": 2.1,
       "toughness": 20,
       "epGain": 30,
       "spDelta": -1
@@ -2987,28 +2963,23 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 28,
       "defPct": 22.5,
-      "dmgBonus": 8
-    },
-    "carryBuffs": {
-      "atkFlat": 650,
-      "dmgBonus": 50
+      "dmgBonus": 8,
+      "categoryDmgBonus": {
+        "basic": 40
+      }
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 「賜福」を持つ味方が必殺技発動後、速度+20%（1T）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 「賜福」を持つ味方が敵を倒した時EP+5（1T1回）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 「賜福」の付加ダメージ倍率+20%（40%→60%、天賦60%→80%）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 必殺技で味方のEPをさらに+10回復（50→60）"
       }
     },
     "basic": {
@@ -3038,15 +3009,6 @@ export const ROSTER_C: CharacterDef[] = [
       "epGain": 5,
       "spDelta": 0,
       "energyToTarget": 50
-    },
-    "additionalPerAllyAction": {
-      "label": "賜福付加ダメ",
-      "category": "additional",
-      "scaleStat": "atk",
-      "multiplier": 0.4,
-      "toughness": 0,
-      "epGain": 0,
-      "spDelta": 0
     }
   },
   {
@@ -3073,26 +3035,22 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "defaultAI": "alwaysSkill",
     "selfMods": {
-      "atkPct": 100,
-      "dmgBonus": 70.4,
+      "atkPct": 28,
+      "dmgBonus": 14.4,
       "defPct": 12.5
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 必殺技によるダメージ+10%"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 牌を取るたびにEPを1回復"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: スキル発動後24%で「門前ツモ」状態、強化通常後に同倍率の追加攻撃"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 強化通常攻撃「嶺上開花！」を行った後、SPを1回復"
       }
     },
     "basic": {
@@ -3109,10 +3067,10 @@ export const ROSTER_C: CharacterDef[] = [
       "category": "enhancedBasic",
       "scaleStat": "atk",
       "multiplier": 2.4,
-      "blastRatio": 0.42,
+      "blastRatio": 0.4167,
       "toughness": 20,
       "epGain": 20,
-      "spDelta": -2
+      "spDelta": 0
     },
     "ultimate": {
       "label": "幺魚暗カン？アガリ！",
@@ -3388,20 +3346,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 強化戦闘スキルによるダメージ+20%"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 戦闘スキルが付与する燃焼状態の継続時間+1T（2T→3T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 天賦発動時、隣接する敵にもスキル同等の燃焼状態を付与"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 燃焼状態の敵に対するフックの与ダメージ+20%"
       }
     },
     "basic": {
@@ -3417,9 +3371,9 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "おい！フックを覚えてるか？",
       "category": "skill",
       "scaleStat": "atk",
-      "multiplier": 3.4,
+      "multiplier": 2.4,
       "toughness": 20,
-      "epGain": 35,
+      "epGain": 30,
       "spDelta": -1
     },
     "ultimate": {
@@ -3429,16 +3383,17 @@ export const ROSTER_C: CharacterDef[] = [
       "multiplier": 4,
       "toughness": 30,
       "epGain": 5,
-      "spDelta": 0
+      "spDelta": 0,
+      "actionAdvanceSelf": 20
     },
     "enhancedSkill": {
       "label": "強化スキル",
       "category": "enhancedSkill",
       "scaleStat": "atk",
-      "multiplier": 3.8,
-      "blastRatio": 0.25,
+      "multiplier": 2.8,
+      "blastRatio": 0.2857,
       "toughness": 20,
-      "epGain": 35,
+      "epGain": 30,
       "spDelta": -1
     },
     "enhancedChargesOnUlt": 1,
@@ -3478,20 +3433,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 戦闘スキル発動時、さらにランダム単体に1ヒット追加（計6ヒット336%/EP+36）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 風化状態の敵が倒された時、敵全体に風化を1層付与"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 戦闘スキルが風化5層以上の敵に命中した時、1ヒット毎に風化本来のダメージ8%を即時発生"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 天賦が付与した風化状態のダメージ倍率+15%（52%→67%/層）"
       }
     },
     "basic": {
@@ -3523,14 +3474,9 @@ export const ROSTER_C: CharacterDef[] = [
       "spDelta": 0
     },
     "dotSpec": {
-      "label": "風化(5層)",
-      "multiplier": 2.6,
+      "label": "風化",
+      "multiplier": 0.52,
       "stacks": 1
-    },
-    "teamBuffs": {
-      "categoryDmgBonus": {
-        "dot": 30
-      }
     }
   },
   {
@@ -3551,7 +3497,7 @@ export const ROSTER_C: CharacterDef[] = [
     "targetSpd": 90,
     "defaultMains": {
       "body": "cr",
-      "feet": "spd",
+      "feet": "atkPct",
       "orb": "elemDmg",
       "rope": "atkPct"
     },
@@ -3566,20 +3512,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 戦闘スキル発動後、敵の「反撃の印」が失効しなくなる"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 必殺技発動後、攻撃力+30%（2T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 攻撃を受けた後、次のターンまで受けるダメージ-30%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 必殺技の強化反撃回数+1（計3回）。他味方被弾時にも50%でカウンター＆反撃の印付与"
       }
     },
     "basic": {
@@ -3595,7 +3537,7 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "スヴァローグが見てる",
       "category": "skill",
       "scaleStat": "atk",
-      "multiplier": 2.4,
+      "multiplier": 1.2,
       "aoe": true,
       "toughness": 10,
       "epGain": 30,
@@ -3609,19 +3551,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 0,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "onEnemyHit",
-      "spec": {
-        "label": "スヴァローグ反撃",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 3.2,
-        "blastRatio": 0.5,
-        "toughness": 10,
-        "epGain": 5,
-        "spDelta": 0
-      }
     }
   },
   {
@@ -3641,7 +3570,7 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "targetSpd": 160.1,
     "defaultMains": {
-      "body": "cd",
+      "body": "ehr",
       "feet": "spd",
       "orb": "hpPct",
       "rope": "err"
@@ -3653,24 +3582,20 @@ export const ROSTER_C: CharacterDef[] = [
       "ehr": 10
     },
     "teamBuffs": {
-      "defIgnore": 40
+      "ehr": 10
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 敵が倒された時、ペラはEPを5回復"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 戦闘スキルでバフを解除した時、速度+10%（2T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 戦闘スキル発動時、敵の氷属性耐性-12%（2T）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 攻撃後、敵がデバフ状態の場合、ATK40%分の氷付加ダメージ"
       }
     },
     "basic": {
@@ -3679,7 +3604,7 @@ export const ROSTER_C: CharacterDef[] = [
       "scaleStat": "atk",
       "multiplier": 1,
       "toughness": 10,
-      "epGain": 30,
+      "epGain": 20,
       "spDelta": 1
     },
     "skill": {
@@ -3688,7 +3613,7 @@ export const ROSTER_C: CharacterDef[] = [
       "scaleStat": "atk",
       "multiplier": 2.1,
       "toughness": 20,
-      "epGain": 40,
+      "epGain": 30,
       "spDelta": -1
     },
     "ultimate": {
@@ -3698,7 +3623,7 @@ export const ROSTER_C: CharacterDef[] = [
       "multiplier": 1,
       "aoe": true,
       "toughness": 20,
-      "epGain": 15,
+      "epGain": 5,
       "spDelta": 0
     }
   },
@@ -3732,20 +3657,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 被弾後HP30%以下の場合、自身を最大HP15%+400回復（1戦闘1回）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 必殺時、残りHP30%以下の味方に1T持続治癒付与"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 攻撃を受けた後、さらにEP+5"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 通常攻撃時、さらにナターシャの最大HP40%分の物理ダメージを追加"
       }
     },
     "basic": {
@@ -3806,20 +3727,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 戦闘スキルの凍結基礎確率+35%（65%→100%）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 戦闘スキルで付与した凍結状態が解除された後、敵の速度-20%（1T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: フィールド上にいる時、味方全体の効果抵抗+20%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 天賦発動時、即座に行動しHP回復量さらに最大HP50%アップ"
       }
     },
     "basic": {
@@ -3880,20 +3797,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 通常攻撃時、隣接するランダムな敵1体に通常60%分の雷付加ダメージ"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 天賦による付加ダメージを1回発動するたびにEP+4"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 必殺技発動時、感電状態でない敵にもスキル同等の感電状態を付与"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 感電状態の敵に対するセーバルの与ダメージ+30%"
       }
     },
     "basic": {
@@ -3909,8 +3822,8 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "スパーク",
       "category": "skill",
       "scaleStat": "atk",
-      "multiplier": 2.12,
-      "blastRatio": 0.45,
+      "multiplier": 1.4,
+      "blastRatio": 0.4286,
       "toughness": 20,
       "epGain": 30,
       "spDelta": -1
@@ -3919,7 +3832,7 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "機械ブーム登場！",
       "category": "ultimate",
       "scaleStat": "atk",
-      "multiplier": 2.52,
+      "multiplier": 1.8,
       "aoe": true,
       "toughness": 20,
       "epGain": 5,
@@ -3957,27 +3870,20 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 28,
       "cd": 24,
-      "defPct": 12.5,
-      "spdPct": 25,
-      "dmgBonus": 80,
-      "resPen": 20
+      "defPct": 12.5
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 残りHP80%以下の敵にダメージを与える時、会心率+15%＆防御力20%無視"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 戦闘スキルの加速効果(+25%)が最大2層(+50%)まで累積可能"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 敵を倒した時、EPを15回復"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 必殺後3T「乱れ蝶」付与、敵が攻撃を受けるたびその必殺ダメージ30%分の確定ダメージ"
       }
     },
     "basic": {
@@ -3987,13 +3893,14 @@ export const ROSTER_C: CharacterDef[] = [
       "multiplier": 1,
       "toughness": 10,
       "epGain": 20,
-      "spDelta": 1
+      "spDelta": 1,
+      "actionAdvanceSelf": 20
     },
     "skill": {
       "label": "還刃",
       "category": "skill",
       "scaleStat": "atk",
-      "multiplier": 2.2,
+      "multiplier": 3.6,
       "toughness": 20,
       "epGain": 30,
       "spDelta": -1
@@ -4002,7 +3909,7 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "乱れ蝶",
       "category": "ultimate",
       "scaleStat": "atk",
-      "multiplier": 4.25,
+      "multiplier": 7.2,
       "toughness": 30,
       "epGain": 5,
       "spDelta": 0
@@ -4037,33 +3944,20 @@ export const ROSTER_C: CharacterDef[] = [
       "effRes": 10
     },
     "teamBuffs": {
-      "atkPct": 55,
-      "cd": 50,
       "dmgBonus": 10
-    },
-    "carryBuffs": {
-      "dmgBonus": 66
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.08,
-        "note": "スキル発動時50%でSP+1"
+        "note": "E1: スキル発動時50%の固定確率でSP+1（CD 1T）"
       },
       "e2": {
-        "carry": {
-          "spdPct": 30
-        },
-        "note": "スキル対象行動後速度+30%(1T)"
+        "note": "E2: スキル対象が行動した後に速度+30%（1T）"
       },
       "e4": {
-        "dmgMult": 1.05,
-        "note": "味方通常攻撃時に風属性追撃"
+        "note": "E4: 他味方が風弱点の敵に通常攻撃後、風属性追撃（ATK80%/EP+5、1T1回）"
       },
       "e6": {
-        "carry": {
-          "dmgBonus": 20
-        },
-        "note": "スキル与ダメバフ継続+1T"
+        "note": "E6: 戦闘スキルが付与する与ダメージアップ効果の継続時間+1T（1T→2T）"
       }
     },
     "basic": {
@@ -4122,25 +4016,20 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "dmgBonus": 22.4,
       "defPct": 22.5,
-      "cr": 6.7,
-      "atkPct": 20
+      "cr": 6.7
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 通常攻撃時、敵HP50%以下ならATK40%分の氷付加ダメージ"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 天賦が1回発動するごとに会心率+3%（最大5層＝+15%）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 天賦発動時の与ダメージ+10%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 必殺技発動後、攻撃力+25%（1T）"
       }
     },
     "basic": {
@@ -4171,20 +4060,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 20,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "everyNActions",
-      "everyN": 2,
-      "spec": {
-        "label": "やっぱり私がやる",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 0.8,
-        "aoe": true,
-        "toughness": 10,
-        "epGain": 10,
-        "spDelta": 0
-      }
     }
   },
   {
