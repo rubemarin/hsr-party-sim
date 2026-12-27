@@ -31,7 +31,3 @@ npm run build    # プロダクションビルド（dist/ に出力）
 ## GitHub Pages への公開
 
 `.github/workflows/deploy-pages.yml` が含まれています。GitHub にリポジトリを作成して `main` ブランチへ push し、リポジトリ設定の **Settings > Pages > Source** を **GitHub Actions** に設定すると自動公開されます。
-
-## 参考データ
-
-- [nanoka.cc (HSR データベース)](https://hsr.nanoka.cc/character)
