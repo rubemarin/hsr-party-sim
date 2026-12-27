@@ -93,7 +93,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
   },
   robin_summer: {
-    lcId: "lc_23067",
+    lcId: "lc_23063",
     relicId: "savior",
     planarId: "amphoreus",
     targetSpd: 161.6, // Asagi Sim準拠
