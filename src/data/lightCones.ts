@@ -13,20 +13,20 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
     baseAtk: 476,
     baseDef: 529,
     selfMods: { be: 60 },
-    teamBuffs: { vuln: 24 },
-    notes: "ホタル餅：撃破特攻+60%、撃破被ダメ+24%",
+    superimposeScale: 100 / 60,
+    notes: "ホタル餅：撃破特攻+60%(S5:100%)。弱点撃破ダメ発生時、2T「敗走」(敵速度-20%＆装備者からの被弱点撃破ダメ+24%、S5:40%・動的実装)。",
   },
   {
     id: "long_road_leads_home",
     name: "長途はやがて帰途へと続く",
     path: "nihility",
     rarity: 5,
-    baseHp: 952,
+    baseHp: 953,
     baseAtk: 476,
-    baseDef: 661,
-    selfMods: { be: 60 },
-    teamBuffs: { vuln: 36 },
-    notes: "帰忘の流離人餅：撃破特攻+60%、撃破被ダメ+18%×2層",
+    baseDef: 662,
+    selfMods: { be: 60 }, // S1:60% -> S5:100%（弱点撃破時2T「着火」敵被弱点撃破ダメ+18~30%最大2層はsimulator.ts実装）
+    superimposeScale: 100 / 60,
+    notes: "帰忘の流離人餅：撃破特攻+60%(S5:100%)、敵弱点撃破時2T「着火」(被弱点撃破ダメ+18~30%・最大2層)",
   },
   {
     id: "never_forget_her_flame",
@@ -48,9 +48,9 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
     baseHp: 1058,
     baseAtk: 529,
     baseDef: 529,
-    selfMods: { be: 60 },
-    teamBuffs: { vuln: 18 },
-    notes: "霊砂餅：撃破特攻+60%、敵被ダメ+18%",
+    selfMods: { be: 60 }, // S1:60% -> S5:100%（必殺攻撃後2T「忘憂」敵被ダメ+10~18%、BE150%以上でさらに+8~16%はsimulator.ts実装）
+    superimposeScale: 100 / 60,
+    notes: "霊砂餅：撃破特攻+60%(S5:100%)、必殺攻撃後2T「忘憂」(敵被ダメ+10~18%、BE150%以上でさらに+8~16%)",
   },
   {
     id: "into_the_unreachable_veil",
@@ -336,10 +336,8 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
     baseAtk: 476,
     baseDef: 529,
     selfMods: {},
-    teamBuffs: { dmgBonus: 45 },
-    epOnAction: 6,
-    spOnUlt: 1,
-    notes: "サンデー餅：行動時EP+6、対象与ダメ+45%、SP+1",
+    // 味方単体スキル/必殺毎EP+6(S5:8)＆3T「聖なる詠唱」与ダメ+15%(S5:24%)最大3層・2回毎SP+1はsimulator.ts実装
+    notes: "サンデー餅：味方単体スキル/必殺毎EP+6(S5:8)＆3T「聖なる詠唱」(与ダメ+15~24%・最大3層)、2回毎SP+1",
   },
   {
     id: "earthly_escapade",
@@ -537,16 +535,15 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
   },
   {
     id: "memories_curtain",
-    name: "尽きぬ追憶（ヘルタ）",
+    name: "尽きぬ追憶",
     path: "remembrance",
     rarity: 5,
     baseHp: 1058,
     baseAtk: 529,
-    baseDef: 396,
-    selfMods: { spdPct: 12 },
-    teamBuffs: { dmgBonus: 16 },
-    superimposeScale: 1.0,
-    notes: "ヘルタショップ記憶S5想定：速度+12%、味方与ダメ+16%",
+    baseDef: 397,
+    selfMods: { spdPct: 6 }, // S1:6% -> S5:12%（戦闘スキル発動時3T味方全体与ダメ+8~16%はsimulator.ts実装）
+    superimposeScale: 2.0,
+    notes: "ヘルタショップ記憶：速度+6%(S5:12%)、戦闘スキル発動後味方全体与ダメ+8%(S5:16%)3T",
   },
 ];
 

@@ -153,6 +153,8 @@ export interface CharacterSkillSpec {
   extraCr?: number;
   extraCd?: number;
   extraDefIgnore?: number;
+  extraResPen?: number;
+  extraVuln?: number;
   superBreakBonus?: number; // スキル固有の超撃破転換率 (%)
   actionAdvanceSelf?: number; // 自身の行動順引き上げ (0〜100%)
   actionAdvanceTarget?: number; // 味方(メインアタッカー)の行動順引き上げ (0〜100%)

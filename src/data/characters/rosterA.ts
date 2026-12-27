@@ -10,26 +10,23 @@ export const ROSTER_A: CharacterDef[] = [
     rarity: 5,
     releaseOrder: 230,
     archetype: "superBreak",
-    base: { hp: 814, atk: 523, def: 776, spd: 104, maxEp: 240 },
+    base: { hp: 815, atk: 524, def: 776, spd: 104, maxEp: 240 },
     traceSpd: 5,
     targetSpd: 165,
     defaultMains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
     defaultAI: "alwaysSkill",
     selfMods: {
-      spdFlat: 60, // 完全燃焼+60速度
-      be: 110, // 軌跡37.3%+攻撃力→撃破特攻変換込み
-      effRes: 48, // 軌跡18%+完全燃焼30%
-      breakEff: 50,
-      superBreakMult: 50, // 昇格軌跡：撃破特攻360%以上で超撃破50%
+      be: 37.3,
+      effRes: 18,
     },
     eidolons: {
-      e1: { self: { defIgnore: 15 }, note: "強化スキル防御無視15%、SP消費0" },
-      e2: { dmgMult: 1.35, note: "撃破/撃破敵攻撃時に追加ターン獲得" },
-      e4: { self: { effRes: 50 }, note: "完全燃焼中、効果抵抗+50%" },
-      e6: { self: { resPen: 20, breakEff: 50 }, note: "炎耐性貫通+20%、弱点撃破効率+50%" },
+      e1: { note: "強化スキル防御無視15%＆SP消費0（動的実装）" },
+      e2: { note: "完全燃焼中の強化攻撃で弱点撃破時、追加ターン獲得（CD1T・動的実装）" },
+      e4: { note: "完全燃焼中、効果抵抗+50%（動的実装）" },
+      e6: { note: "完全燃焼中、炎耐性貫通+20%＆強化攻撃の弱点撃破効率+50%（動的実装）" },
     },
     technique: {
-      label: "秘技",
+      label: "Δコマンド-焦土隕撃",
       category: "technique",
       scaleStat: "atk",
       multiplier: 2.0,
@@ -39,7 +36,7 @@ export const ROSTER_A: CharacterDef[] = [
       spDelta: 0,
     },
     basic: {
-      label: "通常攻撃",
+      label: "フラッシュオーバー推進",
       category: "basic",
       scaleStat: "atk",
       multiplier: 1.0,
@@ -47,21 +44,30 @@ export const ROSTER_A: CharacterDef[] = [
       epGain: 20,
       spDelta: 1,
     },
+    enhancedBasic: {
+      label: "底火斬撃",
+      category: "enhancedBasic",
+      scaleStat: "atk",
+      multiplier: 2.0,
+      toughness: 15,
+      epGain: 0,
+      spDelta: 1,
+    },
     skill: {
-      label: "戦闘スキル",
+      label: "天火轟撃",
       category: "skill",
       scaleStat: "atk",
       multiplier: 2.0,
       toughness: 20,
-      epGain: 144, // 60% EP回復
+      epGain: 0, // 最大EP60%(144)固定回復はsimulator.ts実装
       spDelta: -1,
       actionAdvanceSelf: 25,
     },
     enhancedSkill: {
-      label: "強化スキル",
+      label: "死星オーバーロード",
       category: "enhancedSkill",
       scaleStat: "atk",
-      multiplier: 2.72, // 0.2*BE(上限360%)+200% = 272%
+      multiplier: 2.0, // 実効BE連動 0.2*min(360,BE)+200% はsimulator.ts実装
       blastRatio: 0.5,
       toughness: 30,
       epGain: 0,
@@ -73,22 +79,12 @@ export const ROSTER_A: CharacterDef[] = [
       scaleStat: "atk",
       multiplier: 0,
       toughness: 0,
-      epGain: 0,
+      epGain: 5,
       spDelta: 0,
       actionAdvanceSelf: 100,
-      appliesBuffs: [
-        {
-          id: "firefly_combustion",
-          label: "完全燃焼(撃破被ダメ+20%)",
-          target: "enemy",
-          durationTurns: 3,
-          mods: { vuln: 20 },
-        },
-      ],
     },
-    enhancedChargesOnUlt: 5,
     startEpRatio: 0.5,
-    notes: "超撃破メインアタッカー。完全燃焼中、速度+60・撃破効率+50%・強化スキル連打。",
+    notes: "超撃破メインアタッカー。完全燃焼中（固定速度70カウントダウン）のみ速度+60・撃破効率+50%・超撃破35/50%・強化スキル連打。",
   },
   {
     id: "fugue",
@@ -98,28 +94,33 @@ export const ROSTER_A: CharacterDef[] = [
     rarity: 5,
     releaseOrder: 270,
     archetype: "superBreak",
-    base: { hp: 1125, atk: 582, def: 557, spd: 102, maxEp: 130 },
+    base: { hp: 1125, atk: 582, def: 558, spd: 102, maxEp: 130 },
     traceSpd: 14,
     targetSpd: 161,
     defaultMains: { body: "ehr", feet: "spd", orb: "hpPct", rope: "err" },
     defaultAI: "buffMaintain",
-    selfMods: { be: 54, hpPct: 10 }, // 軌跡24%+昇格30%
+    // 小軌跡(BE24%+HP10%+速度14) + A4常時BE+30%（狐の祈り3T・灼熱3T・A6撃破時BEバフ・防御-18% 2T・疑似靭性40%はすべて動的実装）
+    selfMods: { be: 54, hpPct: 10 },
     teamBuffs: {
-      be: 18,
-      superBreakMult: 100,
-      defIgnore: 18,
-    },
-    carryBuffs: {
-      be: 30, // 狐の祈り 撃破特攻+30%
+      superBreakMult: 100, // 天賦常時：フィールド常時味方超撃破+100%
     },
     eidolons: {
-      e1: { carry: { breakEff: 50 }, note: "狐の祈り対象の弱点撃破効率+50%" },
-      e2: { team: { spdPct: 12 }, note: "必殺時味方全体行動順24%引き上げ" },
-      e4: { carry: { dmgBonus: 20 }, note: "狐の祈り対象の撃破ダメ+20%" },
-      e6: { self: { breakEff: 50 }, team: { breakEff: 50 }, note: "全体弱点撃破効率+50%" },
+      e1: { note: "狐の祈り対象の弱点撃破効率+50%" },
+      e2: { note: "敵弱点撃破時EP+3＆必殺後味方全体行動順24%前進" },
+      e4: { note: "狐の祈り対象の弱点撃破ダメージ+20%" },
+      e6: { self: { breakEff: 50 }, note: "自身撃破効率+50%＆灼熱中「狐の祈り」が味方全体化" },
     },
     basic: {
-      label: "強化通常",
+      label: "燦然たる日月の尾",
+      category: "basic",
+      scaleStat: "atk",
+      multiplier: 1.0,
+      toughness: 10,
+      epGain: 20,
+      spDelta: 1,
+    },
+    enhancedBasic: {
+      label: "緩緩たる熾炎",
       category: "enhancedBasic",
       scaleStat: "atk",
       multiplier: 1.0,
@@ -129,16 +130,16 @@ export const ROSTER_A: CharacterDef[] = [
       spDelta: 1,
     },
     skill: {
-      label: "狐の祈り",
+      label: "義を有せば吉兆を招く",
       category: "skill",
       scaleStat: "atk",
-      multiplier: 0,
+      multiplier: 0, // 3T狐の祈り＆灼熱、初回A4 SP+1
       toughness: 0,
       epGain: 30,
       spDelta: -1,
     },
     ultimate: {
-      label: "必殺技",
+      label: "極陽は遍く世を照らす",
       category: "ultimate",
       scaleStat: "atk",
       multiplier: 2.0,
@@ -147,7 +148,7 @@ export const ROSTER_A: CharacterDef[] = [
       epGain: 5,
       spDelta: 0,
     },
-    notes: "疑似靭性＆超撃破転換100%＆防御ダウン18%を供給する超撃破サポーター。",
+    notes: "炎虚無の超撃破サポーター。疑似靭性「雲火昭瑞」40%による2回目撃破・超撃破100%・動的3T狐の祈り＆防御-18%・A2追加15%遅延・A6撃破BEバフ。",
   },
   {
     id: "dahlia",
@@ -218,29 +219,29 @@ export const ROSTER_A: CharacterDef[] = [
     rarity: 5,
     releaseOrder: 250,
     archetype: "superBreak",
-    base: { hp: 1358, atk: 679, def: 436, spd: 98, maxEp: 110 },
+    base: { hp: 1358, atk: 679, def: 437, spd: 98, maxEp: 110 },
     targetSpd: 161,
     defaultMains: { body: "heal", feet: "spd", orb: "atkPct", rope: "err" },
     defaultAI: "spPositive",
+    // 小軌跡のみ静的(BE37.3%+HP18%+ATK10%)。A2 BE→ATK最大+50%・浮元(速度90/回数3~5)・必殺＆秘技2T芳酔(breakVuln+25%)はすべて動的実装
     selfMods: { be: 37.3, hpPct: 18, atkPct: 10 },
-    teamBuffs: { vuln: 25 },
     eidolons: {
-      e1: { self: { breakEff: 50 }, team: { defIgnore: 20 }, note: "撃破効率+50%、撃破敵防御-20%" },
-      e2: { team: { be: 40 }, note: "必殺後味方全体の撃破特攻+40%" },
-      e4: { self: { healBonus: 20 }, note: "緊急回復強化" },
-      e6: { team: { resPen: 20 }, dmgMult: 1.3, note: "浮元存在時敵全耐性-20%" },
+      e1: { self: { breakEff: 50 }, note: "撃破効率+50%＆弱点撃破状態の敵に防御-20%" },
+      e2: { note: "必殺時味方全体BE+40%(3T)" },
+      e4: { self: { healBonus: 20 }, note: "浮元行動時単体追加回復" },
+      e6: { note: "浮元存在時敵全耐性-20%＆浮元攻撃時さらに4hit×ATK50%(削靭5/hit)" },
     },
     basic: {
-      label: "通常攻撃",
+      label: "供香",
       category: "basic",
       scaleStat: "atk",
       multiplier: 1.0,
       toughness: 10,
-      epGain: 30,
+      epGain: 30, // 基礎20 + A4「幽香」+10
       spDelta: 1,
     },
     skill: {
-      label: "戦闘スキル",
+      label: "彩煙",
       category: "skill",
       scaleStat: "atk",
       multiplier: 0.8,
@@ -250,7 +251,7 @@ export const ROSTER_A: CharacterDef[] = [
       spDelta: -1,
     },
     ultimate: {
-      label: "必殺技",
+      label: "彩雲の如く巡る霞",
       category: "ultimate",
       scaleStat: "atk",
       multiplier: 1.5,
@@ -259,21 +260,7 @@ export const ROSTER_A: CharacterDef[] = [
       epGain: 5,
       spDelta: 0,
     },
-    fua: {
-      trigger: "periodicAv",
-      periodicAv: 90,
-      spec: {
-        label: "浮元(追撃)",
-        category: "fua",
-        scaleStat: "atk",
-        multiplier: 1.5,
-        aoe: true,
-        toughness: 20,
-        epGain: 0,
-        spDelta: 0,
-      },
-    },
-    notes: "超撃破適性の高い豊穣ヒーラー。浮元による全体炎削靭と被ダメ+25%。",
+    notes: "炎豊穣の撃破ヒーラー。動的浮元(速度90・回数3~5・スキル20%/必殺100%前進)・2T芳酔(被撃破ダメ+25%)・A2 BE→ATK変換。",
   },
 
   // ===== 2. マダム・ヘルタ知恵パ =====
