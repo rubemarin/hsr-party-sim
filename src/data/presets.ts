@@ -52,7 +52,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
         manualSubRolls: { cr: 13, cd: 11, spd: 0 },
       }),
       slot("anaxa", "life_should_be_cast_to_flames", "master_artisan", "thousand_stars", {
-        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
         aiPolicy: "alwaysSkill",
         manualSubRolls: { cr: 7, spd: 17 },
       }),
