@@ -45,7 +45,6 @@ interface Props {
 }
 
 const AI_LABELS: Record<ActionAIPolicy, string> = {
-  auto: "自動（推奨）",
   alwaysSkill: "スキル優先",
   spPositive: "SP温存",
   buffMaintain: "バフ維持(3T毎)",
@@ -119,7 +118,7 @@ export function PartySetup({
       relicId: build?.relicId ?? slot.relicId,
       planarId: build?.planarId ?? slot.planarId,
       mains: build?.mains ? { ...build.mains } : { ...nextChar.defaultMains },
-      aiPolicy: "auto",
+      aiPolicy: nextChar.defaultAI,
       targetSpdOverride: undefined,
       manualSubRolls: undefined,
     });
@@ -475,29 +474,27 @@ export function PartySetup({
                         ))}
                       </select>
                     </div>
-                    {slot.aiPolicy === "auto" && (
-                      <div>
-                        <label className="mb-0.5 block text-[10px] text-slate-400">
-                          スキル優先度 (0〜100 / 空欄=自動)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step={5}
-                          placeholder="自動 (SP0:100 / バフ:90 / 短縮:80 / 主:70 / 副:50 / 耐久:15-30)"
-                          value={slot.skillPriority ?? ""}
-                          onChange={(e) => {
-                            const raw = e.target.value.trim();
-                            onChangeSlot(idx, {
-                              ...slot,
-                              skillPriority: raw === "" ? undefined : Math.max(0, Math.min(100, Number(raw))),
-                            });
-                          }}
-                          className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
-                        />
-                      </div>
-                    )}
+                    <div>
+                      <label className="mb-0.5 block text-[10px] text-slate-400">
+                        スキル優先度 (0〜100 / 空欄=標準)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={5}
+                        placeholder="空欄=AI設定に従う (大きいほどSP優先)"
+                        value={slot.skillPriority ?? ""}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          onChangeSlot(idx, {
+                            ...slot,
+                            skillPriority: raw === "" ? undefined : Math.max(0, Math.min(100, Number(raw))),
+                          });
+                        }}
+                        className="w-full rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-200"
+                      />
+                    </div>
                   </div>
                 )}
               </div>

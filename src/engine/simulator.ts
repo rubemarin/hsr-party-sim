@@ -13500,117 +13500,53 @@ export function runSimulation(input: RunSimInput): SimResult {
           } else {
             chosen = nextActor.char.basic;
           }
-        } else if (ai !== "auto") {
-          const wantSkill =
-            ai === "alwaysSkill"
-              ? true
-              : ai === "alwaysBasic"
-                ? false
-                : ai === "spPositive"
-                  ? sp >= Math.max(skillCost + 2, 3) || nextActor.actionCount === 1
-                  : nextActor.actionCount % 3 === 1;
-          chosen = wantSkill && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
         } else {
-          // 自動AI SP消費優先度（数値 0〜100、大きいほど優先。slot.skillPriority で任意上書き可能）
-          // ルール:
-          // - SP0スキル = 100
-          // - バフ維持更新 = 90
-          // - 行動順加速サポート(サンデー/花火/ブローニャ等) = 85（スキル優先）
-          // - キャストリスPT時のヒーラー(豊穣/ヒアンシー) = 85（スキル優先）
-          // - メインアタッカー(1枠目) = 70
-          // - サブアタッカー / デバッファー = 50
-          // - 耐久(存護) = 25
-          // - 通常時のヒーラー(豊穣/ヒアンシー) = 15（SP温存）
-          // - 通常特化 = 0
-          const isHealer = (a: ActorRuntime) =>
-            a.char.path === "abundance" || a.char.id === "hyacine";
-          const isSustain = (a: ActorRuntime) =>
-            isHealer(a) || a.char.path === "preservation";
-          const isAdvancer = (a: ActorRuntime) =>
-            a.char.id === "sunday" ||
-            a.char.id === "sparkle" ||
-            a.char.id === "bronya" ||
-            (a.char.skill.actionAdvanceTarget ?? 0) > 0;
-          const isBuffRefreshTurn = (a: ActorRuntime) =>
-            a.char.defaultAI === "buffMaintain" && a.actionCount % 3 === 1;
-          const hasCastoriceInParty = Boolean(castoriceActor);
-
-          const getSpPriority = (a: ActorRuntime): number => {
+          // 行動AI（alwaysSkill / spPositive / buffMaintain / alwaysBasic）＋ 任意のスキル優先度(0〜100)
+          const rawAi = nextActor.slot.aiPolicy as string;
+          const effAi = rawAi === "auto" ? nextActor.char.defaultAI : rawAi;
+          const getActorPriority = (a: ActorRuntime): number => {
             if (typeof a.slot.skillPriority === "number" && Number.isFinite(a.slot.skillPriority)) {
               return Math.max(0, Math.min(100, a.slot.skillPriority));
             }
+            const aRaw = a.slot.aiPolicy as string;
+            const aAi = aRaw === "auto" ? a.char.defaultAI : aRaw;
             const cost = Math.max(0, -a.char.skill.spDelta);
-            if (cost === 0 && a.char.defaultAI !== "alwaysBasic") return 100; // SP0の攻撃
-            if (isAdvancer(a)) return 85; // 行動順加速サポートはスキル優先
-            if (hasCastoriceInParty && isHealer(a)) return 85; // キャストリスPTではヒーラーもスキル優先
-            if (isBuffRefreshTurn(a)) return 90; // バフ維持更新
-            if (a.slotIndex === 0 && a.char.defaultAI !== "alwaysBasic") return 70; // メインアタッカー
-            if (a.char.defaultAI === "alwaysBasic") return 0; // 通常特化
-            if (!isSustain(a)) return 50; // サブアタッカー・デバッファー
-            if (isHealer(a)) return 15; // 通常時のヒーラーはSP温存
-            return 25; // 存護耐久
+            if (cost === 0 && aAi !== "alwaysBasic") return 100;
+            if (aAi === "buffMaintain") return a.actionCount % 3 === 1 ? 90 : 0;
+            if (aAi === "alwaysSkill") return a.slotIndex === 0 ? 80 : 75;
+            if (aAi === "spPositive") return 20;
+            return 0;
           };
 
-          const myPrio = getSpPriority(nextActor);
+          const myPrio = getActorPriority(nextActor);
           const hasManualPrio = typeof nextActor.slot.skillPriority === "number" && Number.isFinite(nextActor.slot.skillPriority);
 
-          // そもそもスキルを撃つべきタイミングか（手動優先度指定時は > 0 なら発動候補）
-          const wantsSkillThisTurn = hasManualPrio
-            ? myPrio > 0
-            : skillCost === 0
-              ? nextActor.char.defaultAI !== "alwaysBasic"
-              : isAdvancer(nextActor) || (hasCastoriceInParty && isHealer(nextActor))
-                ? true
-                : nextActor.char.defaultAI === "alwaysBasic"
-                  ? false
-                  : nextActor.char.defaultAI === "buffMaintain"
-                    ? isBuffRefreshTurn(nextActor)
-                    : myPrio > 0;
-
-          if (!wantsSkillThisTurn || sp < skillCost) {
-            chosen = nextActor.char.basic;
-          } else if (myPrio >= 85 || skillCost === 0) {
-            // SP0スキル / バフ維持 / 行動順加速サポート / キャストリスPTヒーラー / 高優先指定(85+) → 最優先で発動
-            chosen = nextActor.char.skill;
-          } else {
-            // 自分より高優先（優先度値が大きい）の味方が直近で必要とするSPを予約する
-            let reservedSp = 0;
-            for (const other of actors) {
-              if (other === nextActor) continue;
-              const oCost = Math.max(0, -other.char.skill.spDelta);
-              if (oCost <= 0) continue;
-              const oPrio = getSpPriority(other);
-              if (oPrio > myPrio) {
-                const otherHasManual = typeof other.slot.skillPriority === "number" && Number.isFinite(other.slot.skillPriority);
-                const nextActionIsBuffRefresh =
-                  other.char.defaultAI === "buffMaintain" && (other.actionCount + 1) % 3 === 1;
-                const otherNeedsSp = otherHasManual
-                  ? oPrio > 0
-                  : other.char.defaultAI === "buffMaintain"
-                    ? nextActionIsBuffRefresh
-                    : oPrio >= 70 || other.char.defaultAI === "alwaysSkill";
-                if (otherNeedsSp) {
+          if (hasManualPrio) {
+            if (myPrio <= 0 || sp < skillCost) {
+              chosen = nextActor.char.basic;
+            } else if (myPrio >= 90 || skillCost === 0) {
+              chosen = nextActor.char.skill;
+            } else {
+              let reservedSp = 0;
+              for (const other of actors) {
+                if (other === nextActor) continue;
+                const oCost = Math.max(0, -other.char.skill.spDelta);
+                if (oCost > 0 && getActorPriority(other) > myPrio) {
                   reservedSp += oCost;
                 }
               }
+              chosen = sp >= skillCost + Math.min(reservedSp, 2) ? nextActor.char.skill : nextActor.char.basic;
             }
-
-            if (myPrio >= 70) {
-              // メインアタッカー(70)：SPが残っていれば基本発動（手動で高優先指定時のみSP予約尊重）
-              const strongReserve = hasManualPrio ? Math.min(reservedSp, 2) : 0;
-              chosen = sp >= skillCost + strongReserve ? nextActor.char.skill : nextActor.char.basic;
-            } else if (myPrio >= 30) {
-              // サブアタッカー(50)：高優先キャラのSPを最大2残せる場合のみスキル
-              const needReserve = Math.min(reservedSp, 2);
-              chosen = sp >= skillCost + needReserve ? nextActor.char.skill : nextActor.char.basic;
-            } else {
-              // 通常時ヒーラー(15)・存護(25)：SP温存（高優先キャラのSP予約＋SPに十分余裕がある時のみスキル）
-              const requiredSp =
-                reservedSp > 0
-                  ? skillCost + Math.min(reservedSp, 2) + 2
-                  : skillCost + 2;
-              chosen = sp >= requiredSp ? nextActor.char.skill : nextActor.char.basic;
-            }
+          } else {
+            const wantSkill =
+              effAi === "alwaysSkill"
+                ? true
+                : effAi === "alwaysBasic"
+                  ? false
+                  : effAi === "spPositive"
+                    ? sp >= Math.max(skillCost + 2, 3) || nextActor.actionCount === 1
+                    : nextActor.actionCount % 3 === 1;
+            chosen = wantSkill && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
           }
         }
       }

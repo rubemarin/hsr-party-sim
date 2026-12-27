@@ -93,7 +93,7 @@ export const CHAR_DEFAULT_BUILDS: Record<string, CharDefaultBuild> = {
     mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
   },
   robin_summer: {
-    lcId: "if_time_were_a_flower",
+    lcId: "lc_23067",
     relicId: "savior",
     planarId: "amphoreus",
     targetSpd: 160.1, // 250AV 4回行動ギリギリ（4ロール節約）

@@ -565,7 +565,7 @@ export const ROSTER_A: CharacterDef[] = [
     traceSpd: 14,
     targetSpd: 200.1,
     defaultMains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
-    defaultAI: "alwaysSkill",
+    defaultAI: "spPositive",
     // 小軌跡(HP10%+抵抗18%+速度14) + A2常時CR100% + A4常時抵抗50%（A6速度200超HP20%/治癒量・雨上がり3T・イカルン累計治癒量20%ダメ・天賦与ダメ+80%×3はすべて動的実装）
     selfMods: { cr: 100, hpPct: 10, effRes: 68 },
     eidolons: {

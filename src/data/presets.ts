@@ -17,7 +17,7 @@ function slot(
     relicId,
     planarId,
     mains: opts?.mains ?? (c ? { ...c.defaultMains } : { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" }),
-    aiPolicy: opts?.aiPolicy ?? "auto",
+    aiPolicy: opts?.aiPolicy ?? (c?.defaultAI ?? "alwaysSkill"),
     targetSpdOverride: opts?.targetSpdOverride,
   };
 }
@@ -58,7 +58,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     slots: [
       slot("aglaea", "time_woven_into_gold", "hero_song", "banana"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("cyrene", "love_is_now_eternal", "savior", "thousand_stars"),
     ],
   },
@@ -71,7 +71,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     slots: [
       slot("mydei", "flame_of_blood_blaze_my_path", "scholar", "bone_collection"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("cyrene", "love_is_now_eternal", "savior", "thousand_stars"),
     ],
   },
@@ -83,7 +83,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     asagiUrl: "https://honkai.asagi-game.com/report?key=9d52a918251160e88e73a422380cf8275cae7a7f",
     slots: [
       slot("anaxa", "life_should_be_cast_to_flames", "genius", "banana"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("cyrene", "love_is_now_eternal", "spd_2_2", "thousand_stars"),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
     ],
@@ -97,7 +97,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
       slot("phainon", "thus_burns_the_dawn", "captain", "fairy_paradise"),
       slot("cerydra", "era_engraved_in_golden_blood", "sacerdos", "vonwacq"),
       slot("cyrene", "love_is_now_eternal", "savior", "vonwacq"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "vonwacq"),
+      slot("robin_summer", "lc_23067", "savior", "vonwacq"),
     ],
   },
   {
@@ -107,7 +107,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 107557,
     slots: [
       slot("castorice", "make_farewells_more_beautiful", "poet", "bone_collection"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", { aiPolicy: "alwaysSkill" }),
       slot("evernight", "to_evernights_stars", "savior", "bone_collection"),
       slot("cyrene", "love_is_now_eternal", "savior", "amphoreus"),
     ],
@@ -120,7 +120,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     slots: [
       slot("evernight", "to_evernights_stars", "savior", "bone_collection"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("cyrene", "love_is_now_eternal", "savior", "bone_collection"),
     ],
   },
@@ -192,7 +192,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     slots: [
       slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
       slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
     ],
   },
@@ -204,7 +204,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     slots: [
       slot("saber", "uncrowned_coronation", "scholar", "space_lab"),
       slot("gilgamesh", "as_i_am", "scholar", "space_lab"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
     ],
   },
@@ -264,7 +264,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     slots: [
       slot("acheron", "along_the_passing_shore", "eagle", "izumo", { eidolon: 2 }),
       slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
     ],
   },
@@ -276,7 +276,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     slots: [
       slot("jing_yuan", "before_dawn", "grand_duke", "banana"),
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
-      slot("robin_summer", "if_time_were_a_flower", "savior", "amphoreus"),
+      slot("robin_summer", "lc_23067", "savior", "amphoreus"),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
     ],
   },
