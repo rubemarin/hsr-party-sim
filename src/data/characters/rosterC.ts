@@ -290,30 +290,18 @@ export const ROSTER_C: CharacterDef[] = [
       "dmgBonus": 14.4,
       "effRes": 10
     },
-    "teamBuffs": {
-      "be": 65,
-      "superBreakMult": 140
-    },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.05,
-        "note": "初回スキルSP+1"
+        "note": "初回戦闘スキル発動後、SP+1（動的実装）"
       },
       "e2": {
-        "self": {
-          "err": 25
-        },
-        "note": "戦闘開始3T、EP回復効率+25%"
+        "note": "戦闘開始3T、EP回復効率+25%（動的実装）"
       },
       "e4": {
-        "team": {
-          "be": 35
-        },
-        "note": "自身撃破特攻の15%を味方全体に配る"
+        "note": "自身以外の味方の撃破特効を、開拓者の実効撃破特効15%分アップ（動的実装）"
       },
       "e6": {
-        "dmgMult": 1.25,
-        "note": "スキルヒット数+2（削靭＆EP大幅UP）"
+        "note": "戦闘スキルのヒット数+2（5→7ヒット：倍率350%/削靭50/EP42・動的実装）"
       }
     },
     "basic": {
@@ -330,7 +318,7 @@ export const ROSTER_C: CharacterDef[] = [
       "category": "skill",
       "scaleStat": "atk",
       "multiplier": 2.5,
-      "toughness": 30,
+      "toughness": 40,
       "epGain": 30,
       "spDelta": -1
     },
@@ -1068,35 +1056,20 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "be": 37.3,
       "atkPct": 18,
-      "hpPct": 10,
-      "cr": 30,
-      "cd": 150,
-      "breakEff": 100,
-      "superBreakMult": 120,
-      "vuln": 30
+      "hpPct": 10
     },
     "eidolons": {
       "e1": {
-        "self": {
-          "defIgnore": 16
-        },
-        "note": "防御無視16%＆開幕ポケットアドバンテージ+1"
+        "note": "開幕ポケットアドバンテージ+1＆ダメージ時防御無視16%（動的実装）"
       },
       "e2": {
-        "self": {
-          "be": 30
-        },
-        "note": "撃破特攻+30%＆SP回復"
+        "note": "決闘中ポケット獲得時 1T1回 SP+1＆2T BE+30%（動的実装）"
       },
       "e4": {
-        "self": {
-          "vuln": 12
-        },
-        "note": "決闘対象への被ダメさらに+12%"
+        "note": "決闘対象へのブートヒル攻撃被ダメさらに+12%（計+42%・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.4,
-        "note": "天賦撃破ダメに単体+40%＆隣接70%拡散"
+        "note": "天賦物理撃破ダメ発動時、単体さらに+40%＆隣接70%拡散（動的実装）"
       }
     },
     "basic": {
@@ -1108,8 +1081,17 @@ export const ROSTER_C: CharacterDef[] = [
       "epGain": 20,
       "spDelta": 1
     },
+    "enhancedBasic": {
+      "label": "ファニング",
+      "category": "enhancedBasic",
+      "scaleStat": "atk",
+      "multiplier": 2.2,
+      "toughness": 20,
+      "epGain": 30,
+      "spDelta": 0
+    },
     "skill": {
-      "label": "ファニング(決闘)",
+      "label": "ファニング(決闘開始)",
       "category": "enhancedBasic",
       "scaleStat": "atk",
       "multiplier": 2.2,
@@ -1122,7 +1104,7 @@ export const ROSTER_C: CharacterDef[] = [
       "category": "ultimate",
       "scaleStat": "atk",
       "multiplier": 4,
-      "toughness": 25,
+      "toughness": 30,
       "epGain": 5,
       "spDelta": 0
     }
@@ -1239,20 +1221,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "必殺技発動時、敵1体につき攻撃段数+1（最大+5・動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "必殺技攻撃時、敵の防御力-16%（3T・動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "必殺技の各段倍率+6%（60%→66%・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "必殺技発動時、自身与ダメ+30%（2T）＆次スキル後SP+1（動的実装）"
       }
     },
     "basic": {
@@ -1275,11 +1253,11 @@ export const ROSTER_C: CharacterDef[] = [
       "spDelta": -1
     },
     "ultimate": {
-      "label": "ち…遅刻する！(7段)",
+      "label": "ち…遅刻する！",
       "category": "ultimate",
       "scaleStat": "atk",
-      "multiplier": 4.2,
-      "toughness": 35,
+      "multiplier": 1.8,
+      "toughness": 20,
       "epGain": 5,
       "spDelta": 0
     }
@@ -1313,32 +1291,20 @@ export const ROSTER_C: CharacterDef[] = [
       "hpPct": 18
     },
     "teamBuffs": {
-      "atkFlat": 1200,
-      "dmgBonus": 50,
       "cd": 20
     },
     "eidolons": {
       "e1": {
-        "team": {
-          "resPen": 24
-        },
-        "note": "協奏中、味方全体の全属性耐性貫通+24%"
+        "note": "協奏中、味方全体の全属性耐性貫通+24%（動的実装）"
       },
       "e2": {
-        "team": {
-          "spdPct": 16
-        },
-        "note": "協奏中味方速度+16%＆天賦EP回復+1"
+        "note": "協奏中、味方全体の速度+16%＆天賦EP回復+1（2→3・動的実装）"
       },
       "e4": {
-        "team": {
-          "effRes": 50
-        },
-        "note": "デバフ解除＆効果抵抗+50%"
+        "note": "協奏中、味方全体の効果抵抗+50%（動的実装）"
       },
       "e6": {
-        "dmgMult": 2.5,
-        "note": "協奏付加ダメの会心ダメ+450%(8回)"
+        "note": "協奏付加ダメの固定会心ダメ+450%（150%→600%、8回上限・動的実装）"
       }
     },
     "basic": {
@@ -1368,17 +1334,6 @@ export const ROSTER_C: CharacterDef[] = [
       "epGain": 5,
       "spDelta": 0,
       "actionAdvanceParty": 100
-    },
-    "additionalPerAllyAction": {
-      "label": "協奏付加ダメ",
-      "category": "additional",
-      "scaleStat": "atk",
-      "multiplier": 1.2,
-      "toughness": 0,
-      "epGain": 2,
-      "spDelta": 0,
-      "extraCr": 100,
-      "extraCd": 100
     }
   },
   {
@@ -1407,26 +1362,20 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 28,
       "defPct": 12.5,
-      "cr": 27,
-      "cd": 30,
-      "dmgBonus": 50
+      "cr": 12
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "A2「帰納」上限+4（6→10層）＆開幕4層獲得（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "天賦追撃命中時、敵デバフ1つにつきATK20%虚数付加ダメ（最大4回＝80%・動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "天賦追撃発動時、さらにEP+15（計EP+20・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "「智者の短慮」回数+1（2→3回）＆天賦追撃与ダメ+50%（動的実装）"
       }
     },
     "basic": {
@@ -1455,18 +1404,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 30,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "onOwnTurn",
-      "spec": {
-        "label": "追加攻撃(チョーク)",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 2.7,
-        "toughness": 10,
-        "epGain": 5,
-        "spDelta": 0
-      }
     }
   },
   {
@@ -1494,38 +1431,21 @@ export const ROSTER_C: CharacterDef[] = [
     "defaultAI": "spPositive",
     "selfMods": {
       "defPct": 35,
-      "cr": 48,
       "dmgBonus": 14.4,
       "effRes": 10
     },
-    "teamBuffs": {
-      "cd": 15
-    },
     "eidolons": {
       "e1": {
-        "team": {
-          "cd": 20
-        },
-        "note": "バリア持ち味方の会心ダメ+20%＆必殺でバリア付与"
+        "note": "バリア持ち味方の会心ダメ+20%＆必殺後3Tバリア付与（動的実装）"
       },
       "e2": {
-        "team": {
-          "resPen": 12
-        },
-        "note": "通常攻撃命中時、敵全属性耐性-12%(3T)"
+        "note": "通常攻撃命中時、敵全属性耐性-12%（3T・動的実装）"
       },
       "e4": {
-        "self": {
-          "defPct": 40
-        },
-        "dmgMult": 1.2,
-        "note": "追撃時防御力+40%＆追撃段数+3"
+        "note": "天賦追撃前に2T防御力+40%＆追撃段数+3（7→10段・動的実装）"
       },
       "e6": {
-        "self": {
-          "dmgBonus": 150
-        },
-        "note": "バリア持ち味方1名毎に与ダメ+50%(最大150%)"
+        "note": "バリア持ち自身以外の味方1名毎に与ダメ+50%（最大+150%・動的実装）"
       }
     },
     "basic": {
@@ -1554,20 +1474,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 30,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "everyNActions",
-      "everyN": 3,
-      "spec": {
-        "label": "追加攻撃(チップ)",
-        "category": "fua",
-        "scaleStat": "def",
-        "multiplier": 1.75,
-        "aoe": true,
-        "toughness": 15,
-        "epGain": 7,
-        "spDelta": 0
-      }
     }
   },
   {
@@ -1595,38 +1501,24 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "defaultAI": "buffMaintain",
     "selfMods": {
-      "be": 57.3,
+      "be": 37.3,
       "defPct": 22.5
     },
     "teamBuffs": {
-      "dmgBonus": 68,
-      "resPen": 25,
-      "breakEff": 50,
-      "be": 20,
-      "spdPct": 10
+      "be": 20
     },
     "eidolons": {
       "e1": {
-        "team": {
-          "defIgnore": 20
-        },
-        "note": "結界中味方全体防御無視20%"
+        "note": "必殺結界中のみ味方全体防御無視20%（動的実装）"
       },
       "e2": {
-        "team": {
-          "atkPct": 40
-        },
-        "note": "弱点撃破状態の敵に対し味方攻撃力+40%"
+        "note": "敵弱点撃破中のみ味方全体攻撃力+40%（動的実装）"
       },
       "e4": {
-        "self": {
-          "be": 100
-        },
-        "note": "敵撃破時自身撃破特攻+100%"
+        "note": "敵弱点撃破時、3T自身撃破特効+100%（動的実装）"
       },
       "e6": {
-        "dmgMult": 1.4,
-        "note": "結界+1T＆天賦撃破倍率+200%"
+        "note": "必殺結界+1T（2→3T）＆天賦氷弱点撃破ダメ倍率+200%（120%→320%・動的実装）"
       }
     },
     "basic": {
@@ -1762,25 +1654,18 @@ export const ROSTER_C: CharacterDef[] = [
       "hpPct": 18,
       "effRes": 28
     },
-    "teamBuffs": {
-      "vuln": 12
-    },
     "eidolons": {
       "e1": {
         "self": {
           "effRes": 50
         },
-        "note": "戦闘開始EP+20＆効果抵抗+50%"
+        "note": "戦闘開始EP+20（動的実装）＆効果抵抗+50%"
       },
       "e2": {
-        "self": {
-          "effRes": 30
-        },
-        "note": "スキルでデバフ解除＆効果抵抗+30%"
+        "note": "スキルでデバフ解除＆対象2T効果抵抗+30%（動的実装）"
       },
       "e4": {
-        "dmgMult": 1.05,
-        "note": "酩酊継続+1T"
+        "note": "必殺技「酩酊」の継続時間+1T（2T→3T・動的実装）"
       },
       "e6": {
         "self": {
@@ -1789,6 +1674,16 @@ export const ROSTER_C: CharacterDef[] = [
         },
         "note": "撃破特攻+20%＆弱点撃破効率+20%"
       }
+    },
+    "technique": {
+      "label": "ヴィンテージ開封",
+      "category": "technique",
+      "scaleStat": "atk",
+      "multiplier": 0.5,
+      "aoe": true,
+      "toughness": 20,
+      "epGain": 0,
+      "spDelta": 0
     },
     "basic": {
       "label": "持ち込み料",
@@ -2317,25 +2212,31 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "be": 37.3,
       "hpPct": 18,
-      "dmgBonus": 180
+      "dmgBonus": 8
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "天賦追加攻撃の与ダメージ+40%（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "天賦追加攻撃が弱点無視削靭＆最大HP5%回復"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "必殺技発動時、撃破特効+40%（2T・A2与ダメにも連動・動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "「悪業」の累積上限が8層→6層に短縮（動的実装）"
       }
+    },
+    "technique": {
+      "label": "斬、即決",
+      "category": "technique",
+      "scaleStat": "atk",
+      "multiplier": 0.8,
+      "aoe": true,
+      "toughness": 20,
+      "epGain": 0,
+      "spDelta": 0
     },
     "basic": {
       "label": "破魔錐",
@@ -2364,19 +2265,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 40,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "everyNActions",
-      "everyN": 3,
-      "spec": {
-        "label": "十王の聖裁(追撃)",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 2.7,
-        "toughness": 15,
-        "epGain": 10,
-        "spDelta": 0
-      }
     }
   },
   {
