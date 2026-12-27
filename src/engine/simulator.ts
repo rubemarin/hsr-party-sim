@@ -5272,6 +5272,431 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
   };
 
+  // === #73 羅刹（強化後） 動的状態（秘技開幕2T結界・白花の刻上限4＆終了時2層自動再展開・オートスキル2T CD・E1結界中ATK+20%・E6必殺2T全耐性-20%・終焉遡時の序曲・棺のこだま） ===
+  const luochaActor = actors.find((a) => a.char.id === "luocha");
+  let luochaFlowers = 0;
+  let luochaZoneTurns = luochaActor ? 2 : 0;
+  let luochaAutoSkillCd = 0;
+
+  const syncLuochaZone = () => {
+    if (!luochaActor || luochaActor.slot.eidolon < 1) return;
+    const idx = activeBuffs.findIndex((b) => b.id === "_luocha_e1_atk");
+    if (luochaZoneTurns > 0 && idx < 0) {
+      activeBuffs.push({
+        id: "_luocha_e1_atk",
+        label: "E1結界(味方ATK+20%)",
+        sourceSlot: luochaActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { atkPct: 20 },
+      });
+    } else if (luochaZoneTurns <= 0 && idx >= 0) {
+      activeBuffs.splice(idx, 1);
+    }
+  };
+
+  const addLuochaFlower = (n: number) => {
+    if (!luochaActor || n <= 0) return;
+    luochaFlowers = Math.min(4, luochaFlowers + n);
+    if (luochaZoneTurns <= 0 && luochaFlowers >= 2) {
+      luochaFlowers -= 2;
+      luochaZoneTurns = 2;
+      syncLuochaZone();
+    }
+  };
+
+  if (luochaActor) {
+    syncLuochaZone();
+    // 強化後「遡時の序曲」：PTに終焉キャラがいる場合、1枠目1T速度+20%/ATK+30%＆SP0自動スキル
+    if (actors.some((a) => a.char.path === "finality")) {
+      applyDynamicBuffs(luochaActor.slotIndex, [
+        { id: "luocha_retro_prelude", label: "遡時の序曲(速度+20%/ATK+30%)", target: "carry", durationTurns: 1, mods: { spdPct: 20, atkPct: 30 } },
+      ]);
+      luochaActor.ep = Math.min(
+        luochaActor.maxEp,
+        luochaActor.ep + 30 * (1 + luochaActor.stats.err / 100),
+      );
+      addLuochaFlower(1);
+    }
+  }
+
+  // === #74 御空 動的状態（秘技開幕＆スキル「鳴弦号令」2層[味方ATK+80%/味方ターン終了-1]・必殺CR+28%/CD+65%・天賦通常+80%/削靭2倍・A4虚数味方+12%・A6行動毎EP+2・E1/E2/E4/E6） ===
+  const yukongActor = actors.find((a) => a.char.id === "yukong");
+  let yukongRoaringStacks = yukongActor ? 2 : 0;
+  let yukongUltCritActive = false;
+  let yukongJustCastSkill = false;
+  let yukongTalentCd = false;
+  const yukongE2Triggered = new Set<number>();
+
+  const syncYukongBuffs = () => {
+    if (!yukongActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_yukong_roaring_team" || activeBuffs[i].id === "_yukong_e4_self") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (yukongRoaringStacks > 0) {
+      activeBuffs.push({
+        id: "_yukong_roaring_team",
+        label: yukongUltCritActive ? "鳴弦号令+必殺(ATK+80%/CR+28%/CD+65%)" : "鳴弦号令(味方ATK+80%)",
+        sourceSlot: yukongActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: {
+          atkPct: 80,
+          ...(yukongUltCritActive ? { cr: 28, cd: 65 } : {}),
+        },
+      });
+      if (yukongActor.slot.eidolon >= 4) {
+        activeBuffs.push({
+          id: "_yukong_e4_self",
+          label: "E4(御空与ダメ+30%)",
+          sourceSlot: yukongActor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { dmgBonus: 30 },
+        });
+      }
+    }
+  };
+
+  if (yukongActor) {
+    syncYukongBuffs();
+    // A4「遅彝」：虚数属性の味方与ダメ+12%
+    for (const a of actors) {
+      if (a.char.element === "imaginary") {
+        activeBuffs.push({
+          id: `_yukong_a4_img_${a.slotIndex}`,
+          label: "遅彝(虚数与ダメ+12%)",
+          sourceSlot: a.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { dmgBonus: 12 },
+        });
+      }
+    }
+    if (yukongActor.slot.eidolon >= 1) {
+      applyDynamicBuffs(yukongActor.slotIndex, [
+        { id: "yukong_e1_spd", label: "E1(味方速度+10%)", target: "team", durationTurns: 2, mods: { spdPct: 10 } },
+      ]);
+    }
+  }
+
+  // === #75 銀狼（強化後・Ver.3.4+）動的状態（スキル弱点耐性-20% 3T＆全耐性-13% 2T・必殺全体防御-45% 3T・天賦欠陥3種4T[A2]・A4開幕EP+20/ターン+5・A6効果命中→ATK最大+50%・E1/E2/E4/E6） ===
+  const swActor = actors.find((a) => a.char.id === "silver_wolf");
+  let swImplantedElem: string | null = null;
+  const swBugSpecs: { id: string; label: string; mods: StatMods }[] = [
+    { id: "sw_bug_def", label: "欠陥(防御-12%)", mods: { defIgnore: 12 } },
+    { id: "sw_bug_atk", label: "欠陥(攻撃-10%)", mods: {} },
+    { id: "sw_bug_spd", label: "欠陥(速度-6%)", mods: {} },
+  ];
+  const applySwRandomBug = (sourceSlot: number) => {
+    // 未付与の欠陥を優先し、3種全て付与済みなら残りターン最小の欠陥を更新（A2「作成」で3+1=4T）
+    let pick = swBugSpecs.find((sp) => !activeBuffs.some((b) => b.id === sp.id));
+    if (!pick) {
+      let minTurns = Infinity;
+      for (const sp of swBugSpecs) {
+        const cur = activeBuffs.find((b) => b.id === sp.id);
+        const rem = cur ? cur.remainingTurns : 0;
+        if (rem < minTurns) {
+          minTurns = rem;
+          pick = sp;
+        }
+      }
+    }
+    if (pick) {
+      applyDynamicBuffs(sourceSlot, [
+        { id: pick.id, label: pick.label, target: "enemy", durationTurns: 4, mods: pick.mods },
+      ]);
+    }
+  };
+  const syncSwA6Atk = () => {
+    if (!swActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_sw_a6_atk") activeBuffs.splice(i, 1);
+    }
+    const curEhr = swActor.stats.ehr + (getEffectiveModsAndStats(swActor, activeBuffs).effMods.ehr ?? 0);
+    const atkPct = Math.min(50, Math.floor(curEhr / 10) * 10);
+    if (atkPct > 0) {
+      activeBuffs.push({
+        id: "_sw_a6_atk",
+        label: `アノテーション(ATK+${atkPct}%)`,
+        sourceSlot: swActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { atkPct },
+      });
+    }
+  };
+  if (swActor) {
+    // A4「注入」：戦闘開始時EP+20
+    swActor.ep = Math.min(swActor.maxEp, swActor.ep + 20 * (1 + swActor.stats.err / 100));
+    syncSwA6Atk();
+    // E2「ボットネット」：敵が戦闘に入る時、受けるダメージ+20%
+    if (swActor.slot.eidolon >= 2) {
+      activeBuffs.push({
+        id: "_sw_e2_vuln",
+        label: "ボットネット(被ダメ+20%)",
+        sourceSlot: swActor.slotIndex,
+        target: "enemy",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { vuln: 20 },
+      });
+    }
+  }
+
+  // === #76 景元 動的状態（神君: 初期3段[秘技初回6段]/速度60+10/段[最大10段]/スキル+2/必殺+3・A2 6段以上CD+25%・A4開幕EP+15・A6スキルCR+10% 2T・E1/E2/E4/E6）＆ 夜明け前「夢身」 ===
+  const jyActor = actors.find((a) => a.char.id === "jing_yuan");
+  let jyLordStacks = jyActor ? 6 : 0; // 初期3段＋秘技「摂召威霊」で1T目+3段
+  const getJyLordSpd = (s: number) => 60 + Math.max(0, s - 3) * 10;
+  let jyLordAv = jyActor ? 10000 / getJyLordSpd(jyLordStacks) : Infinity;
+  const addJyLordStacks = (n: number) => {
+    if (!jyActor || n <= 0) return;
+    const oldStacks = jyLordStacks;
+    jyLordStacks = Math.min(10, jyLordStacks + n);
+    const oldSpd = getJyLordSpd(oldStacks);
+    const newSpd = getJyLordSpd(jyLordStacks);
+    if (newSpd !== oldSpd && jyLordAv > currentAv && Number.isFinite(jyLordAv)) {
+      const remDist = (jyLordAv - currentAv) * oldSpd;
+      jyLordAv = currentAv + remDist / newSpd;
+    }
+  };
+  if (jyActor) {
+    // A4「先見」：戦闘開始時EP+15
+    jyActor.ep = Math.min(jyActor.maxEp, jyActor.ep + 15 * (1 + jyActor.stats.err / 100));
+  }
+  const beforeDawnSomnus = new Set<number>();
+
+  // === #77 開拓者・存護 動的状態（灼熱意志0-8層・強化通常切替・必殺ATK100%+DEF150%＆無料強化・A6バリア中ATK+15%/EP+5・E1/E4/E6） ===
+  const tbpActor = actors.find((a) => a.char.id === "trailblazer_preservation");
+  let tbpMagmaWill = tbpActor && tbpActor.slot.eidolon >= 4 ? 4 : 0;
+  let tbpFreeEnhancedBasic = false;
+  let tbpBarrierTurns = tbpActor ? 1 : 0; // 秘技「守護者命令」開幕1Tバリア
+  let tbpE6Stacks = 0;
+  const syncTbpE6 = () => {
+    if (!tbpActor || tbpActor.slot.eidolon < 6 || tbpE6Stacks <= 0) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_tbp_e6_def") activeBuffs.splice(i, 1);
+    }
+    activeBuffs.push({
+      id: "_tbp_e6_def",
+      label: `E6壁塁(DEF+${tbpE6Stacks * 10}%)`,
+      sourceSlot: tbpActor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: tbpE6Stacks,
+      maxStacks: 3,
+      mods: { defPct: tbpE6Stacks * 10 },
+    });
+  };
+
+  // === #78 開拓者・壊滅 動的状態（A2開幕EP+15・天賦/A4弱点撃破でATK+20%/DEF+10%最大2層・必殺単体/拡散最適切替・A6メイン与ダメ+25%・E4撃破中CR+25%） ===
+  const tbdActor = actors.find((a) => a.char.id === "trailblazer_destruction");
+  let tbdTalentStacks = 0;
+  const syncTbdTalent = () => {
+    if (!tbdActor || tbdTalentStacks <= 0) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_tbd_talent") activeBuffs.splice(i, 1);
+    }
+    activeBuffs.push({
+      id: "_tbd_talent",
+      label: `盗塁牽制(ATK+${tbdTalentStacks * 20}%/DEF+${tbdTalentStacks * 10}%)`,
+      sourceSlot: tbdActor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: tbdTalentStacks,
+      maxStacks: 2,
+      mods: { atkPct: tbdTalentStacks * 20, defPct: tbdTalentStacks * 10 },
+    });
+  };
+  if (tbdActor) {
+    // A2「力溜め」：戦闘開始時EP+15
+    tbdActor.ep = Math.min(tbdActor.maxEp, tbdActor.ep + 15 * (1 + tbdActor.stats.err / 100));
+  }
+
+  // === #79 三月なのか・存護 動的状態（スキル4Tバリア[A4]・E2開幕3Tバリア・必殺凍結[A6 65%]＆凍結付加ダメ60%・E1凍結EP+6・天賦カウンター2回[E4:3回＆DEF30%加算]） ===
+  const m7pActor = actors.find((a) => a.char.id === "march7th");
+  let m7pBarrierTurns = m7pActor && m7pActor.slot.eidolon >= 2 ? 3 : 0;
+  let m7pCounterUsed = 0;
+  let m7pUltFreezePending = false;
+
+  // === #80 丹恒 動的状態（秘技開幕3T ATK+40%・スキル2T減速-12%[E6:-20%]・必殺減速+120%・天賦味方対象で次攻撃風貫通+36%[CD2T/E2:1T]・A4攻撃後50%速度+20% 2T・A6減速通常+40%・E1敵HP50%以上CR+12%） ===
+  const dh4Actor = actors.find((a) => a.char.id === "dan_heng");
+  let dh4SlowTurns = 0;
+  let dh4TalentReady = false;
+  let dh4TalentCd = 0;
+  let dh4A4Toggle = false;
+  if (dh4Actor) {
+    applyDynamicBuffs(dh4Actor.slotIndex, [
+      { id: "dh4_tech_atk", label: "破敵の矛先(ATK+40%)", target: "self", durationTurns: 3, mods: { atkPct: 40 } },
+    ]);
+  }
+
+  // === #81 姫子 動的状態（秘技2T炎被ダメ+10%・天賦チャージ開幕1/撃破+1/3層で全体140%追撃・A2燃焼2T・A4燃焼スキル+20%・A6 CR+15%・E1/E2/E4/E6）＆ 銀河鉄道の夜(lc_23000) ===
+  const himekoActor = actors.find((a) => a.char.id === "himeko");
+  let himekoCharge = himekoActor ? 1 : 0;
+  let himekoBurnTurns = 0;
+  let himekoFuaInProgress = false;
+  if (himekoActor) {
+    applyDynamicBuffs(himekoActor.slotIndex, [
+      { id: "himeko_tech_fire_vuln", label: "不完全燃焼(炎被ダメ+10%)", target: "enemy", durationTurns: 2, mods: {} },
+    ]);
+    activeBuffs.push({
+      id: "_himeko_a6_cr",
+      label: "道標(CR+15%)",
+      sourceSlot: himekoActor.slotIndex,
+      target: "self",
+      remainingTurns: 99,
+      stacks: 1,
+      maxStacks: 1,
+      mods: { cr: 15 },
+    });
+  }
+  for (const a of actors) {
+    if (a.lc.id === "lc_23000") {
+      const stacks = Math.min(5, Math.max(1, settings.enemyCount));
+      const perStack = 9 + (a.slot.superimpose - 1) * 1.5;
+      const totalAtk = stacks * perStack;
+      activeBuffs.push({
+        id: `_lc23000_atk_${a.slotIndex}`,
+        label: `銀河鉄道の夜(ATK+${totalAtk.toFixed(1)}%)`,
+        sourceSlot: a.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks,
+        maxStacks: 5,
+        mods: { atkPct: totalAtk },
+      });
+    }
+  }
+
+  // === #82 ヴェルト（強化後）動的状態（秘技禁錮1T・スキル減速-10% 2T・必殺禁錮1T＆無重力2T[防御-40%/速度-5%/E4全耐性-30%/被弾4%遅延最大8回]・天賦減速敵ATK100%付加・A2開幕EP+30＆無重力攻撃で味方与ダメ+10%最大10層・A4通常80%/スキル86.4%付加・A6効果命中>40%→ATK最大+80%＆必殺EP+5・E1/E2/E4/E6） ===
+  const weltActor = actors.find((a) => a.char.id === "welt");
+  let weltSlowTurns = 0;
+  let weltImprisonTurns = weltActor ? 1 : 0; // 秘技「画地為牢」開幕1T禁錮(速度-10%/20%遅延)
+  let weltZeroGravTurns = 0;
+  let weltZeroGravDelayCount = 0;
+  const syncWeltA6Atk = () => {
+    if (!weltActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_welt_a6_atk") activeBuffs.splice(i, 1);
+    }
+    const curEhr = weltActor.stats.ehr + (getEffectiveModsAndStats(weltActor, activeBuffs).effMods.ehr ?? 0);
+    const atkPct = Math.min(80, Math.max(0, Math.floor((curEhr - 40) / 10) * 20));
+    if (atkPct > 0) {
+      activeBuffs.push({
+        id: "_welt_a6_atk",
+        label: `裁決(ATK+${atkPct}%)`,
+        sourceSlot: weltActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { atkPct },
+      });
+    }
+  };
+  if (weltActor) {
+    // A2「懲戒」：戦闘開始時EP+30
+    weltActor.ep = Math.min(weltActor.maxEp, weltActor.ep + 30 * (1 + weltActor.stats.err / 100));
+    // 秘技「画地為牢」：開幕1T禁錮＆行動順20%遅延
+    applyDynamicBuffs(weltActor.slotIndex, [
+      { id: "welt_imprison", label: "画地為牢(禁錮)", target: "enemy", durationTurns: 1, mods: {} },
+    ]);
+    enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.2;
+    syncWeltA6Atk();
+  }
+
+  // === #83 アーラン 動的状態（スキル自傷15%・天賦失ったHP割合×72%与ダメ・E1 HP50%以下スキル+10%・E6 HP50%以下必殺+20%＆隣接100%） ===
+  const arlanActor = actors.find((a) => a.char.id === "arlan");
+  let arlanHpRatio = 1.0;
+
+  // === #84 アスター 動的状態（天賦蓄エネ0-5層[味方ATK+14%/層・A6自身DEF+6%/層・2T目以降-3/-2層]・必殺2T味方速度+50・A2通常3T燃焼・A4炎味方+18%・E1/E2/E4/E6） ===
+  const astaActor = actors.find((a) => a.char.id === "asta");
+  let astaCharge = 0;
+  let astaTurnCount = 0;
+  let astaE2Hold = false;
+  let astaBurnTurns = 0;
+  const syncAstaCharge = () => {
+    if (!astaActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (
+        activeBuffs[i].id === "_asta_talent_atk" ||
+        activeBuffs[i].id === "_asta_a6_def" ||
+        activeBuffs[i].id === "_asta_e4_err"
+      ) {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (astaCharge > 0) {
+      activeBuffs.push({
+        id: "_asta_talent_atk",
+        label: `天象学${astaCharge}層(味方ATK+${astaCharge * 14}%)`,
+        sourceSlot: astaActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: astaCharge,
+        maxStacks: 5,
+        mods: { atkPct: astaCharge * 14 },
+      });
+      activeBuffs.push({
+        id: "_asta_a6_def",
+        label: `星座(DEF+${astaCharge * 6}%)`,
+        sourceSlot: astaActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: astaCharge,
+        maxStacks: 5,
+        mods: { defPct: astaCharge * 6 },
+      });
+    }
+    if (astaActor.slot.eidolon >= 4 && astaCharge >= 2) {
+      activeBuffs.push({
+        id: "_asta_e4_err",
+        label: "E4(EP回復効率+15%)",
+        sourceSlot: astaActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { err: 15 },
+      });
+    }
+  };
+  if (astaActor) {
+    // A4「点火」：炎属性の味方与ダメ+18%
+    for (const a of actors) {
+      if (a.char.element === "fire") {
+        activeBuffs.push({
+          id: `_asta_a4_fire_${a.slotIndex}`,
+          label: "点火(炎与ダメ+18%)",
+          sourceSlot: a.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { dmgBonus: 18 },
+        });
+      }
+    }
+    // 秘技「着想の一閃」：開幕全体攻撃で敵数分の蓄エネ獲得（炎弱点想定で×2、上限5）
+    const fireWeakMult = settings.enemyBaseRes <= 0 ? 2 : 1;
+    astaCharge = Math.min(5, Math.max(1, settings.enemyCount) * fireWeakMult);
+    syncAstaCharge();
+  }
+
   const getRound = (av: number) => (av <= 150 ? 0 : Math.ceil((av - 150) / 100));
 
   const addDamage = (
@@ -5958,6 +6383,237 @@ export function runSimulation(input: RunSimInput): SimResult {
         const adjMult = 0.6 + bladeLostHpRatio * 0.6;
         spec = { ...spec, multiplier: mainMult, blastRatio: adjMult / mainMult };
       }
+    }
+    // 御空：天賦通常+80%/削靭2倍(1T CD)、必殺時E6鳴弦+1＆CR+28%/CD+65%付与
+    if (actor.char.id === "yukong") {
+      if (spec.category === "basic" && !yukongTalentCd) {
+        yukongTalentCd = true;
+        spec = { ...spec, multiplier: spec.multiplier + 0.8, toughness: spec.toughness * 2 };
+      } else if (spec.category === "ultimate") {
+        if (actor.slot.eidolon >= 6) {
+          yukongRoaringStacks = Math.min(2, yukongRoaringStacks + 1);
+        }
+        if (yukongRoaringStacks > 0) {
+          yukongUltCritActive = true;
+        }
+        yukongE2Triggered.clear();
+        syncYukongBuffs();
+      }
+    }
+    // 銀狼（強化後）：スキル耐性デバフ・必殺全体防御-45%・A6攻撃力同期・E6デバフ数与ダメ・埋め込み弱点属性耐性-20%
+    if (swActor) {
+      if (actor.char.id === "silver_wolf") {
+        syncSwA6Atk();
+        if (spec.category === "skill") {
+          const leadElem = actors[0]?.char.element ?? actor.char.element;
+          swImplantedElem = leadElem;
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "sw_skill_weak_res", label: `弱点埋め込み(${leadElem}耐性-20%)`, target: "enemy", durationTurns: 3, mods: {} },
+            { id: "sw_skill_all_res", label: "変更を許可(全耐性-13%)", target: "enemy", durationTurns: 2, mods: { resPen: 13 } },
+          ]);
+        } else if (spec.category === "ultimate") {
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "sw_ult_def", label: "BAN(防御-45%)", target: "enemy", durationTurns: 3, mods: { defIgnore: 45 } },
+          ]);
+        }
+        if (actor.slot.eidolon >= 6 && spec.multiplier > 0) {
+          const swDb = Math.min(5, getEnemyDebuffCount());
+          if (swDb > 0) {
+            spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + swDb * 20 };
+          }
+        }
+      }
+      if (
+        spec.multiplier > 0 &&
+        swImplantedElem &&
+        actor.char.element === swImplantedElem &&
+        activeBuffs.some((b) => b.id === "sw_skill_weak_res")
+      ) {
+        spec = { ...spec, extraResPen: (spec.extraResPen ?? 0) + 20 };
+      }
+    }
+    // 光円錐「降りやまぬ雨」(lc_23007)：敵デバフ3つ以上で会心率+12%(S5:20%)
+    if (actor.lc.id === "lc_23007" && spec.multiplier > 0 && getEnemyDebuffCount() >= 3) {
+      const lcCr = 12 + (actor.slot.superimpose - 1) * 2;
+      spec = { ...spec, extraCr: (spec.extraCr ?? 0) + lcCr };
+    }
+    // 光円錐「夜明け前」(before_dawn)：追加攻撃時に「夢身」を消費して与ダメ+48%(S5:80%)
+    if (actor.lc.id === "before_dawn" && spec.category === "fua" && beforeDawnSomnus.has(actor.slotIndex)) {
+      beforeDawnSomnus.delete(actor.slotIndex);
+      const bdFua = 48 + (actor.slot.superimpose - 1) * 8;
+      spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + bdFua };
+    }
+    // 開拓者・存護：灼熱意志4層 or 必殺後で強化通常切替、E1防御加算、必殺ATK100%+DEF150%
+    if (actor.char.id === "trailblazer_preservation") {
+      const eff = getEffectiveModsAndStats(actor, activeBuffs);
+      if (spec.category === "basic") {
+        const useEnh = tbpFreeEnhancedBasic || tbpMagmaWill >= 4;
+        if (useEnh) {
+          if (tbpFreeEnhancedBasic) tbpFreeEnhancedBasic = false;
+          else tbpMagmaWill -= 4;
+          const e1Add = actor.slot.eidolon >= 1 && eff.atk > 0 ? (eff.def * 0.5) / eff.atk : 0;
+          spec = {
+            ...spec,
+            label: "堅氷を貫く烈火(強化)",
+            category: "enhancedBasic",
+            multiplier: 1.35 + e1Add,
+            blastRatio: 0.4,
+            toughness: 20,
+            epGain: 30,
+          };
+        } else if (actor.slot.eidolon >= 1 && eff.atk > 0) {
+          spec = { ...spec, multiplier: spec.multiplier + (eff.def * 0.25) / eff.atk };
+        }
+      } else if (spec.category === "ultimate") {
+        const atkAdd = eff.def > 0 ? eff.atk / eff.def : 0;
+        spec = { ...spec, multiplier: 1.5 + atkAdd };
+      }
+    }
+    // 開拓者・壊滅：必殺単体/拡散最適切替、A6「闘志」メイン与ダメ+25%、E4撃破敵CR+25%
+    if (actor.char.id === "trailblazer_destruction" && spec.multiplier > 0) {
+      let isA6Target = false;
+      if (spec.category === "skill") {
+        isA6Target = true;
+      } else if (spec.category === "ultimate" && settings.enemyCount >= 2) {
+        spec = {
+          ...spec,
+          label: "全勝・安息ホームラン",
+          multiplier: 2.7,
+          blastRatio: 0.6,
+          toughness: 20,
+        };
+        isA6Target = true;
+      }
+      if (isA6Target) {
+        const adjCnt = Math.min(2, Math.max(0, settings.enemyCount - 1));
+        const br = spec.blastRatio ?? 0;
+        const mainShare = 1 / (1 + adjCnt * br);
+        spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + 25 * mainShare };
+      }
+      if (actor.slot.eidolon >= 4 && enemyBroken) {
+        spec = { ...spec, extraCr: (spec.extraCr ?? 0) + 25 };
+      }
+    }
+    // 丹恒：必殺減速倍率+120%、A6減速通常+40%、天賦風貫通+36%消費、E1前半CR+12%
+    if (actor.char.id === "dan_heng" && spec.multiplier > 0) {
+      const enemySlowed =
+        dh4SlowTurns > 0 ||
+        ratioTechSlowTurns > 0 ||
+        fireflyLcRoutTurns > 0 ||
+        activeBuffs.some((b) => b.target === "enemy" && (b.id === "sw_bug_spd" || b.label.includes("減速") || b.label.includes("速度-")));
+      if (spec.category === "ultimate" && enemySlowed) {
+        spec = { ...spec, multiplier: spec.multiplier + 1.2 };
+      }
+      if (spec.category === "basic" && enemySlowed) {
+        spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + 40 };
+      }
+      if (dh4TalentReady) {
+        dh4TalentReady = false;
+        spec = { ...spec, extraResPen: (spec.extraResPen ?? 0) + 36 };
+      }
+      if (actor.slot.eidolon >= 1 && currentAv <= settings.totalAv * 0.5) {
+        spec = { ...spec, extraCr: (spec.extraCr ?? 0) + 12 };
+      }
+    }
+    // 姫子：秘技炎被ダメ+10%、A4燃焼スキル+20%、E2後半与ダメ+15%、E6必殺+2hit×40%
+    if (himekoActor && spec.multiplier > 0) {
+      if (actor.char.element === "fire" && activeBuffs.some((b) => b.id === "himeko_tech_fire_vuln")) {
+        spec = { ...spec, extraVuln: (spec.extraVuln ?? 0) + 10 };
+      }
+      if (actor.char.id === "himeko") {
+        if (spec.category === "skill") {
+          const enemyBurned =
+            himekoBurnTurns > 0 ||
+            activeBuffs.some((b) => b.target === "enemy" && (b.label.includes("燃焼") || b.id.includes("burn")));
+          if (enemyBurned) {
+            spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + 20 };
+          }
+        }
+        if (actor.slot.eidolon >= 2 && currentAv > settings.totalAv * 0.5) {
+          spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + 15 };
+        }
+        if (actor.slot.eidolon >= 6 && spec.category === "ultimate") {
+          const e6Add = (2.3 * 0.4 * 2) / Math.max(1, settings.enemyCount);
+          spec = { ...spec, multiplier: spec.multiplier + e6Add };
+        }
+      }
+    }
+    // 光円錐「世界の名を以て」(in_the_name_of_the_world)：デバフ敵与ダメ+24%(S5:40%)、スキル時ATK+24%(S5:40%)＆EHR+18%(S5:30%)
+    let lcWeltSkillTempAdded = false;
+    if (actor.lc.id === "in_the_name_of_the_world" && spec.multiplier > 0) {
+      const s = actor.slot.superimpose;
+      if (getEnemyDebuffCount() > 0) {
+        const lcDmg = 24 + (s - 1) * 4;
+        spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + lcDmg };
+      }
+      if (spec.category === "skill") {
+        const lcAtk = 24 + (s - 1) * 4;
+        const lcEhr = 18 + (s - 1) * 3;
+        activeBuffs.push({
+          id: "_lc_welt_skill_tmp",
+          label: "世界の名を以て(スキルATK/EHR)",
+          sourceSlot: actor.slotIndex,
+          target: "self",
+          remainingTurns: 1,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { atkPct: lcAtk, ehr: lcEhr },
+        });
+        lcWeltSkillTempAdded = true;
+      }
+    }
+    // ヴェルト（強化後）：A6攻撃力同期、A2無重力味方攻撃与ダメ累積、E6減速敵スキル/必殺CR+30%/CD+60%
+    if (weltActor && spec.multiplier > 0 && spec.category !== "technique") {
+      if (weltZeroGravTurns > 0) {
+        applyDynamicBuffs(weltActor.slotIndex, [
+          { id: "welt_a2_dmg", label: "懲戒(無重力与ダメ+10%/層)", target: "team", durationTurns: 2, maxStacks: 10, mods: { dmgBonus: 10 } },
+        ]);
+      }
+      if (actor.char.id === "welt") {
+        syncWeltA6Atk();
+        if (actor.slot.eidolon >= 6 && (spec.category === "skill" || spec.category === "ultimate")) {
+          const isSlowed =
+            weltSlowTurns > 0 ||
+            weltImprisonTurns > 0 ||
+            weltZeroGravTurns > 0 ||
+            dh4SlowTurns > 0 ||
+            ratioTechSlowTurns > 0 ||
+            fireflyLcRoutTurns > 0 ||
+            activeBuffs.some((b) => b.target === "enemy" && (b.id === "sw_bug_spd" || b.label.includes("減速") || b.label.includes("速度-")));
+          if (isSlowed) {
+            spec = { ...spec, extraCr: (spec.extraCr ?? 0) + 30, extraCd: (spec.extraCd ?? 0) + 60 };
+          }
+        }
+      }
+    }
+    // アーラン：スキル自傷15%(最低1%)、天賦失ったHP割合×72%与ダメ、E1/E6 HP50%以下条件
+    if (actor.char.id === "arlan" && spec.multiplier > 0) {
+      if (spec.category === "skill") {
+        const beforeHp = arlanHpRatio;
+        arlanHpRatio = Math.max(0.01, arlanHpRatio - 0.15);
+        const lostFrac = beforeHp - arlanHpRatio;
+        if (lostFrac > 0) {
+          applyCastoriceHpLossReaction(actor.stats.hp * lostFrac);
+        }
+      }
+      const talentDmg = Math.min(72, (1 - arlanHpRatio) * 72);
+      let arlanExtraDmg = talentDmg;
+      if (arlanHpRatio <= 0.5) {
+        if (actor.slot.eidolon >= 1 && spec.category === "skill") {
+          arlanExtraDmg += 10;
+        }
+        if (actor.slot.eidolon >= 6 && spec.category === "ultimate") {
+          arlanExtraDmg += 20;
+          spec = { ...spec, blastRatio: 1.0 };
+        }
+      }
+      if (arlanExtraDmg > 0) {
+        spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + arlanExtraDmg };
+      }
+    }
+    // アスター：E1スキル+1ヒット（6hit 300%/削靭35/EP+36）
+    if (actor.char.id === "asta" && spec.category === "skill" && actor.slot.eidolon >= 1) {
+      spec = { ...spec, multiplier: 3.0, toughness: 35, epGain: 36 };
     }
     // 丹恒・飲月：A6(CD+24%)、多段攻撃の天賦「亢心」＆「叱咤」動的加重平均、E6「躍動せし耀鱗」虚数貫通
     if (actor.char.id === "danheng_il" && spec.multiplier > 0 && spec.category !== "technique") {
@@ -7776,6 +8432,377 @@ export function runSimulation(input: RunSimInput): SimResult {
       bladeLostHpRatio *= 0.5; // A2「無尽形寿」：クリアされる累計失HPが50%のみ
       addBladeHpLoss(0.15, true); // HP50%化によるHP変動
     }
+    // === #73 羅刹 ＆ 棺のこだま (lc_23008) ===
+    if (actor.lc.id === "lc_23008") {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      if (spec.multiplier > 0 && spec.category !== "technique") {
+        const hitEnemies = Math.min(
+          3,
+          spec.aoe ? Math.max(1, settings.enemyCount) : spec.blastRatio ? Math.min(3, Math.max(1, settings.enemyCount)) : 1,
+        );
+        const epPer = 3 + ((5 - 3) * (s - 1)) / 4;
+        gainEp(actor, hitEnemies * epPer, false);
+      }
+      if (spec.category === "ultimate") {
+        const spdB = 12 + ((20 - 12) * (s - 1)) / 4;
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "lc_23008_spd", label: `棺のこだま(味方速度+${spdB})`, target: "team", durationTurns: 1, mods: { spdFlat: spdB } },
+        ]);
+      }
+    }
+    if (actor.char.id === "luocha") {
+      if (spec.category === "skill") {
+        addLuochaFlower(1);
+      } else if (spec.category === "ultimate") {
+        addLuochaFlower(1);
+        if (actor.slot.eidolon >= 6) {
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "luocha_e6_res", label: "E6(敵全耐性-20%)", target: "enemy", durationTurns: 2, mods: { resPen: 20 } },
+          ]);
+        }
+      }
+    }
+    // === #74 御空（スキル鳴弦2層・A6鳴弦中味方行動EP+2・E2味方EP満タンEP+5） ===
+    if (yukongActor) {
+      if (actor.char.id === "yukong" && spec.category === "skill") {
+        yukongRoaringStacks = 2;
+        yukongJustCastSkill = true;
+        syncYukongBuffs();
+      }
+      if (yukongRoaringStacks > 0 && !isFromAllyTrigger && spec.category !== "technique") {
+        gainEp(yukongActor, 2, false); // A6「気壮」
+      }
+      if (yukongActor.slot.eidolon >= 2) {
+        for (const a of actors) {
+          if (a.maxEp > 0 && a.ep >= a.maxEp - 0.01 && !yukongE2Triggered.has(a.slotIndex)) {
+            yukongE2Triggered.add(a.slotIndex);
+            gainEp(yukongActor, 5, false);
+          }
+        }
+      }
+    }
+    // === #75 銀狼（強化後：天賦欠陥・A2撃破時欠陥・E2味方攻撃時欠陥・E1必殺EP回復・E4必殺付加ダメ） ===
+    if (swActor) {
+      if (spec.multiplier > 0 && spec.category !== "technique") {
+        if (actor.char.id === "silver_wolf") {
+          applySwRandomBug(swActor.slotIndex);
+        } else if (swActor.slot.eidolon >= 2) {
+          applySwRandomBug(swActor.slotIndex);
+        }
+      }
+      if (didBreakNow) {
+        applySwRandomBug(swActor.slotIndex); // A2「作成」
+      }
+      if (actor.char.id === "silver_wolf" && spec.category === "ultimate") {
+        const swDb = Math.min(5, getEnemyDebuffCount());
+        if (actor.slot.eidolon >= 1 && swDb > 0) {
+          gainEp(actor, 7 * swDb, false); // E1「社会工学」
+        }
+        if (actor.slot.eidolon >= 4 && swDb > 0) {
+          const e4Res = calcSkillDamage({
+            actor,
+            spec: {
+              label: "E4バウンス攻撃(付加)",
+              category: "additional",
+              scaleStat: "atk",
+              multiplier: 0.2 * swDb,
+              aoe: true,
+              toughness: 0,
+              epGain: 0,
+              spDelta: 0,
+            },
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(actor, "additional", e4Res.mainDmg, `E4付加(${swDb}デバフ)`, false, e4Res.buffCount);
+          if (e4Res.trueDmg > 0) addDamage(actor, "trueDmg", e4Res.trueDmg, "E4付加(確定)", false, e4Res.buffCount);
+        }
+      }
+    }
+    // 光円錐「降りやまぬ雨」(lc_23007)：通常/スキル/必殺発動後、1Tエーテルコード(被ダメ+12%/S5:20%)
+    if (
+      actor.lc.id === "lc_23007" &&
+      (spec.category === "basic" || spec.category === "enhancedBasic" || spec.category === "skill" || spec.category === "ultimate")
+    ) {
+      const lcVuln = 12 + (actor.slot.superimpose - 1) * 2;
+      applyDynamicBuffs(actor.slotIndex, [
+        { id: "lc23007_aether_code", label: `エーテルコード(被ダメ+${lcVuln}%)`, target: "enemy", durationTurns: 1, mods: { vuln: lcVuln } },
+      ]);
+    }
+    // === #76 景元（スキル神君+2段＆A6 CR+10% 2T、必殺神君+3段）＆ 光円錐「夜明け前」夢身獲得 ===
+    if (actor.char.id === "jing_yuan") {
+      if (spec.category === "skill") {
+        addJyLordStacks(2);
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "jy_a6_cr", label: "遣将(CR+10%)", target: "self", durationTurns: 2, mods: { cr: 10 } },
+        ]);
+      } else if (spec.category === "ultimate") {
+        addJyLordStacks(3);
+      }
+    }
+    if (actor.lc.id === "before_dawn" && (spec.category === "skill" || spec.category === "ultimate")) {
+      beforeDawnSomnus.add(actor.slotIndex);
+    }
+    // === #77 開拓者・存護（灼熱意志・挑発デバフ・バリア更新・必殺強化予約・E6防御累積） ===
+    if (actor.char.id === "trailblazer_preservation") {
+      if (spec.category === "basic") {
+        tbpMagmaWill = Math.min(8, tbpMagmaWill + 1);
+        tbpBarrierTurns = 2;
+      } else if (spec.category === "enhancedBasic") {
+        tbpBarrierTurns = 2;
+        if (actor.slot.eidolon >= 6 && tbpE6Stacks < 3) {
+          tbpE6Stacks += 1;
+          syncTbpE6();
+        }
+      } else if (spec.category === "skill") {
+        tbpMagmaWill = Math.min(8, tbpMagmaWill + 1);
+        tbpBarrierTurns = 2;
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "tbp_skill_taunt", label: "不滅のアンバー(挑発)", target: "enemy", durationTurns: 1, mods: {} },
+        ]);
+      } else if (spec.category === "ultimate") {
+        tbpFreeEnhancedBasic = true;
+        tbpBarrierTurns = 2;
+        if (actor.slot.eidolon >= 6 && tbpE6Stacks < 3) {
+          tbpE6Stacks += 1;
+          syncTbpE6();
+        }
+      }
+    }
+    // === #78 開拓者・壊滅（天賦「盗塁牽制」：弱点撃破でATK+20%/DEF+10%最大2層） ===
+    if (actor.char.id === "trailblazer_destruction" && didBreakNow && tbdTalentStacks < 2) {
+      tbdTalentStacks += 1;
+      syncTbdTalent();
+    }
+    // === #79 三月なのか・存護（スキル4Tバリア・必殺凍結＆E1凍結EP+6） ===
+    if (actor.char.id === "march7th") {
+      if (spec.category === "skill") {
+        m7pBarrierTurns = 4; // 基礎3T + A4「加護」1T
+      } else if (spec.category === "ultimate") {
+        m7pUltFreezePending = true;
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "m7p_ult_freeze", label: "氷刻矢雨(凍結)", target: "enemy", durationTurns: 1, mods: {} },
+        ]);
+        if (actor.slot.eidolon >= 1) {
+          const effEhr = actor.stats.ehr + (getEffectiveModsAndStats(actor, activeBuffs).effMods.ehr ?? 0);
+          const freezeProb = Math.min(1, 0.65 * (1 + effEhr / 100) * 0.7); // 基礎50%+A6 15%=65%, 敵抵抗30%想定
+          gainEp(actor, 6 * settings.enemyCount * freezeProb, false);
+        }
+      }
+    }
+    // === #80 丹恒（スキル2T減速・A4 50%速度+20% 2T・天賦味方バフ/回復対象トリガー） ===
+    if (dh4Actor) {
+      if (actor.char.id === "dan_heng" && spec.multiplier > 0 && spec.category !== "technique") {
+        if (spec.category === "skill") {
+          dh4SlowTurns = 2;
+          const slowPct = actor.slot.eidolon >= 6 ? 20 : 12;
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "dh4_skill_slow", label: `疾雨(減速-${slowPct}%)`, target: "enemy", durationTurns: 2, mods: {} },
+          ]);
+        }
+        dh4A4Toggle = !dh4A4Toggle;
+        if (dh4A4Toggle) {
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "dh4_a4_spd", label: "絶影(速度+20%)", target: "self", durationTurns: 2, mods: { spdPct: 20 } },
+          ]);
+        }
+      } else if (
+        actor.slotIndex !== dh4Actor.slotIndex &&
+        (spec.category === "skill" || spec.category === "ultimate") &&
+        (actor.char.path === "harmony" || actor.char.path === "abundance" || actor.char.path === "preservation") &&
+        dh4TalentCd <= 0 &&
+        !dh4TalentReady
+      ) {
+        dh4TalentReady = true;
+        dh4TalentCd = dh4Actor.slot.eidolon >= 2 ? 1 : 2;
+      }
+    }
+    // === #81 姫子（A2燃焼2T・弱点撃破チャージ＆天賦3層全体追撃＆E1速度+20%/E4スキル撃破+1）＆ 銀河鉄道の夜(lc_23000)撃破与ダメ1T ===
+    if (didBreakNow) {
+      for (const a of actors) {
+        if (a.lc.id === "lc_23000") {
+          const lcDmg = 30 + (a.slot.superimpose - 1) * 5;
+          applyDynamicBuffs(a.slotIndex, [
+            { id: `lc23000_break_dmg_${a.slotIndex}`, label: `銀河鉄道の夜(与ダメ+${lcDmg}%)`, target: "self", durationTurns: 1, mods: { dmgBonus: lcDmg } },
+          ]);
+        }
+      }
+      if (himekoActor) {
+        const breakAdd = spec.aoe
+          ? Math.min(3, settings.enemyCount)
+          : spec.blastRatio
+            ? Math.min(2, settings.enemyCount)
+            : 1;
+        const e4Add = actor.char.id === "himeko" && spec.category === "skill" && himekoActor.slot.eidolon >= 4 ? 1 : 0;
+        himekoCharge = Math.min(3, himekoCharge + breakAdd + e4Add);
+      }
+    }
+    if (himekoActor && spec.multiplier > 0 && spec.category !== "technique") {
+      if (actor.char.id === "himeko") {
+        himekoBurnTurns = 2;
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "himeko_a2_burn", label: "星火(燃焼)", target: "enemy", durationTurns: 2, mods: {} },
+        ]);
+      }
+      if (himekoCharge >= 3 && !himekoFuaInProgress) {
+        himekoCharge = 0;
+        himekoFuaInProgress = true;
+        executeSkill(
+          himekoActor,
+          {
+            label: "乗勝追撃(追撃)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: 1.4,
+            aoe: true,
+            toughness: 10,
+            epGain: 10,
+            spDelta: 0,
+          },
+          true,
+        );
+        if (himekoActor.slot.eidolon >= 1) {
+          applyDynamicBuffs(himekoActor.slotIndex, [
+            { id: "himeko_e1_spd", label: "E1(速度+20%)", target: "self", durationTurns: 2, mods: { spdPct: 20 } },
+          ]);
+        }
+        himekoFuaInProgress = false;
+      }
+    }
+    // 光円錐「世界の名を以て」スキル一時バフ解除
+    if (lcWeltSkillTempAdded) {
+      for (let i = activeBuffs.length - 1; i >= 0; i--) {
+        if (activeBuffs[i].id === "_lc_welt_skill_tmp") activeBuffs.splice(i, 1);
+      }
+    }
+    // === #82 ヴェルト（強化後：スキル減速・必殺禁錮＆無重力＆A6 EP+5・天賦減速付加100%＆E2 EP+3・A4通常80%/スキル86.4%付加・E1無重力付加60%・無重力被弾4%遅延） ===
+    if (weltActor && spec.multiplier > 0 && spec.category !== "technique") {
+      if (weltZeroGravTurns > 0 && weltZeroGravDelayCount < 8) {
+        weltZeroGravDelayCount += 1;
+        enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.04;
+      }
+      if (actor.char.id === "welt") {
+        const wasSlowed =
+          weltSlowTurns > 0 ||
+          weltImprisonTurns > 0 ||
+          weltZeroGravTurns > 0 ||
+          dh4SlowTurns > 0 ||
+          ratioTechSlowTurns > 0 ||
+          fireflyLcRoutTurns > 0 ||
+          activeBuffs.some((b) => b.target === "enemy" && (b.id === "sw_bug_spd" || b.label.includes("減速") || b.label.includes("速度-")));
+        const wasZeroGrav = weltZeroGravTurns > 0;
+        if (spec.category === "skill") {
+          weltSlowTurns = 2;
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "welt_skill_slow", label: "虚空断界(減速-10%)", target: "enemy", durationTurns: 2, mods: {} },
+          ]);
+        } else if (spec.category === "ultimate") {
+          weltImprisonTurns = 1;
+          weltZeroGravTurns = 2;
+          weltZeroGravDelayCount = 0;
+          enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.12; // 禁錮12%遅延
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "welt_imprison", label: "疑似ブラックホール(禁錮)", target: "enemy", durationTurns: 1, mods: {} },
+            {
+              id: "welt_zero_grav",
+              label: actor.slot.eidolon >= 4 ? "無重力(防御-40%/全耐性-30%)" : "無重力(防御-40%)",
+              target: "enemy",
+              durationTurns: 2,
+              mods: { defIgnore: 40, ...(actor.slot.eidolon >= 4 ? { resPen: 30 } : {}) },
+            },
+          ]);
+          gainEp(actor, 5, false); // A6「裁決」必殺時さらにEP+5
+        }
+        // 天賦「時空の歪み」：減速敵に命中時ATK100%付加ダメージ＆E2 EP+3
+        if (wasSlowed || spec.category === "skill" || spec.category === "ultimate") {
+          const tRes = calcSkillDamage({
+            actor,
+            spec: {
+              label: "時空の歪み(付加)",
+              category: "additional",
+              scaleStat: "atk",
+              multiplier: 1.0,
+              aoe: spec.category === "ultimate",
+              toughness: 0,
+              epGain: 0,
+              spDelta: 0,
+            },
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(actor, "additional", tRes.mainDmg, "時空の歪み(付加)", false, tRes.buffCount);
+          if (tRes.trueDmg > 0) addDamage(actor, "trueDmg", tRes.trueDmg, "時空の歪み(確定)", false, tRes.buffCount);
+          if (actor.slot.eidolon >= 2) gainEp(actor, 3, false);
+        }
+        // A4「審判」：通常時80%、スキル時86.4%(72%×120%)付加ダメージ
+        if (spec.category === "basic" || spec.category === "skill") {
+          const a4Mult = spec.category === "basic" ? 0.8 : 0.72 * 1.2;
+          const a4Res = calcSkillDamage({
+            actor,
+            spec: {
+              label: "審判(付加)",
+              category: "additional",
+              scaleStat: "atk",
+              multiplier: a4Mult,
+              toughness: 0,
+              epGain: 0,
+              spDelta: 0,
+            },
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(actor, "additional", a4Res.mainDmg, "審判(付加)", false, a4Res.buffCount);
+          if (a4Res.trueDmg > 0) addDamage(actor, "trueDmg", a4Res.trueDmg, "審判(確定)", false, a4Res.buffCount);
+        }
+        // E1「名の継承」：スキル/必殺が無重力敵に命中後、必殺倍率40%(ATK60%)の虚数付加ダメ
+        if (actor.slot.eidolon >= 1 && wasZeroGrav && (spec.category === "skill" || spec.category === "ultimate")) {
+          const e1Res = calcSkillDamage({
+            actor,
+            spec: {
+              label: "E1名の継承(付加)",
+              category: "additional",
+              scaleStat: "atk",
+              multiplier: 0.6,
+              aoe: spec.category === "ultimate",
+              toughness: 0,
+              epGain: 0,
+              spDelta: 0,
+            },
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(actor, "additional", e1Res.mainDmg, "E1名の継承(付加)", false, e1Res.buffCount);
+          if (e1Res.trueDmg > 0) addDamage(actor, "trueDmg", e1Res.trueDmg, "E1名の継承(確定)", false, e1Res.buffCount);
+        }
+      }
+    }
+    // === #84 アスター（通常A2燃焼3T・天賦蓄エネ獲得・必殺2T味方速度+50＆E2次ターン減少無効） ===
+    if (actor.char.id === "asta") {
+      const fireWeakMult = settings.enemyBaseRes <= 0 ? 2 : 1;
+      if (spec.category === "basic") {
+        astaBurnTurns = 3;
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "asta_a2_burn", label: "火花(燃焼)", target: "enemy", durationTurns: 3, mods: {} },
+        ]);
+        astaCharge = Math.min(5, astaCharge + 1 * fireWeakMult);
+        syncAstaCharge();
+      } else if (spec.category === "skill") {
+        const distinctEnemies = Math.min(settings.enemyCount, actor.slot.eidolon >= 1 ? 6 : 5);
+        astaCharge = Math.min(5, astaCharge + Math.max(1, distinctEnemies) * fireWeakMult);
+        syncAstaCharge();
+      } else if (spec.category === "ultimate") {
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "asta_ult_spd", label: "星空祝言(速度+50)", target: "team", durationTurns: 2, mods: { spdFlat: 50 } },
+        ]);
+        if (actor.slot.eidolon >= 2) {
+          astaE2Hold = true;
+        }
+      }
+    }
     if (jadeActor) {
       if (actor.char.id === "jade") {
         if (spec.category === "skill") {
@@ -7915,6 +8942,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           sundayCarryActor.nextAv = currentAv;
           if (sundayCarryActor.char.id === "aglaea" && aglaeaGarmentActive) aglaeaGarmentAv = currentAv;
           if (sundayCarryActor.char.id === "evernight" && evernightActive) evernightMemoAv = currentAv;
+          if (sundayCarryActor.char.id === "jing_yuan") jyLordAv = currentAv;
           if (dhtBondActor && sundayCarryActor.slotIndex === dhtBondActor.slotIndex) dhtDragonAv = currentAv;
         }
         const dmgVal = hasSummonUnit(sundayCarryActor) ? 80 : 30;
@@ -10422,6 +11450,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       phainonTransformed ? Infinity : tbrMemAv,
       phainonTransformed ? Infinity : lingshaFuyuanAv,
       phainonTransformed ? Infinity : topazNumbyAv,
+      phainonTransformed ? Infinity : jyLordAv,
       phainonKhaslanaAv,
       bladeSenjiZoneEndAv > currentAv ? bladeSenjiZoneEndAv : Infinity,
     );
@@ -10526,6 +11555,52 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       topazNumbyActing = false;
       topazNumbyAv = currentAv + 10000 / 80;
+      castReadyUlts();
+      continue;
+    }
+
+    // 景元 召喚物「神君」行動（1段66%+隣接25%[E1:50%]、A2 6段以上CD+25%、E2行動後2T通常/スキル/必殺+20%、E4 1段毎EP+2、E6累積被ダメ）
+    if (jyActor && Math.abs(currentAv - jyLordAv) < 0.01) {
+      const hits = jyLordStacks;
+      const extraCd = hits >= 6 ? 25 : 0;
+      let e6AvgVuln = 0;
+      if (jyActor.slot.eidolon >= 6 && hits > 0) {
+        let sum = 0;
+        for (let h = 0; h < hits; h++) sum += Math.min(3, h) * 12;
+        e6AvgVuln = sum / hits;
+      }
+      executeSkill(
+        jyActor,
+        {
+          label: `神君(${hits}段)`,
+          category: "fua",
+          scaleStat: "atk",
+          multiplier: 0.66 * hits,
+          blastRatio: jyActor.slot.eidolon >= 1 ? 0.5 : 0.25,
+          toughness: 5 * hits,
+          epGain: 0,
+          spDelta: 0,
+          extraCd,
+          extraVuln: e6AvgVuln,
+        },
+        true,
+      );
+      if (jyActor.slot.eidolon >= 4) {
+        gainEp(jyActor, 2 * hits, false);
+      }
+      if (jyActor.slot.eidolon >= 2) {
+        applyDynamicBuffs(jyActor.slotIndex, [
+          {
+            id: "jy_e2_dmg",
+            label: "E2(通常/スキル/必殺与ダメ+20%)",
+            target: "self",
+            durationTurns: 2,
+            mods: { categoryDmgBonus: { basic: 20, skill: 20, ultimate: 20 } },
+          },
+        ]);
+      }
+      jyLordStacks = 3;
+      jyLordAv = currentAv + 10000 / 60;
       castReadyUlts();
       continue;
     }
@@ -10995,6 +12070,58 @@ export function runSimulation(input: RunSimInput): SimResult {
         bladeHellscapeTurns -= 1;
         syncBladeBuffs();
       }
+      // 羅刹：ターン開始時にオートスキルCD-1T＆結界-1T(終了時白花の刻2層で自動再展開)
+      if (nextActor.char.id === "luocha") {
+        if (luochaAutoSkillCd > 0) luochaAutoSkillCd -= 1;
+        if (luochaZoneTurns > 0) {
+          luochaZoneTurns -= 1;
+          if (luochaZoneTurns <= 0 && luochaFlowers >= 2) {
+            luochaFlowers -= 2;
+            luochaZoneTurns = 2;
+          }
+          syncLuochaZone();
+        }
+      }
+      // 御空：ターン開始時に天賦通常強化CDリセット
+      if (nextActor.char.id === "yukong") {
+        yukongTalentCd = false;
+      }
+      // 銀狼（強化後）：A4「注入」ターン開始時EP+5
+      if (nextActor.char.id === "silver_wolf") {
+        gainEp(nextActor, 5, false);
+      }
+      // 開拓者・存護：A6「考えるより行動」バリア保持時に行動終了までATK+15%＆EP+5
+      if (nextActor.char.id === "trailblazer_preservation") {
+        if (tbpBarrierTurns > 0) {
+          applyDynamicBuffs(nextActor.slotIndex, [
+            { id: "tbp_a6_atk", label: "考えるより行動(ATK+15%)", target: "self", durationTurns: 1, mods: { atkPct: 15 } },
+          ]);
+          gainEp(nextActor, 5, false);
+          tbpBarrierTurns = Math.max(0, tbpBarrierTurns - 1);
+        }
+      }
+      // 三月なのか・存護：ターン開始時にカウンター回数リセット＆バリア経過
+      if (nextActor.char.id === "march7th") {
+        m7pCounterUsed = 0;
+        if (m7pBarrierTurns > 0) m7pBarrierTurns -= 1;
+      }
+      // 丹恒：ターン開始時に天賦CD経過
+      if (nextActor.char.id === "dan_heng" && dh4TalentCd > 0) {
+        dh4TalentCd -= 1;
+      }
+      // アスター：2ターン目以降のターン開始時に蓄エネ-3層（E6で-2層、E2必殺後次ターン減少無効）
+      if (nextActor.char.id === "asta") {
+        astaTurnCount += 1;
+        if (astaTurnCount >= 2) {
+          if (astaE2Hold) {
+            astaE2Hold = false;
+          } else {
+            const decay = nextActor.slot.eidolon >= 6 ? 2 : 3;
+            astaCharge = Math.max(0, astaCharge - decay);
+            syncAstaCharge();
+          }
+        }
+      }
       // 爻光：ターン開始時に結界継続時間-1T（0で解除）
       if (nextActor.char.id === "yaoguang" && yaoguangZoneTurns > 0) {
         yaoguangZoneTurns -= 1;
@@ -11418,6 +12545,15 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (nextActor.char.id === "kafka") {
         kafkaFuaCharges = Math.min(2, kafkaFuaCharges + 1);
       }
+      if (yukongActor && yukongRoaringStacks > 0) {
+        if (nextActor.char.id === "yukong" && yukongJustCastSkill) {
+          yukongJustCastSkill = false;
+        } else {
+          yukongRoaringStacks -= 1;
+          if (yukongRoaringStacks <= 0) yukongUltCritActive = false;
+          syncYukongBuffs();
+        }
+      }
       tickBuffsOnActorTurnEnd(nextActor.slotIndex);
       castReadyUlts();
       continue;
@@ -11627,6 +12763,12 @@ export function runSimulation(input: RunSimInput): SimResult {
           }
           addBladeHpLoss(0.2, true);
         }
+        // 羅刹：敵攻撃被弾でオートスキル発動(2T CD、SP0、EP+30、白花の刻+1)
+        if (a.char.id === "luocha" && luochaAutoSkillCd <= 0) {
+          luochaAutoSkillCd = 2;
+          gainEp(a, 30, false);
+          addLuochaFlower(1);
+        }
         // 符玄：窮観の陣中の被弾時 E4他味方EP+5＆E6累計失HP蓄積(上限120%)
         if (a.char.id === "fu_xuan" && fxMatrixTurns > 0) {
           if (a.slot.eidolon >= 4) {
@@ -11652,6 +12794,77 @@ export function runSimulation(input: RunSimInput): SimResult {
             triggerYunliCounter("normal", 0);
           }
         }
+        if (a.char.id === "trailblazer_preservation") {
+          tbpMagmaWill = Math.min(8, tbpMagmaWill + 1);
+        }
+        // 三月なのか・存護：必殺凍結解除付加ダメ(ATK60%)＆バリア保持中の天賦カウンター(上限2回/E4:3回＆DEF30%加算)
+        if (a.char.id === "march7th") {
+          if (m7pUltFreezePending) {
+            m7pUltFreezePending = false;
+            const effEhr = a.stats.ehr + (getEffectiveModsAndStats(a, activeBuffs).effMods.ehr ?? 0);
+            const freezeProb = Math.min(1, 0.65 * (1 + effEhr / 100) * 0.7);
+            const frzRes = calcSkillDamage({
+              actor: a,
+              spec: {
+                label: "氷刻矢雨(凍結付加)",
+                category: "additional",
+                scaleStat: "atk",
+                multiplier: 0.6 * freezeProb,
+                aoe: true,
+                toughness: 0,
+                epGain: 0,
+                spDelta: 0,
+              },
+              settings,
+              enemyBroken,
+              activeBuffs,
+            });
+            addDamage(a, "additional", frzRes.mainDmg, "氷刻矢雨(凍結付加)", false, frzRes.buffCount);
+          }
+          const maxCnt = a.slot.eidolon >= 4 ? 3 : 2;
+          if (m7pBarrierTurns > 0 && m7pCounterUsed < maxCnt) {
+            m7pCounterUsed += 1;
+            const eff = getEffectiveModsAndStats(a, activeBuffs);
+            const e4Add = a.slot.eidolon >= 4 && eff.atk > 0 ? (eff.def * 0.3) / eff.atk : 0;
+            executeSkill(
+              a,
+              {
+                label: "少女の特権(カウンター)",
+                category: "fua",
+                scaleStat: "atk",
+                multiplier: 1.0 + e4Add,
+                toughness: 10,
+                epGain: 10,
+                spDelta: 0,
+              },
+              true,
+            );
+          }
+        }
+        // 姫子：A2「星火」燃焼DoT（ATK 30%×敵数、2T）
+        if (a.char.id === "himeko" && himekoBurnTurns > 0) {
+          himekoBurnTurns -= 1;
+          const eff = getEffectiveModsAndStats(a, activeBuffs);
+          const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
+          const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
+          const vulnMult = 1 + ((eff.effMods.vuln ?? 0) + (activeBuffs.some((b) => b.id === "himeko_tech_fire_vuln") ? 10 : 0)) / 100;
+          const toughMult = enemyBroken ? 1.0 : 0.9;
+          const dmgBonusMult = 1 + (eff.dmgBonus + (eff.effMods.categoryDmgBonus?.dot ?? 0)) / 100;
+          const burnDmg = eff.atk * 0.3 * dmgBonusMult * defMult * resMult * vulnMult * toughMult * Math.max(1, settings.enemyCount);
+          addDamage(a, "dot", burnDmg, "星火(燃焼DoT)", false, eff.buffCount);
+        }
+        // アスター：A2「火花」燃焼DoT（通常攻撃の50%＝ATK 50%、3T）
+        if (a.char.id === "asta" && astaBurnTurns > 0) {
+          astaBurnTurns -= 1;
+          const eff = getEffectiveModsAndStats(a, activeBuffs);
+          const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
+          const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
+          const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
+          const toughMult = enemyBroken ? 1.0 : 0.9;
+          const dmgBonusMult = 1 + (eff.dmgBonus + (eff.effMods.categoryDmgBonus?.dot ?? 0)) / 100;
+          const burnDmg = eff.atk * 0.5 * dmgBonusMult * defMult * resMult * vulnMult * toughMult;
+          addDamage(a, "dot", burnDmg, "火花(燃焼DoT)", false, eff.buffCount);
+        }
         if (a.char.fua?.trigger === "onEnemyHit") {
           executeSkill(a, a.char.fua.spec, true);
         }
@@ -11669,9 +12882,18 @@ export function runSimulation(input: RunSimInput): SimResult {
         enemyBroken,
       });
       tickEnemyDebuffs();
-      const routSpdMult = (fireflyLcRoutTurns > 0 ? 0.8 : 1.0) * (ratioTechSlowTurns > 0 ? 0.85 : 1.0);
+      const dh4SlowMult = dh4SlowTurns > 0 && dh4Actor ? (dh4Actor.slot.eidolon >= 6 ? 0.8 : 0.88) : 1.0;
+      const weltSlowMult = (weltSlowTurns > 0 ? 0.9 : 1.0) * (weltImprisonTurns > 0 ? 0.9 : 1.0) * (weltZeroGravTurns > 0 ? 0.95 : 1.0);
+      const routSpdMult = (fireflyLcRoutTurns > 0 ? 0.8 : 1.0) * (ratioTechSlowTurns > 0 ? 0.85 : 1.0) * dh4SlowMult * weltSlowMult;
       if (fireflyLcRoutTurns > 0) fireflyLcRoutTurns -= 1;
       if (ratioTechSlowTurns > 0) ratioTechSlowTurns -= 1;
+      if (dh4SlowTurns > 0) dh4SlowTurns -= 1;
+      if (weltSlowTurns > 0) weltSlowTurns -= 1;
+      if (weltImprisonTurns > 0) weltImprisonTurns -= 1;
+      if (weltZeroGravTurns > 0) {
+        weltZeroGravTurns -= 1;
+        weltZeroGravDelayCount = 0;
+      }
       enemyNextAv = currentAv + 10000 / Math.max(50, settings.enemySpd * routSpdMult);
       castReadyUlts();
     }

@@ -410,10 +410,8 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "selfMods": {
       "atkPct": 24
     },
-    "teamBuffs": {
-      "spdFlat": 12
-    },
-    "notes": "装備キャラの攻撃力+24%。攻撃命中時EP回復。必殺技発動後、味方全体の速度+12（1T）。"
+    "superimposeScale": 1.6667,
+    "notes": "装備キャラの攻撃力+24%(S5:40%)。攻撃命中敵ごとにEP+3(S5:5、最大3体)。必殺発動後、1T味方全体速度+12(S5:20)（動的実装）。"
   },
   {
     "id": "lc_23007",
@@ -424,10 +422,10 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "baseAtk": 582,
     "baseDef": 463,
     "selfMods": {
-      "cr": 12,
       "ehr": 24
     },
-    "notes": "装備キャラの効果命中+24%。デバフが3つ以上ある敵にダメージを与える時、装備キャラの会心率+12%。装備キャラが通常攻撃、戦闘スキルまたは必殺技を発動した後、100%の基礎確率で"
+    "superimposeScale": 1.6667,
+    "notes": "装備キャラの効果命中+24%(S5:40%)。デバフが3つ以上ある敵にダメージを与える時、会心率+12%(S5:20%)。通常/スキル/必殺発動後、1T「エーテルコード」(被ダメ+12%/S5:20%)付与（動的実装）。"
   },
   {
     "id": "lc_23006",
@@ -507,10 +505,8 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "baseHp": 1164,
     "baseAtk": 582,
     "baseDef": 397,
-    "selfMods": {
-      "atkPct": 9,
-      "dmgBonus": 30
-    },
-    "notes": "フィールド上にいる敵1体につき、装備キャラの攻撃力+9.0%、この効果は最大で5層累積できる。敵が弱点撃破された時、装備キャラの与ダメージ+30%、1ターン継続。"
+    "selfMods": {},
+    "superimposeScale": 1.6667,
+    "notes": "敵1体につき攻撃力+9%(S5:15%、最大5層)。敵が弱点撃破された時、1T装備キャラの与ダメ+30%(S5:50%)（動的実装）。"
   }
 ];

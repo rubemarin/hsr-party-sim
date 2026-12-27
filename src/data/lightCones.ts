@@ -325,8 +325,9 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
     baseHp: 1058,
     baseAtk: 582,
     baseDef: 463,
-    selfMods: { dmgBonus: 24, ehr: 18, atkPct: 24 },
-    notes: "ヴェルト餅：デバフ敵与ダメ+24%、スキル時攻撃+24%",
+    selfMods: {},
+    superimposeScale: 1.6667,
+    notes: "ヴェルト餅：デバフ状態の敵へ与ダメ+24%(S5:40%)。戦闘スキル発動時、その攻撃の効果命中+18%(S5:30%)、攻撃力+24%(S5:40%)（動的実装）。",
   },
   {
     id: "a_grounded_ascent",
@@ -482,9 +483,10 @@ const RAW_LIGHT_CONES: LightConeDef[] = [
     baseDef: 463,
     selfMods: {
       cd: 36,
-      categoryDmgBonus: { skill: 18, ultimate: 18, fua: 48 },
+      categoryDmgBonus: { skill: 18, ultimate: 18 },
     },
-    notes: "景元餅：会心ダメ+36%、スキル/必殺+18%、追加攻撃+48%",
+    superimposeScale: 60 / 36,
+    notes: "景元餅：会心ダメ+36%(S5:60%)、スキル/必殺+18%(S5:30%)。スキル/必殺後に「夢身」獲得、追加攻撃時に消費して追加攻撃与ダメ+48%(S5:80%)（動的実装）。",
   },
   // 汎用★4・ヘルタショップ比較用光円錐（光円錐比較タブで便利！）
   {

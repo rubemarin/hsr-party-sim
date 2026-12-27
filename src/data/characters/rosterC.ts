@@ -362,30 +362,25 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 通常攻撃に防御力25%、強化通常攻撃に防御力50%分の炎属性ダメージを追加"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 天賦バリアの耐久値+防御力2%+27"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 戦闘開始時、「灼熱意志」を4層獲得"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 強化通常攻撃または必殺技発動後、防御力+10%（最大3層＝+30%）"
       }
     },
     "basic": {
-      "label": "堅氷を貫く烈火(強化)",
-      "category": "enhancedBasic",
+      "label": "堅氷を貫く烈火",
+      "category": "basic",
       "scaleStat": "atk",
-      "multiplier": 1.35,
-      "blastRatio": 0.4,
-      "toughness": 20,
-      "epGain": 30,
+      "multiplier": 1,
+      "toughness": 10,
+      "epGain": 20,
       "spDelta": 1
     },
     "skill": {
@@ -401,7 +396,7 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "陥陣無帰の炎槍",
       "category": "ultimate",
       "scaleStat": "def",
-      "multiplier": 2,
+      "multiplier": 1.5,
       "aoe": true,
       "toughness": 20,
       "epGain": 5,
@@ -432,26 +427,22 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "defaultAI": "alwaysSkill",
     "selfMods": {
-      "atkPct": 48,
+      "atkPct": 28,
       "hpPct": 18,
       "defPct": 12.5
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 必殺技で敵を倒した時、EP+10（1回の攻撃につき1回まで）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 攻撃後、物理弱点の敵に命中した場合HP回復（ATK5%）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 弱点撃破状態の敵に攻撃が命中した時、会心率+25%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 敵を倒した時も天賦「盗塁牽制」が発動"
       }
     },
     "basic": {
@@ -2689,27 +2680,18 @@ export const ROSTER_C: CharacterDef[] = [
       "hpPct": 18,
       "atkPct": 10
     },
-    "teamBuffs": {
-      "atkPct": 80,
-      "cr": 28,
-      "cd": 65
-    },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "戦闘開始2T、味方全体速度+10%（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "任意の味方EP満タン時、御空EP+5（各味方1回、必殺リセット・動的実装）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "「鳴弦号令」中、御空自身の与ダメ+30%（動的実装）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "必殺技発動時、先に「鳴弦号令」+1層獲得（動的実装）"
       }
     },
     "basic": {
@@ -2938,20 +2920,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "結界展開中のみ味方全体ATK+20%（動的実装）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "スキル時、対象HP50%未満で治癒+30%/50%以上でバリア（耐久効果）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "結界展開中、敵の与ダメ-12%（耐久効果）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "必殺技発動時、敵全体2T全属性耐性-20%（動的実装）"
       }
     },
     "basic": {
@@ -4237,26 +4215,18 @@ export const ROSTER_C: CharacterDef[] = [
       "defPct": 22.5,
       "cr": 6.7
     },
-    "teamBuffs": {
-      "atkPct": 70,
-      "spdFlat": 50
-    },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 戦闘スキル発動時、さらにランダム単体に1ヒット追加（計6ヒット300%/EP+36）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 必殺技発動後、次ターンの蓄エネ層数が減少しない"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 蓄エネ2層以上の時、アスターのEP回復効率+15%"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: ターン開始時の蓄エネ減少値-1（-3→-2）"
       }
     },
     "basic": {
@@ -4313,25 +4283,20 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 28,
       "effRes": 18,
-      "hpPct": 10,
-      "dmgBonus": 72
+      "hpPct": 10
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 残りHP50%以下の時、戦闘スキル与ダメージ+10%"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 戦闘スキルまたは必殺技発動時、自身のデバフを1つ解除"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 戦闘開始後2T以内、戦闘不能を1回防ぎHPを25%まで回復"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 残りHP50%以下の時、必殺技与ダメージ+20%＆隣接倍率がメインターゲットと同等(100%)"
       }
     },
     "basic": {
@@ -4380,9 +4345,9 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "targetSpd": 160.1,
     "defaultMains": {
-      "body": "cd",
+      "body": "ehr",
       "feet": "spd",
-      "orb": "hpPct",
+      "orb": "elemDmg",
       "rope": "err"
     },
     "defaultAI": "spPositive",
@@ -4391,26 +4356,18 @@ export const ROSTER_C: CharacterDef[] = [
       "ehr": 18,
       "dmgBonus": 8
     },
-    "teamBuffs": {
-      "defIgnore": 53,
-      "resPen": 20
-    },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 必殺後、敵デバフ1つにつきEP+7（最大5回＝+35）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 敵の受けるダメージ+20%。味方の攻撃時にもランダムな「欠陥」を1つ付与"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 必殺後、敵デバフ1つにつき攻撃力20%分の量子付加ダメージ（各敵最大5回）"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 敵デバフ1つにつき銀狼の与ダメージ+20%（最大+100%）"
       }
     },
     "basic": {
@@ -4436,7 +4393,8 @@ export const ROSTER_C: CharacterDef[] = [
       "category": "ultimate",
       "scaleStat": "atk",
       "multiplier": 3.8,
-      "toughness": 30,
+      "aoe": true,
+      "toughness": 20,
       "epGain": 5,
       "spDelta": 0
     }
@@ -4467,25 +4425,20 @@ export const ROSTER_C: CharacterDef[] = [
     "selfMods": {
       "atkPct": 18,
       "dmgBonus": 22.4,
-      "effRes": 10,
-      "cr": 15
+      "effRes": 10
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 天賦追撃「乗勝追撃」発動後、姫子の速度+20%（2T）"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 残りHP50%以下の敵に対して与ダメージ+15%"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 戦闘スキルで敵を弱点撃破した時、チャージさらに+1"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 必殺技発動時、さらに2ヒット追加（各ランダム単体に本来の40%分の炎ダメージ）"
       }
     },
     "basic": {
@@ -4516,20 +4469,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 20,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "everyNActions",
-      "everyN": 3,
-      "spec": {
-        "label": "勝利を逃さない(追撃)",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 1.4,
-        "aoe": true,
-        "toughness": 10,
-        "epGain": 10,
-        "spDelta": 0
-      }
     }
   },
   {
@@ -4557,26 +4496,21 @@ export const ROSTER_C: CharacterDef[] = [
     "defaultAI": "alwaysSkill",
     "selfMods": {
       "dmgBonus": 22.4,
-      "atkPct": 38,
-      "defPct": 12.5,
-      "resPen": 18
+      "atkPct": 18,
+      "defPct": 12.5
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 敵の残りHPが50%以上の場合、会心率+12%"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 天賦「寸長寸強」のクールタイム-1ターン（2T→1T）"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: 必殺技で敵を倒した時、丹恒が即座に行動"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: 戦闘スキルによる減速状態の敵はさらに速度-8%（計-20%）"
       }
     },
     "basic": {
@@ -4601,7 +4535,7 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "洞天幻化、長夢一覚",
       "category": "ultimate",
       "scaleStat": "atk",
-      "multiplier": 4.8,
+      "multiplier": 4,
       "toughness": 30,
       "epGain": 5,
       "spDelta": 0
@@ -4637,20 +4571,16 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "eidolons": {
       "e1": {
-        "dmgMult": 1.15,
-        "note": "1凸効果"
+        "note": "E1: 必殺技が敵1体を凍結するたびEP+6"
       },
       "e2": {
-        "dmgMult": 1.18,
-        "note": "2凸効果"
+        "note": "E2: 戦闘開始時、味方1名に3Tバリア付与"
       },
       "e4": {
-        "dmgMult": 1.1,
-        "note": "4凸効果"
+        "note": "E4: ターン毎のカウンター上限+1（計3回）、基礎値に防御力30%分を追加"
       },
       "e6": {
-        "dmgMult": 1.3,
-        "note": "6凸効果"
+        "note": "E6: スキルバリアを持つ味方はターン開始時に最大HP4%+106回復"
       }
     },
     "basic": {
@@ -4680,18 +4610,6 @@ export const ROSTER_C: CharacterDef[] = [
       "toughness": 20,
       "epGain": 5,
       "spDelta": 0
-    },
-    "fua": {
-      "trigger": "onEnemyHit",
-      "spec": {
-        "label": "少女の特権(カウンター)",
-        "category": "fua",
-        "scaleStat": "atk",
-        "multiplier": 1,
-        "toughness": 10,
-        "epGain": 10,
-        "spDelta": 0
-      }
     }
   }
 ];
