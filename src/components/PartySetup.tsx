@@ -71,6 +71,8 @@ type OpenModal =
   | { slot: number; kind: "char" | "lc" | "planar" | "cavern" | "substat" }
   | null;
 
+const KIEN_SEIKON_CHAR_IDS = new Set(["acheron", "danheng_il", "jing_yuan"]);
+
 export function PartySetup({
   slots,
   charSummaries,
@@ -219,6 +221,33 @@ export function PartySetup({
                   )}
                 </button>
               </div>
+
+              {/* 奇縁星魂トグル（黄泉 / 丹恒・飲月 / 景元のみ） */}
+              {char && KIEN_SEIKON_CHAR_IDS.has(char.id) && (() => {
+                const kienOn = slot.kienSeikon !== false;
+                return (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeSlot(idx, { ...slot, kienSeikon: !kienOn })
+                    }
+                    className={`flex w-full items-center justify-between rounded-md border px-2 py-1 text-[10px] font-bold transition ${
+                      kienOn
+                        ? "border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                        : "border-slate-700/80 bg-slate-900/60 text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                    }`}
+                  >
+                    <span>✨ 奇縁星魂</span>
+                    <span
+                      className={`rounded px-1.5 py-0.2 text-[9px] ${
+                        kienOn ? "bg-amber-400 text-slate-950" : "bg-slate-700 text-slate-300"
+                      }`}
+                    >
+                      {kienOn ? "ON" : "OFF"}
+                    </span>
+                  </button>
+                );
+              })()}
 
               {/* ② 光円錐バナー枠 */}
               {lc && (

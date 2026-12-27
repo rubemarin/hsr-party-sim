@@ -4337,6 +4337,9 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   // === #54 黄泉 動的状態（A2開幕残夢5＆四相断我最大3・A4虚無人数独立倍率1.15/1.60・A6雷心3T与ダメ+90%＆6hitバウンス・天賦必殺耐性貫通20%・敵デバフ連動残夢+1・E1/E2/E4/E6・流れ逝く岸を歩いて） ===
   const acheronActor = actors.find((a) => a.char.id === "acheron");
+  const acheronKienOn = Boolean(acheronActor && acheronActor.slot.kienSeikon !== false);
+  let acheronKienUsedThisTurn = false;
+  let acheronKienFuaInProgress = false;
   let acheronQuadrivalent = acheronActor ? 1 : 0; // 秘技「四相断我」開幕+1（上限3）
 
   const addAcheronSlashedDream = (n: number) => {
@@ -5109,7 +5112,10 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   // === #69 丹恒・飲月 動的状態（逆鱗上限3[秘技+1/必殺+2/E2:+3]・1〜3段強化通常自動選択・天賦亢心最大6[E1:10]層＆叱咤最大4層・A2開幕EP+15・A6 CD+24%・E2 100%前進・E4叱咤延長・E6他味方必殺貫通最大60%・陽光より輝くもの） ===
   const dhilActor = actors.find((a) => a.char.id === "danheng_il");
+  const dhilKienOn = Boolean(dhilActor && dhilActor.slot.kienSeikon !== false);
   let dhilSquama = dhilActor ? 1 : 0;
+  let dhilKienSpSpentTracker = 0;
+  let dhilKienFuaInProgress = false;
   let dhilHeartStacks = 0;
   let dhilOutburstStacks = 0;
   let dhilOutburstCarryTurns = 0;
@@ -5457,18 +5463,30 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
   }
 
-  // === #76 景元 動的状態（神君: 初期3段[秘技初回6段]/速度60+10/段[最大10段]/スキル+2/必殺+3・A2 6段以上CD+25%・A4開幕EP+15・A6スキルCR+10% 2T・E1/E2/E4/E6）＆ 夜明け前「夢身」 ===
+  // === #76 景元 動的状態（神君: 初期3段[秘技初回6段]/速度60+10/段[最大10段・奇縁星魂30段]/スキル+2[+6]/必殺+3[+12]・A2 6段以上CD+25%・A4開幕EP+15・A6スキルCR+10% 2T・E1/E2/E4/E6）＆ 夜明け前「夢身」 ===
   const jyActor = actors.find((a) => a.char.id === "jing_yuan");
+  const jyKienOn = Boolean(jyActor && jyActor.slot.kienSeikon !== false);
+  const jyMaxStacks = jyKienOn ? 30 : 10;
+  let jyKienEnhTurns = 0;
   let jyLordStacks = jyActor ? 6 : 0; // 初期3段＋秘技「摂召威霊」で1T目+3段
-  const getJyLordSpd = (s: number) => 60 + Math.max(0, s - 3) * 10;
+  const getJyLordSpd = (s: number) => 60 + Math.max(0, Math.min(10, s) - 3) * 10;
   let jyLordAv = jyActor ? 10000 / getJyLordSpd(jyLordStacks) : Infinity;
+  const activateJyKienEnh = () => {
+    if (!jyActor || !jyKienOn) return;
+    jyKienEnhTurns = 4;
+    applyDynamicBuffs(jyActor.slotIndex, [
+      { id: "jy_kien_dmg", label: "奇縁星魂(与ダメ+240%/段数UP)", target: "self", durationTurns: 4, mods: { dmgBonus: 240 } },
+    ]);
+  };
   const addJyLordStacks = (n: number) => {
     if (!jyActor || n <= 0) return;
     const oldStacks = jyLordStacks;
-    jyLordStacks = Math.min(10, jyLordStacks + n);
+    jyLordStacks = Math.min(jyMaxStacks, jyLordStacks + n);
     const oldSpd = getJyLordSpd(oldStacks);
     const newSpd = getJyLordSpd(jyLordStacks);
-    if (newSpd !== oldSpd && jyLordAv > currentAv && Number.isFinite(jyLordAv)) {
+    if (jyKienOn && jyLordStacks >= jyMaxStacks) {
+      jyLordAv = currentAv; // 奇縁星魂：攻撃段数が上限(30段)に達した時、即座に行動
+    } else if (newSpd !== oldSpd && jyLordAv > currentAv && Number.isFinite(jyLordAv)) {
       const remDist = (jyLordAv - currentAv) * oldSpd;
       jyLordAv = currentAv + remDist / newSpd;
     }
@@ -5476,6 +5494,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   if (jyActor) {
     // A4「先見」：戦闘開始時EP+15
     jyActor.ep = Math.min(jyActor.maxEp, jyActor.ep + 15 * (1 + jyActor.stats.err / 100));
+    if (jyKienOn) activateJyKienEnh();
   }
   const beforeDawnSomnus = new Set<number>();
 
@@ -6324,7 +6343,8 @@ export function runSimulation(input: RunSimInput): SimResult {
       spec.category === "ultimate" ||
       (actor.char.id === "acheron" &&
         actor.slot.eidolon >= 6 &&
-        (spec.category === "basic" || spec.category === "skill"));
+        (spec.category === "basic" || spec.category === "skill")) ||
+      (actor.char.id === "acheron" && spec.label === "奇縁星魂(追撃)");
     if (actor.lc.id === "along_the_passing_shore" && spec.multiplier > 0 && spec.category !== "technique") {
       applyDynamicBuffs(actor.slotIndex, [
         { id: "lc_passing_shore_mirage", label: "泡影", target: "enemy", durationTurns: 1, mods: {} },
@@ -6342,7 +6362,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
     // 黄泉：A4奈落独立倍率(1.15/1.60)、E1デバフ敵CR+18%、必殺天賦全耐性貫通20%＆A6雷心90%(3T)、E6必殺扱い耐性貫通20%
     if (actor.char.id === "acheron") {
-      if (spec.category === "basic" || spec.category === "skill" || spec.category === "ultimate") {
+      if (spec.category === "basic" || spec.category === "skill" || spec.category === "ultimate" || spec.label === "奇縁星魂(追撃)") {
         spec = { ...spec, multiplier: spec.multiplier * getAcheronAbyssMult() };
       }
       if (actor.slot.eidolon >= 1 && activeBuffs.some((b) => b.target === "enemy")) {
@@ -6990,11 +7010,13 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (actor.char.id === "danheng_il" && spec.multiplier > 0 && spec.category !== "technique") {
       const hits = spec.label.includes("躍動せし耀鱗")
         ? 7
-        : spec.label.includes("天矢陰")
-          ? 5
-          : spec.label.includes("瞬華") || spec.category === "ultimate"
-            ? 3
-            : 2;
+        : spec.label === "奇縁星魂(滄海に月沈み)"
+          ? 6
+          : spec.label.includes("天矢陰")
+            ? 5
+            : spec.label.includes("瞬華") || spec.category === "ultimate"
+              ? 3
+              : 2;
       const heartCap = actor.slot.eidolon >= 1 ? 10 : 6;
       const heartPerHit = actor.slot.eidolon >= 1 ? 2 : 1;
       let heartSum = 0;
@@ -8240,6 +8262,36 @@ export function runSimulation(input: RunSimInput): SimResult {
       } else {
         acheronDebuffFlagInSkill = false;
       }
+      // 黄泉 奇縁星魂「虚空の狭間を一瞥…霜に眠る枯骨」：味方が集真赤敵を攻撃後、1T1回追加攻撃(必殺扱い・全体300%+ランダム単体80%×6hit・残夢+1・削靭10)
+      if (
+        acheronKienOn &&
+        !acheronKienUsedThisTurn &&
+        !acheronKienFuaInProgress &&
+        !acheronInUlt &&
+        spec.multiplier > 0 &&
+        spec.category !== "technique" &&
+        spec.label !== "奇縁星魂(追撃)"
+      ) {
+        acheronKienUsedThisTurn = true;
+        acheronKienFuaInProgress = true;
+        const aoeEquiv = 3.0 + 4.8 / Math.max(1, settings.enemyCount);
+        executeSkill(
+          acheronActor,
+          {
+            label: "奇縁星魂(追撃)",
+            category: "fua",
+            scaleStat: "atk",
+            multiplier: aoeEquiv,
+            aoe: true,
+            toughness: 10,
+            epGain: 0,
+            spDelta: 0,
+          },
+          true,
+        );
+        addAcheronSlashedDream(1);
+        acheronKienFuaInProgress = false;
+      }
     }
     // === #55 ミーシャ（スキル段数+1＆E6次スキル後SP+1） ===
     if (actor.char.id === "misha" && spec.category === "skill") {
@@ -8695,14 +8747,41 @@ export function runSimulation(input: RunSimInput): SimResult {
       ]);
     }
     if (dhilActor) {
+      const dhilSquamaCap = dhilKienOn ? 4 : 3;
       if (actor.char.id === "danheng_il" && spec.category === "ultimate") {
         const gainSq = actor.slot.eidolon >= 2 ? 3 : 2;
-        dhilSquama = Math.min(3, dhilSquama + gainSq);
+        dhilSquama = Math.min(dhilSquamaCap, dhilSquama + gainSq);
         if (actor.slot.eidolon >= 2) {
           actor.nextAv = currentAv; // E2：行動順100%前進
         }
       } else if (actor.slotIndex !== dhilActor.slotIndex && spec.category === "ultimate" && dhilActor.slot.eidolon >= 6) {
         dhilE6ResStacks = Math.min(3, dhilE6ResStacks + 1);
+      }
+      // 丹恒・飲月 奇縁星魂「滄海に月沈み、波静まる」：味方がSPを5消費するたび、3T与ダメ+240%＆6段全体500%(通常扱い)＆逆鱗+1
+      if (dhilKienOn && !dhilKienFuaInProgress && spConsumed - dhilKienSpSpentTracker >= 5) {
+        dhilKienFuaInProgress = true;
+        while (spConsumed - dhilKienSpSpentTracker >= 5) {
+          dhilKienSpSpentTracker += 5;
+          applyDynamicBuffs(dhilActor.slotIndex, [
+            { id: "dhil_kien_dmg", label: "奇縁星魂(与ダメ+240%)", target: "self", durationTurns: 3, mods: { dmgBonus: 240 } },
+          ]);
+          executeSkill(
+            dhilActor,
+            {
+              label: "奇縁星魂(滄海に月沈み)",
+              category: "enhancedBasic",
+              scaleStat: "atk",
+              multiplier: 5.0,
+              aoe: true,
+              toughness: 10,
+              epGain: 0,
+              spDelta: 0,
+            },
+            true,
+          );
+          dhilSquama = Math.min(dhilSquamaCap, dhilSquama + 1);
+        }
+        dhilKienFuaInProgress = false;
       }
     }
     // === #70 カフカ（強化後） ＆ 待つのみ (lc_23006) ===
@@ -8901,15 +8980,15 @@ export function runSimulation(input: RunSimInput): SimResult {
         { id: "lc23007_aether_code", label: `エーテルコード(被ダメ+${lcVuln}%)`, target: "enemy", durationTurns: 1, mods: { vuln: lcVuln } },
       ]);
     }
-    // === #76 景元（スキル神君+2段＆A6 CR+10% 2T、必殺神君+3段）＆ 光円錐「夜明け前」夢身獲得 ===
+    // === #76 景元（スキル神君+2[奇縁+6]段＆A6 CR+10% 2T、必殺神君+3[奇縁+12]段）＆ 光円錐「夜明け前」夢身獲得 ===
     if (actor.char.id === "jing_yuan") {
       if (spec.category === "skill") {
-        addJyLordStacks(2);
+        addJyLordStacks(2 + (jyKienOn && jyKienEnhTurns > 0 ? 6 : 0));
         applyDynamicBuffs(actor.slotIndex, [
           { id: "jy_a6_cr", label: "遣将(CR+10%)", target: "self", durationTurns: 2, mods: { cr: 10 } },
         ]);
       } else if (spec.category === "ultimate") {
-        addJyLordStacks(3);
+        addJyLordStacks(3 + (jyKienOn && jyKienEnhTurns > 0 ? 12 : 0));
       }
     }
     if (actor.lc.id === "before_dawn" && (spec.category === "skill" || spec.category === "ultimate")) {
@@ -12662,6 +12741,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       jyLordStacks = 3;
       jyLordAv = currentAv + 10000 / 60;
+      if (jyKienOn) activateJyKienEnh();
       castReadyUlts();
       continue;
     }
@@ -13203,6 +13283,13 @@ export function runSimulation(input: RunSimInput): SimResult {
       // 停雲：A6「亨通」自身のターン開始時EP+5
       if (nextActor.char.id === "tingyun") {
         gainEp(nextActor, 5, false);
+      }
+      // 奇縁星魂ターン開始更新（黄泉1T1回リセット、景元4T強化経過）
+      if (nextActor.char.id === "acheron") {
+        acheronKienUsedThisTurn = false;
+      }
+      if (nextActor.char.id === "jing_yuan" && jyKienEnhTurns > 0) {
+        jyKienEnhTurns -= 1;
       }
       // 彦卿：秘技2T経過＆泥の如き眠りCD経過
       if (nextActor.char.id === "yanqing" && yanqingTechTurns > 0) {

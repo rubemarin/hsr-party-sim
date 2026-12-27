@@ -285,6 +285,8 @@ export interface RelicSetDef {
 export interface PartySlotConfig {
   charId: string;
   eidolon: number; // 0〜6
+  /** 奇縁星魂（黄泉 / 丹恒・飲月 / 景元：未指定時はデフォルトON） */
+  kienSeikon?: boolean;
   lcId: string;
   superimpose: number; // 1〜5
   relicId: string;
