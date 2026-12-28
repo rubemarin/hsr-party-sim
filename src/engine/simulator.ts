@@ -6340,7 +6340,8 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       if (spec.category === "enhancedBasic" || spec.category === "enhancedSkill") {
         const curBe = getEffectiveModsAndStats(actor, activeBuffs).be;
-        const a4Sb = curBe >= 360 ? 50 : curBe >= 200 ? 35 : 0;
+        // Ver.4.2強化版A4「βモジュール-自己制限装甲」：BE150%/300%以上で超撃破100%/150%
+        const a4Sb = curBe >= 300 ? 150 : curBe >= 150 ? 100 : 0;
         spec = {
           ...spec,
           ...(spec.category === "enhancedSkill"
