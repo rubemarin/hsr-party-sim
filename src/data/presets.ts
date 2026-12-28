@@ -31,12 +31,28 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "ホタル超撃破（流離人・ダリア・霊砂）",
     category: "uraniwa2r",
     sheetRefDpa: 57132,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=ccbc5339632fd590cadc71f35ed93932293526e8",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=6b25d098f3469deaa10b8ec5510e8d23d0ca022b",
     slots: [
-      slot("firefly", "whereabouts_should_dreams_rest", "iron_cavalry", "kalpagni"),
-      slot("fugue", "long_road_leads_home", "iron_cavalry", "talia_subspace"),
-      slot("dahlia", "never_forget_her_flame", "iron_cavalry", "kalpagni"),
-      slot("lingsha", "scent_alone_stays_true", "iron_cavalry", "kalpagni"),
+      slot("firefly", "whereabouts_should_dreams_rest", "iron_cavalry", "kalpagni", {
+        mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { be: 18, spd: 6 },
+      }),
+      slot("fugue", "long_road_leads_home", "iron_cavalry", "talia_subspace", {
+        mains: { body: "ehr", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { be: 18, spd: 6 },
+      }),
+      slot("dahlia", "never_forget_her_flame", "iron_cavalry", "kalpagni", {
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { be: 11, spd: 13 },
+      }),
+      slot("lingsha", "scent_alone_stays_true", "iron_cavalry", "kalpagni", {
+        mains: { body: "heal", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { be: 10, spd: 14 },
+      }),
     ],
   },
   {
