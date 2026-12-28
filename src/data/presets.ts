@@ -31,12 +31,12 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "ホタル超撃破（流離人・ダリア・霊砂）",
     category: "uraniwa2r",
     sheetRefDpa: 57132,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=6b25d098f3469deaa10b8ec5510e8d23d0ca022b",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=9ecf1df5425ebcf4e88a0515689b133f9586b4ab",
     slots: [
       slot("firefly", "whereabouts_should_dreams_rest", "iron_cavalry", "kalpagni", {
-        mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "be" },
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
         aiPolicy: "alwaysSkill",
-        manualSubRolls: { be: 18, spd: 6 },
+        manualSubRolls: { be: 10, spd: 14 },
       }),
       slot("fugue", "long_road_leads_home", "iron_cavalry", "talia_subspace", {
         mains: { body: "ehr", feet: "spd", orb: "hpPct", rope: "err" },
