@@ -4450,12 +4450,13 @@ export function runSimulation(input: RunSimInput): SimResult {
     gainEp(mishaActor, spent * 2, false);
   };
 
-  // === #56 花火 動的状態（秘技開幕SP+3・A6量子人数ATK+5/15/30%・スキル実効CD×24%[E6:54%]+45%・天賦SP消費3層与ダメ+6%/層＆E2防御無視8%/層・必殺2T[E1:3T]奇怪な謎+10%/層＆E1 ATK+40%＆E4 SP+5・人生は遊び） ===
+  // === #56 花火（Ver.4.0強化後） 動的状態（秘技開幕SP+3・A6常時味方ATK+45%・スキル2T実効CD×24%[E6:54%]+45%・天賦SP消費3層敵被ダメ+6%[謎中+16%]/層＆E2防御無視8%/層・必殺SP+6＆超過SPストック・人生は遊び） ===
   const sparkleActor = actors.find((a) => a.char.id === "sparkle");
   let sparkleTalentStacks = 0;
   let sparkleTalentTurns = 0;
   let sparkleCipherTurns = 0;
   let sparkleLastSkillCd = 0;
+  let sparkleOverflowSp = 0; // Ver.4.0強化版：必殺の超過SPストック
   const escapadeMaskTurns: number[] = actors.map((a) => (a.lc.id === "earthly_escapade" ? 3 : 0));
   const escapadeFlameStacks: number[] = actors.map(() => 0);
 
@@ -4499,24 +4500,41 @@ export function runSimulation(input: RunSimInput): SimResult {
   const syncSparkleBuffs = () => {
     if (!sparkleActor) return;
     for (let i = activeBuffs.length - 1; i >= 0; i--) {
-      if (activeBuffs[i].id === "_sparkle_talent_team" || activeBuffs[i].id === "_sparkle_e1_atk") {
+      if (
+        activeBuffs[i].id === "_sparkle_talent_team" ||
+        activeBuffs[i].id === "_sparkle_talent_vuln" ||
+        activeBuffs[i].id === "_sparkle_e1_atk"
+      ) {
         activeBuffs.splice(i, 1);
       }
     }
     if (sparkleTalentStacks > 0) {
-      const perStackDmg = 6 + (sparkleCipherTurns > 0 ? 10 : 0);
-      const totalDmg = sparkleTalentStacks * perStackDmg;
-      const defIg = sparkleActor.slot.eidolon >= 2 ? sparkleTalentStacks * 8 : 0;
+      // Ver.4.0強化版：天賦が与ダメバフ→敵全体被ダメージアップ（vuln）に変更
+      const perStackVuln = 6 + (sparkleCipherTurns > 0 ? 10 : 0);
+      const totalVuln = sparkleTalentStacks * perStackVuln;
       activeBuffs.push({
-        id: "_sparkle_talent_team",
-        label: `叙述トリック${sparkleTalentStacks}層(与ダメ+${totalDmg}%${defIg > 0 ? `/防御無視${defIg}%` : ""})`,
+        id: "_sparkle_talent_vuln",
+        label: `叙述トリック${sparkleTalentStacks}層(敵被ダメ+${totalVuln}%)`,
         sourceSlot: sparkleActor.slotIndex,
-        target: "team",
+        target: "enemy",
         remainingTurns: 99,
         stacks: 1,
         maxStacks: 1,
-        mods: { dmgBonus: totalDmg, ...(defIg > 0 ? { defIgnore: defIg } : {}) },
+        mods: { vuln: totalVuln },
       });
+      const defIg = sparkleActor.slot.eidolon >= 2 ? sparkleTalentStacks * 8 : 0;
+      if (defIg > 0) {
+        activeBuffs.push({
+          id: "_sparkle_talent_team",
+          label: `E2叙述トリック(防御無視${defIg}%)`,
+          sourceSlot: sparkleActor.slotIndex,
+          target: "team",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { defIgnore: defIg },
+        });
+      }
     }
     if (sparkleCipherTurns > 0 && sparkleActor.slot.eidolon >= 1) {
       activeBuffs.push({
@@ -4536,29 +4554,18 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (!sparkleActor || spent <= 0) return;
     sparkleTalentStacks = Math.min(3, sparkleTalentStacks + spent);
     sparkleTalentTurns = 2;
+    // Ver.4.0強化版：超過SPストックがあれば自動補充
+    if (sparkleOverflowSp > 0 && sp < maxSp) {
+      const refill = Math.min(sparkleOverflowSp, maxSp - sp);
+      sp += refill;
+      sparkleOverflowSp -= refill;
+    }
     syncSparkleBuffs();
   };
 
   if (sparkleActor) {
-    // 秘技「信用できない語り手」：開幕SP+3
+    // 秘技「信用できない語り手」：開幕SP+3（Ver.4.0強化版A6は常時全体ATK+45%としてrosterBに統合済み）
     sp = Math.min(maxSp, sp + 3);
-    // A6「夜想曲」：PT量子キャラ1/2/3名以上で量子味方ATK+5/15/30%
-    const quantumAllies = actors.filter((a) => a.char.element === "quantum");
-    const qBonus = quantumAllies.length >= 3 ? 30 : quantumAllies.length === 2 ? 15 : quantumAllies.length === 1 ? 5 : 0;
-    if (qBonus > 0) {
-      for (const qa of quantumAllies) {
-        activeBuffs.push({
-          id: `_sparkle_a6_q_${qa.slotIndex}`,
-          label: `夜想曲(量子ATK+${qBonus}%)`,
-          sourceSlot: qa.slotIndex,
-          target: "self",
-          remainingTurns: 99,
-          stacks: 1,
-          maxStacks: 1,
-          mods: { atkPct: qBonus },
-        });
-      }
-    }
   }
   for (const a of actors) {
     if (a.lc.id === "earthly_escapade") {
@@ -4642,11 +4649,12 @@ export function runSimulation(input: RunSimInput): SimResult {
     const curEhr = bsActor.stats.ehr;
     const a6Dmg = Math.min(72, curEhr * 0.6);
     if (a6Dmg > 0) {
+      // Ver.4.0強化版A6「ロウソクの影」：自身の効果命中×60%(最大+72%)を味方全体へ付与
       activeBuffs.push({
         id: "_bs_a6_dmg",
-        label: `ロウソクの影(与ダメ+${a6Dmg.toFixed(1)}%)`,
+        label: `ロウソクの影(味方与ダメ+${a6Dmg.toFixed(1)}%)`,
         sourceSlot: bsActor.slotIndex,
-        target: "self",
+        target: "team",
         remainingTurns: 99,
         stacks: 1,
         maxStacks: 1,
@@ -4957,9 +4965,9 @@ export function runSimulation(input: RunSimInput): SimResult {
     syncArgentiApotheosis();
   }
 
-  // === #63 フォフォ 動的状態（A2開幕1T厄払い・スキル2T[E1:3T]厄払い・味方ターン開始/必殺時A6 EP+1＆E6治癒与ダメ+50%・必殺他味方最大EP20%回復＆2T ATK+40%・E1厄払い中速度+12%・驚魂の夜） ===
+  // === #63 フォフォ（Ver.4.2強化後） 動的状態（A2開幕2T厄払い・スキル2T[E1:3T]厄払い・必殺で厄払い+1T延長＆他味方最大EP20%回復＆2T ATK+40%[最大EP160以上は+64%]・E1厄払い中速度+12%・驚魂の夜） ===
   const huohuoActor = actors.find((a) => a.char.id === "huohuo");
-  let huohuoSacrificedTurns = huohuoActor ? 1 : 0;
+  let huohuoSacrificedTurns = huohuoActor ? 2 : 0;
 
   const syncHuohuoE1Spd = () => {
     if (!huohuoActor || huohuoActor.slot.eidolon < 1) return;
@@ -7632,7 +7640,12 @@ export function runSimulation(input: RunSimInput): SimResult {
       for (const a of actors) gainEp(a, spec.energyToParty, true);
     }
     if (spec.spToParty && spec.spToParty > 0) {
-      sp = Math.min(maxSp, sp + spec.spToParty);
+      if (actor.char.id === "sparkle" && sp + spec.spToParty > maxSp) {
+        sparkleOverflowSp += sp + spec.spToParty - maxSp;
+        sp = maxSp;
+      } else {
+        sp = Math.min(maxSp, sp + spec.spToParty);
+      }
       spGenerated += spec.spToParty;
       actor.spGenCount += spec.spToParty;
     }
@@ -8406,13 +8419,18 @@ export function runSimulation(input: RunSimInput): SimResult {
         ]);
       } else if (spec.category === "ultimate") {
         sparkleCipherTurns = actor.slot.eidolon >= 1 ? 3 : 2;
+        const baseUltSp = (spec.spToParty ?? 6) + (actor.slot.eidolon >= 4 ? 1 : 0);
         if (actor.slot.eidolon >= 4) {
-          sp = Math.min(maxSp, sp + 1);
+          if (sp + 1 > maxSp) {
+            sparkleOverflowSp += 1;
+          } else {
+            sp += 1;
+          }
           spGenerated += 1;
           actor.spGenCount += 1;
           checkArcherA6SpGain();
         }
-        onSpRecoveredByActor(actor, actor.slot.eidolon >= 4 ? 5 : 4);
+        onSpRecoveredByActor(actor, baseUltSp);
         syncSparkleBuffs();
         if (actor.slot.eidolon >= 6 && sparkleLastSkillCd > 0) {
           applyDynamicBuffs(actor.slotIndex, [
@@ -8631,13 +8649,18 @@ export function runSimulation(input: RunSimInput): SimResult {
           onHuohuoHealAlly(ally.slotIndex);
         }
       } else if (spec.category === "ultimate") {
+        // Ver.4.2強化版：必殺技で厄払いの継続時間を+1T延長
+        huohuoSacrificedTurns += 1;
+        syncHuohuoE1Spd();
         for (const other of actors) {
           if (other.slotIndex === actor.slotIndex) continue;
           if (!other.char.specialUltStacks && other.maxEp > 0) {
             gainEp(other, other.maxEp * 0.2, true);
           }
+          // Ver.4.2強化版：最大EP160以上の味方へ追加ATK+24%（合計ATK+64%）
+          const atkBonus = other.maxEp >= 160 ? 64 : 40;
           applyDynamicBuffs(other.slotIndex, [
-            { id: `huohuo_ult_atk_${other.slotIndex}`, label: "シッポ(ATK+40%)", target: "self", durationTurns: 2, mods: { atkPct: 40 } },
+            { id: `huohuo_ult_atk_${other.slotIndex}`, label: `シッポ(ATK+${atkBonus}%)`, target: "self", durationTurns: 2, mods: { atkPct: atkBonus } },
           ]);
         }
       }
@@ -13946,7 +13969,8 @@ export function runSimulation(input: RunSimInput): SimResult {
         if (bsEpiphanyTurns > 0 && bsEpiphanyKeepReady) {
           bsEpiphanyKeepReady = false;
         } else if (bsArcanaStacks > 1) {
-          bsArcanaStacks = 1;
+          // Ver.4.0強化版：敵ターン時のアルカナリセットが1層→現在層数の半分（端数切捨て、最低1）に緩和
+          bsArcanaStacks = Math.max(1, Math.floor(bsArcanaStacks / 2));
         }
         const otherDots = Math.max(0, enemyTurnDotCount - 1);
         if (otherDots > 0) addBsArcana(otherDots);

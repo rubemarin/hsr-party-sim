@@ -542,7 +542,7 @@ export const ROSTER_B: CharacterDef[] = [
     defaultMains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
     defaultAI: "alwaysSkill",
     selfMods: { cd: 24, hpPct: 28, effRes: 10 },
-    teamBuffs: { atkPct: 15 }, // A6常時全体ATK+15%（量子人数ボーナス・天賦・スキル・必殺はsimulator.ts動的実装）
+    teamBuffs: { atkPct: 45 }, // Ver.4.0強化版A6「夜想曲」：量子縛り撤廃・常時味方全体ATK+45%（天賦被ダメ・スキルCD・必殺SP+6＆超過ストックはsimulator.ts動的実装）
     eidolons: {
       e1: { note: "「奇怪な謎」継続+1T（3T）＆奇怪な謎中、味方全体ATK+40%（動的実装）" },
       e2: { note: "天賦「叙述トリック」1層につき防御無視+8%（最大24%・動的実装）" },
@@ -569,16 +569,16 @@ export const ROSTER_B: CharacterDef[] = [
       actionAdvanceTarget: 50,
     },
     ultimate: {
-      label: "必殺(SP+4)",
+      label: "必殺(SP+6)",
       category: "ultimate",
       scaleStat: "atk",
       multiplier: 0,
       toughness: 0,
       epGain: 5,
       spDelta: 0,
-      spToParty: 4,
+      spToParty: 6,
     },
-    notes: "最大SP+2＆必殺SP+4供給＆50%行動順引き上げ＆特大会心ダメバフ。",
+    notes: "Ver.4.0強化後：最大SP+2＆必殺SP+6(超過ストック対応)＆50%行動順引き上げ＆2T特大会心ダメバフ＆味方全体ATK+45%＆SP消費敵被ダメデバフ。",
   },
 
   // ===== 7. 既存・強化・コラボアタッカー群 =====
