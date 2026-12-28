@@ -1398,12 +1398,14 @@ export function runSimulation(input: RunSimInput): SimResult {
   };
 
   const triggerDahliaWeaknessImplant = (implanter: ActorRuntime) => {
-    // 彼女の炎を忘れずに（ダリア餅）：弱点付与時SP+1（必殺で回数リセット）
-    if (implanter.lc.id === "never_forget_her_flame" && flameLcSpReady[implanter.slotIndex]) {
-      flameLcSpReady[implanter.slotIndex] = false;
-      sp = Math.min(maxSp, sp + 1);
-      spGenerated += 1;
-      implanter.spGenCount += 1;
+    // 彼女の炎を忘れずに（ダリア餅）：装備者または味方が弱点付与時SP+1（装備者の必殺で回数リセット）
+    for (const a of actors) {
+      if (a.lc.id === "never_forget_her_flame" && flameLcSpReady[a.slotIndex]) {
+        flameLcSpReady[a.slotIndex] = false;
+        sp = Math.min(maxSp, sp + 1);
+        spGenerated += 1;
+        a.spGenCount += 1;
+      }
     }
     if (!dahliaActor) return;
     // A6「古きを捨て、新しきに恋する」：弱点付与時、速度+30%(2T)
@@ -13661,7 +13663,7 @@ export function runSimulation(input: RunSimInput): SimResult {
                 : effAi === "alwaysBasic"
                   ? false
                   : effAi === "spPositive"
-                    ? sp >= Math.max(skillCost + 2, 3) || nextActor.actionCount === 1
+                    ? sp >= Math.max(skillCost + 2, 3) || (nextActor.actionCount === 1 && nextActor.char.id !== "lingsha")
                     : nextActor.actionCount % 3 === 1;
             chosen = wantSkill && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
           }
