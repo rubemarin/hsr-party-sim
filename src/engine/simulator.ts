@@ -3999,6 +3999,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   const fireflyActor = actors.find((a) => a.char.id === "firefly");
   let fireflyE2Cooldown = false;
   let fireflyE2JustTriggered = false;
+  let fireflyA2DelayCount = 0; // 強化版A2「αモジュール-アンチラグバースト」：1回の完全燃焼につき最大3回までカウントダウン10%遅延
   let fireflyLcRoutTurns = 0;
   let fireflyLcRoutOwnerSlot = -1;
   let fireflyLcRoutVuln = 0;
@@ -4032,7 +4033,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (active) {
       activeBuffs.push({
         id: "_firefly_combustion_self",
-        label: "完全燃焼(速度+60/抵抗+30%)",
+        label: "完全燃焼(速度+60/BE+25%/抵抗+30%)",
         sourceSlot: fireflyActor.slotIndex,
         target: "self",
         remainingTurns: 99,
@@ -4040,6 +4041,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         maxStacks: 1,
         mods: {
           spdFlat: 60,
+          be: 25,
           effRes: 30 + (fireflyActor.slot.eidolon >= 4 ? 50 : 0),
           ...(fireflyActor.slot.eidolon >= 6 ? { resPen: 20 } : {}),
         },
@@ -8107,6 +8109,17 @@ export function runSimulation(input: RunSimInput): SimResult {
       fireflyLcRoutOwnerSlot = actor.slotIndex;
       fireflyLcRoutVuln = 24 + ((40 - 24) * (s - 1)) / 4;
     }
+    // ホタル強化版A2「αモジュール-アンチラグバースト」：完全燃焼中の強化攻撃で弱点撃破時、カウントダウン10%遅延（最大3回）
+    if (
+      actor.char.id === "firefly" &&
+      currentAv < fireflyCombustionEndAv &&
+      (spec.category === "enhancedBasic" || spec.category === "enhancedSkill") &&
+      didBreakNow &&
+      fireflyA2DelayCount < 3
+    ) {
+      fireflyA2DelayCount += 1;
+      fireflyCombustionEndAv += (10000 / 70) * 0.1;
+    }
     if (
       actor.char.id === "firefly" &&
       actor.slot.eidolon >= 2 &&
@@ -11992,6 +12005,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       // 固定速度カウントダウン起動（ホタル: 速度70=142.86AV / ロビン: 速度90=111.11AV）
       if (ready.char.id === "firefly") {
         fireflyCombustionEndAv = currentAv + 10000 / 70;
+        fireflyA2DelayCount = 0;
         syncFireflyCombustionBuff(true);
         rescaleActorAvsForSpeedChange();
       }
