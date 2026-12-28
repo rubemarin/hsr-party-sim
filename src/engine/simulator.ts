@@ -556,9 +556,13 @@ export function runSimulation(input: RunSimInput): SimResult {
         });
       }
     }
+    if (defs.some((d) => d.mods.spdPct || d.mods.spdFlat)) {
+      rescaleActorAvsForSpeedChange();
+    }
   };
 
   const tickBuffsOnActorTurnEnd = (slotIndex: number) => {
+    let spdChanged = false;
     for (let i = activeBuffs.length - 1; i >= 0; i--) {
       const b = activeBuffs[i];
       const shouldTick =
@@ -567,9 +571,13 @@ export function runSimulation(input: RunSimInput): SimResult {
         (b.target === "team" && b.sourceSlot === slotIndex);
       if (shouldTick) {
         b.remainingTurns -= 1;
-        if (b.remainingTurns <= 0) activeBuffs.splice(i, 1);
+        if (b.remainingTurns <= 0) {
+          if (b.mods.spdPct || b.mods.spdFlat) spdChanged = true;
+          activeBuffs.splice(i, 1);
+        }
       }
     }
+    if (spdChanged) rescaleActorAvsForSpeedChange();
   };
 
   const tickEnemyDebuffs = () => {
@@ -596,6 +604,38 @@ export function runSimulation(input: RunSimInput): SimResult {
   let robinConcertoEndAv = -1;
   // ホタル「完全燃焼」カウントダウン（固定速度70 = 142.86AV、燃焼中は必殺発動不可）
   let fireflyCombustionEndAv = -1;
+  // 各アクターの直前実効速度（動的速度バフ付与・解除時の残りAV再スケーリング用）
+  const actorLastEffSpd = actors.map((a) => a.stats.spd);
+  const getDynamicSpdBonus = (a: ActorRuntime): number => {
+    let pct = 0;
+    let flat = 0;
+    for (const b of activeBuffs) {
+      if (b.id === "_aglaea_supreme") continue; // アグライア至高の姿は専用計算で反映
+      const applies =
+        b.target === "team" ||
+        (b.target === "self" && b.sourceSlot === a.slotIndex) ||
+        (b.target === "carry" && a.slotIndex === 0);
+      if (!applies) continue;
+      if (b.mods.spdPct) pct += b.mods.spdPct * b.stacks;
+      if (b.mods.spdFlat) flat += b.mods.spdFlat * b.stacks;
+    }
+    return a.char.base.spd * (pct / 100) + flat;
+  };
+  const getEffectiveActorSpd = (a: ActorRuntime): number => {
+    return Math.max(10, a.stats.spd + getDynamicSpdBonus(a));
+  };
+  const rescaleActorAvsForSpeedChange = () => {
+    for (const a of actors) {
+      const oldSpd = actorLastEffSpd[a.slotIndex];
+      const newSpd = getEffectiveActorSpd(a);
+      if (Math.abs(newSpd - oldSpd) > 0.01) {
+        if (a.nextAv > currentAv + 0.001 && a.nextAv < Infinity) {
+          a.nextAv = currentAv + (a.nextAv - currentAv) * (oldSpd / newSpd);
+        }
+        actorLastEffSpd[a.slotIndex] = newSpd;
+      }
+    }
+  };
   // ホタル・燐光 × 開拓者・終焉 連携追加攻撃「星の願い」カウンター
   let starWishStacks = 0;
   // ロビン・夏空の歌 動的ムード状態（秘技で初期ムード6・フィーバー中は速度140カウントダウンで50%消費）
@@ -10916,10 +10956,10 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (actor.char.id === "dahlia" && spec.category === "ultimate") {
       triggerDahliaWeaknessImplant(actor);
     }
-    // ホタル強化スキル・ブートヒル必殺・アナイクス等の弱点付与でダリアA6発動
+    // ホタル秘技・強化スキル・ブートヒル必殺・アナイクス等の弱点付与でダリアA6発動
     if (
       dahliaActor &&
-      ((actor.char.id === "firefly" && spec.category === "enhancedSkill") ||
+      ((actor.char.id === "firefly" && (spec.category === "enhancedSkill" || spec.category === "technique")) ||
         (actor.char.id === "boothill" && spec.category === "ultimate") ||
         (actor.char.id === "anaxa" && spec.category === "ultimate") ||
         (actor.char.id === "silverwolf" && spec.category === "skill"))
@@ -11953,6 +11993,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (ready.char.id === "firefly") {
         fireflyCombustionEndAv = currentAv + 10000 / 70;
         syncFireflyCombustionBuff(true);
+        rescaleActorAvsForSpeedChange();
       }
       if (ready.char.id === "robin") {
         applyNightglowCadenza(ready);
@@ -12649,6 +12690,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       phainonTransformed ? Infinity : jyLordAv,
       phainonKhaslanaAv,
       bladeSenjiZoneEndAv > currentAv ? bladeSenjiZoneEndAv : Infinity,
+      fireflyCombustionEndAv > currentAv + 0.005 ? fireflyCombustionEndAv : Infinity,
     );
     for (const a of actors) {
       if (phainonTransformed && a.char.id !== "phainon") continue;
@@ -12659,6 +12701,15 @@ export function runSimulation(input: RunSimInput): SimResult {
 
     if (minAv > settings.totalAv + 0.001) break;
     currentAv = minAv;
+
+    // ホタル「完全燃焼」カウントダウン終了（速度+60解除＆残りAV再スケーリング）
+    if (fireflyCombustionEndAv > 0 && Math.abs(currentAv - fireflyCombustionEndAv) < 0.01) {
+      fireflyCombustionEndAv = -1;
+      syncFireflyCombustionBuff(false);
+      rescaleActorAvsForSpeedChange();
+      castReadyUlts();
+      continue;
+    }
 
     // 千冶・刃「無量忿怒」カウントダウン終了（結界解除＆A2: EP75%未満なら75%回復）
     if (bladeSenjiActor && bladeSenjiZoneEndAv > 0 && Math.abs(currentAv - bladeSenjiZoneEndAv) < 0.01) {
@@ -13633,10 +13684,9 @@ export function runSimulation(input: RunSimInput): SimResult {
           : 0;
       const agCurSpd =
         (nextActor.char.id === "aglaea" && aglaeaSupreme
-          ? getAglaeaEffectiveSpds().agSpd
-          : nextActor.char.id === "firefly" && inFireflyCombustion
-            ? nextActor.stats.spd + 60
-            : nextActor.stats.spd) + robinE2SpdBonus;
+          ? getAglaeaEffectiveSpds().agSpd + getDynamicSpdBonus(nextActor)
+          : getEffectiveActorSpd(nextActor)) + robinE2SpdBonus;
+      actorLastEffSpd[nextActor.slotIndex] = agCurSpd;
       nextActor.nextAv = currentAv + 10000 / agCurSpd;
 
       executeSkill(nextActor, chosen, false);
