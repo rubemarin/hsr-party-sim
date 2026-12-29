@@ -2455,6 +2455,19 @@ export function runSimulation(input: RunSimInput): SimResult {
     return 1 + (baseHealBonus + hyacineA6HealBonus) / 100;
   };
 
+  // 場にいる味方記憶精霊数（イカルン除く：スキル/必殺の全体回復対象＆餅HP消費対象）
+  const getOtherMemospriteCount = (): number => {
+    let cnt = 0;
+    if (aglaeaActor && aglaeaGarmentActive) cnt += 1;
+    if (robinSummerActor) cnt += 1; // 夏空フライト
+    if (cyreneActor && cyreneTransformed) cnt += 1; // デミウルゴス
+    if (evernightActor && evernightActive) cnt += 1; // 長夜
+    if (tbrActor && tbrMemActive) cnt += 1; // ミュリオン
+    return cnt;
+  };
+  const getHyacineEffHp = (): number =>
+    hyacineActor ? getEffectiveModsAndStats(hyacineActor, activeBuffs).hp : 0;
+
   const addHyacineHeal = (rawHealAmount: number) => {
     if (!hyacineActor || rawHealAmount <= 0) return;
     // キュレネ「天空に捧ぐ詩」：治癒量+72%加算連動
@@ -10583,7 +10596,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       const hpRatio = 0.01 + ((0.02 - 0.01) * (s - 1)) / 4;
       let totalConsumed = 0;
       for (const ally of actors) {
-        totalConsumed += ally.stats.hp * hpRatio;
+        totalConsumed += getEffectiveModsAndStats(ally, activeBuffs).hp * hpRatio;
         // ヒアンシーE2：味方HP減少時、その味方の速度+30%(2T)
         if (hyacineActor && hyacineActor.slot.eidolon >= 2) {
           applyDynamicBuffs(ally.slotIndex, [
@@ -10591,18 +10604,27 @@ export function runSimulation(input: RunSimInput): SimResult {
           ]);
         }
       }
+      // 場にいる記憶精霊もHP1%消費対象（平均HP ≒ ヒアンシー実効HPの65%換算）
+      const activeMemos = getOtherMemospriteCount() + (hyacineIcaSummoned ? 1 : 0);
+      if (activeMemos > 0 && hyacineActor) {
+        totalConsumed += getHyacineEffHp() * 0.65 * activeMemos * hpRatio;
+      }
       rainbowLcHpConsumed[actor.slotIndex] += totalConsumed;
-      // イカルン精霊天賦の自動回復（味方HP減少時）
+      // イカルン精霊天賦の自動回復（味方＋記憶精霊HP減少時）
       if (hyacineActor && hyacineIcaSummoned) {
-        const autoHeal = (hyacineActor.stats.hp * 0.02 + 20) * actors.length * (hyacineAfterRainTurns > 0 ? 2 : 1);
+        const hHp = getHyacineEffHp();
+        const totalTargets = actors.length + activeMemos;
+        const autoHeal = (hHp * 0.02 + 20) * totalTargets * (hyacineAfterRainTurns > 0 ? 2 : 1);
         addHyacineHeal(autoHeal);
       }
     }
     if (actor.char.id === "hyacine") {
       if (spec.category === "skill") {
         summonHyacineIcaIfNeeded();
-        // 全体(HP8%+160)×人数 + イカルン(HP10%+200)
-        addHyacineHeal((actor.stats.hp * 0.08 + 160) * actors.length + (actor.stats.hp * 0.1 + 200));
+        const hHp = getHyacineEffHp();
+        const nonIcaTargets = actors.length + getOtherMemospriteCount();
+        // 全体(HP8%+160)×(キャラ+他記憶精霊) + イカルン(HP10%+200)
+        addHyacineHeal((hHp * 0.08 + 160) * nonIcaTargets + (hHp * 0.1 + 200));
         if (hyacineAfterRainTurns > 0) castHyacineIcaSkill();
       } else if (spec.category === "basic") {
         if (hyacineAfterRainTurns > 0) castHyacineIcaSkill();
@@ -10610,7 +10632,9 @@ export function runSimulation(input: RunSimInput): SimResult {
         summonHyacineIcaIfNeeded();
         hyacineAfterRainTurns = 3;
         syncHyacineAfterRain();
-        addHyacineHeal((actor.stats.hp * 0.1 + 200) * actors.length + (actor.stats.hp * 0.12 + 240));
+        const hHp = getHyacineEffHp();
+        const nonIcaTargets = actors.length + getOtherMemospriteCount();
+        addHyacineHeal((hHp * 0.1 + 200) * nonIcaTargets + (hHp * 0.12 + 240));
         castHyacineIcaSkill();
       }
     }
@@ -12727,9 +12751,11 @@ export function runSimulation(input: RunSimInput): SimResult {
   if (yaoguangActor) {
     addLaughPool(3);
   }
-  // ヒアンシー 秘技「お日様ぽかぽか」：開幕全体治癒（全キャラ初期化後に実行しキャストリス新蕾にも連動）
+  // ヒアンシー 秘技「お日様ぽかぽか」：開幕全体治癒（全キャラ＋場にいる記憶精霊）
   if (hyacineActor) {
-    addHyacineHeal((hyacineActor.stats.hp * 0.3 + 600) * actors.length);
+    const hHp = getHyacineEffHp();
+    const totalTargets = actors.length + getOtherMemospriteCount();
+    addHyacineHeal((hHp * 0.3 + 600) * totalTargets);
   }
   // 雲璃 秘技「後の先」：開幕即座に「看破・滅」（与ダメ+80%）
   if (yunliActor) {

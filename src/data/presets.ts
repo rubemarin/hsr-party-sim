@@ -89,7 +89,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "アグライア記憶（ヒアンシー・ロビン夏空・キュレネ）",
     category: "uraniwa2r",
     sheetRefDpa: 63931,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=0f285853a2689b5a6718bf534c065d67a12e2de5",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=197905f355e71d37e36169d42bae9bacc2710135",
     slots: [
       slot("aglaea", "time_woven_into_gold", "hero_song", "banana"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
