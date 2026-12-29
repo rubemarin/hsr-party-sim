@@ -12671,6 +12671,22 @@ export function runSimulation(input: RunSimInput): SimResult {
       ]);
     }
   }
+  // 立ち上がり高らかな歌を（ロビン・夏空の歌餅）：戦闘開始時、装備者行動順30%前進＆味方全体速度+20%(S5:40%) 2T限定
+  for (const a of actors) {
+    if (a.lc.id !== "lc_23063") continue;
+    const s = Math.max(1, Math.min(5, a.slot.superimpose));
+    const spdVal = 20 + ((40 - 20) * (s - 1)) / 4;
+    a.nextAv = Math.max(0, a.nextAv - (10000 / a.stats.spd) * 0.3);
+    applyDynamicBuffs(a.slotIndex, [
+      {
+        id: "lc_23063_team_spd",
+        label: `立ち上がり高らかな歌を(味方速度+${spdVal}%)`,
+        target: "team",
+        durationTurns: 2,
+        mods: { spdPct: spdVal },
+      },
+    ]);
+  }
   for (const a of actors) {
     applyDynamicBuffs(a.slotIndex, a.char.onStartBuffs);
     if (a.char.technique) {

@@ -139,12 +139,9 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
     "selfMods": {
       "hpPct": 30
     },
-    "teamBuffs": {
-      "spdPct": 20
-    },
     "superimposeScale": 2.0,
     "spOnUlt": 1,
-    "notes": "装備キャラの最大HP+30%(S5:60%)。必殺技後味方SP+1。戦闘開始時行動順30%前進＆2T味方全体速度+20%(S5:40%)。"
+    "notes": "装備キャラの最大HP+30%(S5:60%)。必殺技後味方SP+1。戦闘開始時行動順30%前進＆2T味方全体速度+20%(S5:40%)（開幕2T限定・simulator.ts動的実装）。"
   },
   {
     "id": "lc_23043",
