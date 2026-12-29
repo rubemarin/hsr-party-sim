@@ -1659,10 +1659,16 @@ export function runSimulation(input: RunSimInput): SimResult {
   const castDemiurgePoem = () => {
     if (!cyreneActor) return;
     // まだ詩を贈っていない黄金裔（優先：メインアタッカー）を探し、全員に贈り終えたら花と矢の舞曲を発動
+    // アグライア・モーディス・アナイクスは詩の再付与で毎回EP+70/即強化スキル/即行動を得られるため最優先でキャリーへ付与
+    const REPEAT_POEM_CARRIES = new Set(["aglaea", "mydei", "anaxa"]);
+    const slot0 = actors.find((a) => a.slotIndex === 0 && a.slotIndex !== cyreneActor.slotIndex);
     const ungifted = actors.find(
       (a) => a.slotIndex !== cyreneActor.slotIndex && !cyreneGiftedSlots.has(a.slotIndex),
     );
-    const target = ungifted ?? actors.find((a) => a.slotIndex === 0 && a.slotIndex !== cyreneActor.slotIndex);
+    const target =
+      slot0 && REPEAT_POEM_CARRIES.has(slot0.char.id)
+        ? slot0
+        : (ungifted ?? slot0);
     if (!target) {
       castDemiurgeFlowerArrow(false);
       return;
@@ -1688,7 +1694,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     // 黄金裔専用詩
     const cid = target.char.id;
     if (cid === "aglaea") {
-      gainEp(target, 70, true);
+      gainEp(target, 70, false); // Asagi実測: ERR適用 (70 * 1.1944 = +83.61 EP)
       if (aglaeaActor) {
         const maxSpdStacks = aglaeaActor.slot.eidolon >= 4 ? 7 : 6;
         aglaeaSpdStacks = maxSpdStacks;
@@ -3075,8 +3081,11 @@ export function runSimulation(input: RunSimInput): SimResult {
       (aglaeaActor.lc.id === "time_woven_into_gold"
         ? 12 + (8 * (Math.max(1, Math.min(5, aglaeaActor.slot.superimpose)) - 1)) / 4
         : 0);
-    const agSpd = aglaeaActor.stats.spd + (aglaeaSupreme ? baseSpd * (aglaeaSpdStacks * 0.15) : 0);
-    const gmSpd = aglaeaActor.stats.spd * 0.35 + aglaeaSpdStacks * 55;
+    const agSpd =
+      aglaeaActor.stats.spd +
+      getDynamicSpdBonus(aglaeaActor) +
+      (aglaeaSupreme ? baseSpd * (aglaeaSpdStacks * 0.15) : 0);
+    const gmSpd = (aglaeaActor.stats.spd + getDynamicSpdBonus(aglaeaActor)) * 0.35 + aglaeaSpdStacks * 55;
     return { agSpd, gmSpd };
   };
 
@@ -11696,8 +11705,14 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (robinSummerActor) {
       if (actor.char.id === "robin_summer" && spec.category === "skill") {
         addRobinSummerMood(6);
+        gainEp(actor, 20, false); // 精霊「夏空フライト」召喚・連携天賦によるEP+20回復(ERR適用)
       } else if (actor.char.id === "robin_summer" && spec.category === "ultimate") {
         robinSummerSpecialGuestTurns = 2;
+        const carryTarget = actors.find((a) => a.slotIndex === 0 && a.slotIndex !== actor.slotIndex) ?? actors.find((a) => a.slotIndex !== actor.slotIndex);
+        if (carryTarget && !carryTarget.char.specialUltStacks && carryTarget.maxEp > 0) {
+          // 必殺技：指定味方の最大EPの20%(最低40)を回復（アグライア350→+70 EP）
+          gainEp(carryTarget, Math.max(40, carryTarget.maxEp * 0.2), true);
+        }
       } else if (spec.multiplier > 0 && actor.slotIndex !== robinSummerActor.slotIndex) {
         let gain = 1;
         if (actor.slotIndex === 0 && robinSummerSpecialGuestTurns > 0) gain += 2;
@@ -12129,6 +12144,20 @@ export function runSimulation(input: RunSimInput): SimResult {
         sp = Math.min(maxSp, sp + ready.lc.spOnUlt);
         spGenerated += ready.lc.spOnUlt;
         ready.spGenCount += ready.lc.spOnUlt;
+      }
+      // 立ち上がり高らかな歌を（lc_23063）：必殺技発動時にも味方全体速度+20%(S5:40%) 2Tを更新
+      if (ready.lc.id === "lc_23063") {
+        const s = Math.max(1, Math.min(5, ready.slot.superimpose));
+        const spdVal = 20 + ((40 - 20) * (s - 1)) / 4;
+        applyDynamicBuffs(ready.slotIndex, [
+          {
+            id: "lc_23063_team_spd",
+            label: `立ち上がり高らかな歌を(味方速度+${spdVal}%)`,
+            target: "team",
+            durationTurns: 2,
+            mods: { spdPct: spdVal },
+          },
+        ]);
       }
       if (ready.lc.actionAdvancePartyOnUlt) {
         for (const a of actors) {

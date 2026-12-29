@@ -653,7 +653,6 @@ export const ROSTER_A: CharacterDef[] = [
       epGain: 5,
       spDelta: 0,
       actionAdvanceTarget: 100,
-      energyToTarget: 28,
     },
     fua: {
       trigger: "periodicAv",
