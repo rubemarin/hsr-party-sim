@@ -60,7 +60,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "マダム・ヘルタ（アナイクス・トリビー・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 29454,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=327897fdd67d9134fadfeff4fce09e817bad0830",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=0563d7eb58559b99d421c9abb4a9fa45f9bfc9b3",
     slots: [
       slot("the_herta", "into_the_unreachable_veil", "scholar", "banana", {
         mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },

@@ -1866,8 +1866,9 @@ export function runSimulation(input: RunSimInput): SimResult {
   if (dhtActor) {
     // A4「百花」：開幕丹恒・騰荒の行動順40%前進
     dhtActor.nextAv = Math.max(0, dhtActor.nextAv * 0.6);
-    // 秘技「地割れ」：開幕SP0で同袍付与＆龍霊召喚
+    // 秘技「地割れ」：開幕SP0で戦闘スキル自動発動（EP+30×ERR＆同袍付与＆龍霊召喚）
     applyDhtBond();
+    dhtActor.ep = Math.min(dhtActor.maxEp, dhtActor.ep + 30 * (dhtActor.stats.err / 100));
   }
 
   // === #23 長夜月 動的状態（精霊「長夜」速度160・憶質・憶質16即自爆「露のように儚い夢」・至暗の謎・A2/A4/A6・長き夜に輝く星へ） ===
@@ -13132,7 +13133,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             enemyBroken,
             activeBuffs,
           });
-          addDamage(dhtBondActor, "additional", bRes.mainDmg, "龍霊・同袍付加", false, bRes.buffCount);
+          addDamage(dhtActor, "additional", bRes.mainDmg, "龍霊・同袍付加", false, bRes.buffCount);
         }
       }
       dhtDragonAv = currentAv + 10000 / 165;
@@ -13616,6 +13617,8 @@ export function runSimulation(input: RunSimInput): SimResult {
           }
         } else if (nextActor.char.id === "aglaea") {
           chosen = !aglaeaGarmentActive && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
+        } else if (nextActor.char.id === "tribbie") {
+          chosen = tribbieNuminosityTurns <= 0 && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
         } else if (nextActor.char.id === "ruan_mei") {
           chosen = rmSkillTurns <= 0 && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
         } else if (nextActor.char.id === "hanya") {
