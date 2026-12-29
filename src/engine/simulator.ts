@@ -1744,6 +1744,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     } else if (cid === "anaxa") {
       sp = Math.min(maxSp, sp + 1);
       target.nextAv = currentAv;
+      anaxaCyreneBounceCharges += 2; // 次の1ターン（スキル＋本質暴露の2発）のバウンド回数+3(5hit→8hit＝1.6倍)
       applyDynamicBuffs(target.slotIndex, [
         { id: "cyrene_poem_anaxa", label: "理性に捧ぐ詩(ATK+60%/スキル+40%)", target: "self", durationTurns: 2, mods: { atkPct: 60, categoryDmgBonus: { skill: 40 } } },
       ]);
@@ -2646,6 +2647,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   let anaxaHasImplanted = Boolean(anaxaActor); // 秘技で開幕1つ付与
   let anaxaE1FirstSkillUsed = false;
   let inAnaxaExtraSkill = false;
+  let anaxaCyreneBounceCharges = 0; // キュレネ「理性に捧ぐ詩」によるバウンド+3回（5hit→8hit）残り回数
 
   const syncAnaxaWeaknessBuffs = () => {
     if (!anaxaActor) return;
@@ -7281,9 +7283,15 @@ export function runSimulation(input: RunSimInput): SimResult {
         blastRatio: 0.6,
       };
     }
-    // アナイクス スキル：敵1体毎にその回のスキル与ダメ+20%
+    // アナイクス スキル：敵1体毎にその回のスキル与ダメ+20%（キュレネ「理性に捧ぐ詩」発動中はバウンド5hit→8hit＝1.6倍）
     if (actor.char.id === "anaxa" && spec.category === "skill") {
-      spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + settings.enemyCount * 20 };
+      const bounceMult = anaxaCyreneBounceCharges > 0 ? 1.6 : 1.0;
+      if (anaxaCyreneBounceCharges > 0) anaxaCyreneBounceCharges -= 1;
+      spec = {
+        ...spec,
+        multiplier: spec.multiplier * bounceMult,
+        extraDmgPct: (spec.extraDmgPct ?? 0) + settings.enemyCount * 20,
+      };
     }
     // セイバー：強化通常(敵数別倍率)、スキル(炉心消費満タン時+14%/E2:+21%×層数)、必殺(全体280%+バウンド10×110%＆E6風耐性貫通+20%)
     let saberSkillWillConsumeCore = false;
