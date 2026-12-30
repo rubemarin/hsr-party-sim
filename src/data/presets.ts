@@ -218,11 +218,18 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "ヴェルト（サンデー・花火・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 39112,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=42c8895a2ab9d43a602afeca8b4f18d70b3ff12b",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=683bd36b0a990022b01274568b915bf82965fcb1",
     slots: [
-      slot("welt", "in_the_name_of_the_world", "pioneer", "banana"),
-      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
-      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka"),
+      slot("welt", "in_the_name_of_the_world", "pioneer", "banana", {
+        targetSpdOverride: 102,
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+      }),
+      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka", {
+        targetSpdOverride: 161.3,
+      }),
+      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka", {
+        targetSpdOverride: 162,
+      }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
     ],
   },

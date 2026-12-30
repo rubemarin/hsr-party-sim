@@ -8481,10 +8481,10 @@ export function runSimulation(input: RunSimInput): SimResult {
         applyDynamicBuffs(actor.slotIndex, [
           {
             id: "sparkle_skill_cd",
-            label: `夢を泳ぐ魚(CD+${cdBonus.toFixed(1)}%)`,
+            label: `夢を泳ぐ魚(CD+${cdBonus.toFixed(1)}%/全耐性貫通+10%)`,
             target: spreadTeam ? "team" : "carry",
             durationTurns: 2,
-            mods: { cd: cdBonus },
+            mods: { cd: cdBonus, resPen: 10 }, // Ver.4.0強化版A6「夜想曲」：スキルCDバフ保有味方に全属性耐性貫通+10%
           },
         ]);
       } else if (spec.category === "ultimate") {
@@ -9341,14 +9341,16 @@ export function runSimulation(input: RunSimInput): SimResult {
           gainEp(actor, 5, false); // A6「裁決」必殺時さらにEP+5
         }
         // 天賦「時空の歪み」：減速敵に命中時ATK100%付加ダメージ＆E2 EP+3
+        // 強化後スキル「虚空断界」は5hitバウンドのため各hitで天賦が発動（5×100%=500%）
         if (wasSlowed || spec.category === "skill" || spec.category === "ultimate") {
+          const talentHits = spec.category === "skill" ? 5 : 1;
           const tRes = calcSkillDamage({
             actor,
             spec: {
               label: "時空の歪み(付加)",
               category: "additional",
               scaleStat: "atk",
-              multiplier: 1.0,
+              multiplier: 1.0 * talentHits,
               aoe: spec.category === "ultimate",
               toughness: 0,
               epGain: 0,
@@ -9360,7 +9362,10 @@ export function runSimulation(input: RunSimInput): SimResult {
           });
           addDamage(actor, "additional", tRes.mainDmg, "時空の歪み(付加)", false, tRes.buffCount);
           if (tRes.trueDmg > 0) addDamage(actor, "trueDmg", tRes.trueDmg, "時空の歪み(確定)", false, tRes.buffCount);
-          if (actor.slot.eidolon >= 2) gainEp(actor, 3, false);
+          if (actor.slot.eidolon >= 2) {
+            const e2Triggers = spec.category === "ultimate" ? settings.enemyCount : talentHits;
+            gainEp(actor, 3 * e2Triggers, false);
+          }
         }
         // A4「審判」：通常時80%、スキル時86.4%(72%×120%)付加ダメージ
         if (spec.category === "basic" || spec.category === "skill") {
