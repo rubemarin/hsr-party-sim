@@ -12193,7 +12193,8 @@ export function runSimulation(input: RunSimInput): SimResult {
             ? 12 + (8 * (Math.max(1, Math.min(5, ready.slot.superimpose)) - 1)) / 4
             : (ready.lc.selfMods?.spdFlat ?? 0));
         const khaslanaSpd = pBaseSpd * khaslanaRatio;
-        phainonKhaslanaAv = currentAv + 10000 / Math.max(30, khaslanaSpd);
+        // カウントダウン(基礎速度60%=約157AV)内に8回の追加ターンが等間隔配置される（1ターン約19.6AV）
+        phainonKhaslanaAv = currentAv + (10000 / Math.max(30, khaslanaSpd)) / 8;
         syncPhainonBuffs();
       } else if (ready.char.id === "cyrene") {
         const need = cyreneTransformed ? 12 : 24;
@@ -13260,54 +13261,84 @@ export function runSimulation(input: RunSimInput): SimResult {
       continue;
     }
 
-    // ファイノン「カスライナ」追加ターン行動（壊傷4層以上で隕石1170%・未満で血荊、最終ターンにラストアタック960%＆変身解除）
+    // ファイノン「カスライナ」追加ターン行動（壊傷4層以上で隕石1170%・未満で血荊、最終ターンにラストアタック960%＆変身解除※キュレネ詩保有時は永続継続）
     if (phainonActor && phainonTransformed && Math.abs(currentAv - phainonKhaslanaAv) < 0.01) {
+      const hasCyrenePhainonPoem = Boolean(cyreneActor && cyreneGiftedSlots.has(phainonActor.slotIndex));
       if (phainonScourge >= 4) {
         phainonScourge -= 4;
         const meteorMult = 11.7 / Math.max(1, settings.enemyCount);
-        const mRes = calcSkillDamage({
-          actor: phainonActor,
-          spec: { label: "支柱・死星の天裁(隕石)", category: "enhancedSkill", scaleStat: "atk", multiplier: meteorMult, aoe: true, toughness: 30, epGain: 0, spDelta: 0 },
-          settings,
-          enemyBroken,
-          activeBuffs,
-        });
-        addDamage(phainonActor, "enhancedSkill", mRes.mainDmg, "支柱・死星の天裁(隕石)", true, mRes.buffCount);
-        if (mRes.trueDmg > 0) addDamage(phainonActor, "trueDmg", mRes.trueDmg, "隕石(確定)", false, mRes.buffCount);
-        if (phainonActor.slot.eidolon >= 6) {
-          addDamage(phainonActor, "trueDmg", mRes.mainDmg * 0.36, "E6隕石(確定36%)", false, mRes.buffCount);
-        }
-        applyToughness(phainonActor, 30);
+        executeSkill(
+          phainonActor,
+          {
+            label: "支柱・死星の天裁(隕石)",
+            category: "enhancedSkill",
+            scaleStat: "atk",
+            multiplier: meteorMult,
+            aoe: true,
+            toughness: 30,
+            epGain: 0,
+            spDelta: 0,
+          },
+          false,
+        );
         if (phainonActor.slot.eidolon >= 2) {
           phainonExtraTurnsLeft += 1; // E2: 壊傷4層消費で追加ターン+1
         }
       } else {
         phainonScourge += 2;
-        const bRes = calcSkillDamage({
+        executeSkill(
+          phainonActor,
+          {
+            label: "創生・血荊の葬送",
+            category: "enhancedBasic",
+            scaleStat: "atk",
+            multiplier: 2.5,
+            blastRatio: 0.3,
+            toughness: 20,
+            epGain: 0,
+            spDelta: 0,
+          },
+          false,
+        );
+      }
+      // キュレネ「世負いに捧ぐ詩」：カスライナ攻撃時に炎属性付加ダメ（5×10%=ATK50%均等分担）
+      if (hasCyrenePhainonPoem) {
+        const pPoemRes = calcSkillDamage({
           actor: phainonActor,
-          spec: { label: "創生・血荊の葬送", category: "enhancedBasic", scaleStat: "atk", multiplier: 2.5, blastRatio: 0.3, toughness: 20, epGain: 0, spDelta: 0 },
+          spec: {
+            label: "世負いの詩(炎付加)",
+            category: "additional",
+            scaleStat: "atk",
+            multiplier: 0.5 / Math.max(1, settings.enemyCount),
+            aoe: true,
+            toughness: 0,
+            epGain: 0,
+            spDelta: 0,
+          },
           settings,
           enemyBroken,
           activeBuffs,
         });
-        addDamage(phainonActor, "enhancedBasic", bRes.mainDmg, "創生・血荊の葬送", true, bRes.buffCount);
-        if (bRes.trueDmg > 0) addDamage(phainonActor, "trueDmg", bRes.trueDmg, "血荊(確定)", false, bRes.buffCount);
-        applyToughness(phainonActor, 20);
+        addDamage(phainonActor, "additional", pPoemRes.mainDmg, "世負いの詩(炎付加)", false, pPoemRes.buffCount);
       }
       phainonExtraTurnsLeft -= 1;
-      if (phainonExtraTurnsLeft <= 0) {
+      if (phainonExtraTurnsLeft <= 0 && !hasCyrenePhainonPoem) {
         // ラストアタック（均等分担ATK960%）＆変身解除
         const lastMult = 9.6 / Math.max(1, settings.enemyCount);
-        const lRes = calcSkillDamage({
-          actor: phainonActor,
-          spec: { label: "ラストアタック(960%)", category: "ultimate", scaleStat: "atk", multiplier: lastMult, aoe: true, toughness: 30, epGain: 0, spDelta: 0 },
-          settings,
-          enemyBroken,
-          activeBuffs,
-        });
-        addDamage(phainonActor, "ultimate", lRes.mainDmg, "ラストアタック(960%)", true, lRes.buffCount);
-        if (lRes.trueDmg > 0) addDamage(phainonActor, "trueDmg", lRes.trueDmg, "ラストアタック(確定)", false, lRes.buffCount);
-        applyToughness(phainonActor, 30);
+        executeSkill(
+          phainonActor,
+          {
+            label: "ラストアタック(960%)",
+            category: "ultimate",
+            scaleStat: "atk",
+            multiplier: lastMult,
+            aoe: true,
+            toughness: 30,
+            epGain: 0,
+            spDelta: 0,
+          },
+          false,
+        );
 
         const elapsed = currentAv - phainonTransformStartAv;
         phainonTransformed = false;
@@ -13329,6 +13360,11 @@ export function runSimulation(input: RunSimInput): SimResult {
         phainonOverflowCore = 0;
         addPhainonCore(3 + refundCore);
       } else {
+        if (phainonExtraTurnsLeft <= 0 && hasCyrenePhainonPoem) {
+          // キュレネ「世負いに捧ぐ詩」：変身解除せず永続継続（追加ターン+8＆壊傷+4）
+          phainonExtraTurnsLeft = 8;
+          phainonScourge += 4;
+        }
         const khaslanaRatio = phainonActor.slot.eidolon >= 1 ? 0.66 : 0.6;
         const pBaseSpd =
           phainonActor.char.base.spd +
@@ -13336,7 +13372,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             ? 12 + (8 * (Math.max(1, Math.min(5, phainonActor.slot.superimpose)) - 1)) / 4
             : (phainonActor.lc.selfMods?.spdFlat ?? 0));
         const khaslanaSpd = pBaseSpd * khaslanaRatio;
-        phainonKhaslanaAv = currentAv + 10000 / Math.max(30, khaslanaSpd);
+        phainonKhaslanaAv = currentAv + (10000 / Math.max(30, khaslanaSpd)) / 8;
       }
       castReadyUlts();
       continue;
