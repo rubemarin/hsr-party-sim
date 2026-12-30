@@ -350,7 +350,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "景元（サンデー・ロビン夏空・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 51185,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=7a45887d0d26900041473df3c3cb4790ff6eaa17",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=ecf3bca0b44c35c1a9e5c28dafd63f62872effc5",
     slots: [
       slot("jing_yuan", "before_dawn", "grand_duke", "banana"),
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
