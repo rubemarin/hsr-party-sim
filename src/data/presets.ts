@@ -253,7 +253,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "セイバー＆ギルガメッシュ（ロビン夏空・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 90560,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=86234559e7168ce55a52f248ab4714e3206dd77c",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=eb5ac04caf84b7171bac8b25ea6c861a3656be5f",
     slots: [
       slot("saber", "uncrowned_coronation", "scholar", "space_lab"),
       slot("gilgamesh", "as_i_am", "scholar", "space_lab"),

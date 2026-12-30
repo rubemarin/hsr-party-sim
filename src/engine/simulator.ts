@@ -6917,6 +6917,31 @@ export function runSimulation(input: RunSimInput): SimResult {
         spec = { ...spec, extraCr: (spec.extraCr ?? 0) + 12 };
       }
     }
+    // セイバー＆報われぬ戴冠：発動時バフ（必殺前ATK+40/80%・天賦与ダメ+60%・スキル前A6 CD+50%）をダメージ計算前に反映
+    if (actor.lc.id === "uncrowned_coronation" && spec.category === "ultimate") {
+      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+      const atkHalf = 40 + ((80 - 40) * (s - 1)) / 4;
+      const isHighEp = actor.maxEp >= 300;
+      applyDynamicBuffs(actor.slotIndex, [
+        {
+          id: `lc_coronation_atk_${actor.slotIndex}`,
+          label: `騎士王(ATK+${isHighEp ? atkHalf * 2 : atkHalf}%)`,
+          target: "self",
+          durationTurns: 2,
+          mods: { atkPct: isHighEp ? atkHalf * 2 : atkHalf },
+        },
+      ]);
+    }
+    if (actor.char.id === "saber" && spec.category === "skill") {
+      applyDynamicBuffs(actor.slotIndex, [
+        { id: "saber_a6_cd", label: "星の冠(CD+50%)", target: "self", durationTurns: 2, mods: { cd: 50 } },
+      ]);
+    }
+    if (saberUnit && spec.category === "ultimate") {
+      applyDynamicBuffs(saberUnit.slotIndex, [
+        { id: "saber_talent_dmg", label: "竜の炉心(与ダメ+60%)", target: "self", durationTurns: 2, mods: { dmgBonus: 60 } },
+      ]);
+    }
     // 姫子：秘技炎被ダメ+10%、A4燃焼スキル+20%、E2後半与ダメ+15%、E6必殺+2hit×40%
     if (himekoActor && spec.multiplier > 0) {
       if (actor.char.element === "fire" && activeBuffs.some((b) => b.id === "himeko_tech_fire_vuln")) {
@@ -7408,12 +7433,20 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       } else if (spec.category === "ultimate") {
         const baseUltMult = 2.8 + 11.0 / Math.max(1, settings.enemyCount);
+        const multScale = actor.char.ultimate.multiplier > 0 ? spec.multiplier / actor.char.ultimate.multiplier : 1;
         spec = {
           ...spec,
-          multiplier: baseUltMult,
+          multiplier: baseUltMult * multScale,
           extraDefIgnore: spec.extraDefIgnore,
         };
       }
+    }
+    // ギルガメッシュ 必殺「天地乖離す開闢の星」：全体400% + バウンド10×100%(1000%) → バウンド分を敵数で案分
+    if (actor.char.id === "gilgamesh" && spec.category === "ultimate") {
+      spec = {
+        ...spec,
+        multiplier: 4.0 + 10.0 / Math.max(1, settings.enemyCount),
+      };
     }
     // アーチャー「回路接続」：発動済み層数×100%スキル与ダメ＆E6スキル防御無視20%
     if (actor.char.id === "archer" && spec.category === "skill") {
@@ -7782,6 +7815,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     // ギルガメッシュ E1：王が認める(防御無視30%味方化・自身ATK+60%・スキルEP+40) & スキルで興クリア
     if (actor.char.id === "gilgamesh" && spec.category === "skill") {
       gilInterest = 0;
+      syncGilInterestSpd();
       if (actor.slot.eidolon >= 1) {
         gainEp(actor, 40, true);
         applyDynamicBuffs(actor.slotIndex, [
@@ -10865,21 +10899,9 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       }
     }
-    // === セイバー ＆ 報われぬ戴冠 ===
+    // === セイバー ＆ 報われぬ戴冠（発動後EP回復・炉心・超過EP返還） ===
     if (actor.lc.id === "uncrowned_coronation" && spec.category === "ultimate") {
-      const s = Math.max(1, Math.min(5, actor.slot.superimpose));
-      const atkHalf = 40 + ((80 - 40) * (s - 1)) / 4;
-      const isHighEp = actor.maxEp >= 300;
-      applyDynamicBuffs(actor.slotIndex, [
-        {
-          id: `lc_coronation_atk_${actor.slotIndex}`,
-          label: `騎士王(ATK+${isHighEp ? atkHalf * 2 : atkHalf}%)`,
-          target: "self",
-          durationTurns: 2,
-          mods: { atkPct: isHighEp ? atkHalf * 2 : atkHalf },
-        },
-      ]);
-      if (isHighEp) {
+      if (actor.maxEp >= 300) {
         gainEp(actor, actor.maxEp * 0.1, true);
       }
     }
@@ -10892,10 +10914,6 @@ export function runSimulation(input: RunSimInput): SimResult {
       } else if (spec.category === "basic") {
         if (actor.slot.eidolon >= 1) addSaberCore(1);
       } else if (spec.category === "skill") {
-        // A6「星の冠」：スキル発動時CD+50%(2T)
-        applyDynamicBuffs(actor.slotIndex, [
-          { id: "saber_a6_cd", label: "星の冠(CD+50%)", target: "self", durationTurns: 2, mods: { cd: 50 } },
-        ]);
         if (saberSkillWillConsumeCore) {
           const used = saberCoreStacks;
           saberCoreStacks = 0;
@@ -10923,11 +10941,8 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       }
     }
-    // セイバー天賦：任意の味方が必殺発動時、与ダメ+60%(2T)＆炉心+3層
+    // セイバー天賦：任意の味方が必殺発動時、炉心+3層（与ダメ+60%は発動前付与済み）
     if (saberUnit && spec.category === "ultimate") {
-      applyDynamicBuffs(saberUnit.slotIndex, [
-        { id: "saber_talent_dmg", label: "竜の炉心(与ダメ+60%)", target: "self", durationTurns: 2, mods: { dmgBonus: 60 } },
-      ]);
       addSaberCore(3);
     }
     // === アーチャー ＆ 理想を焼く奈落で ===
@@ -12777,9 +12792,30 @@ export function runSimulation(input: RunSimInput): SimResult {
   let gilSaberJointCount = 0; // 攻撃を許す 累計攻撃回数（8で発動）
   let saberNextUltDouble = false;
 
+  const syncGilInterestSpd = () => {
+    if (!gilActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_gil_interest_spd") activeBuffs.splice(i, 1);
+    }
+    if (gilInterest > 0) {
+      activeBuffs.push({
+        id: "_gil_interest_spd",
+        label: `興${gilInterest}層(速度+${gilInterest * 10}%)`,
+        sourceSlot: gilActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { spdPct: gilInterest * 10 },
+      });
+    }
+    rescaleActorAvsForSpeedChange();
+  };
+
   const addGilInterest = (n: number) => {
     if (!gilActor || n <= 0) return;
     gilInterest += n;
+    syncGilInterestSpd();
     const prevA4 = gilA4Stacks;
     gilA4Stacks = Math.min(6, gilA4Stacks + n);
     if (gilA4Stacks > prevA4) {
@@ -12800,8 +12836,9 @@ export function runSimulation(input: RunSimInput): SimResult {
   };
 
   if (gilActor) {
-    // 秘技で興+3（E2でさらに+5）
+    // 秘技で興+3（E2でさらに+5）、セイバー同時編成時は秘技攻撃も連携カウント+1
     addGilInterest(3 + (gilActor.slot.eidolon >= 2 ? 5 : 0));
+    if (saberActor) gilSaberJointCount += 1;
     // A6「王の争覇」：各味方の最大EP140超過分に応じてATK&CD+20%〜120%を個別付与
     for (const a of actors) {
       const epOver = Math.max(0, Math.min(100, a.char.base.maxEp - 140));
