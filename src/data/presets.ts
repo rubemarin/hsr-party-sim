@@ -65,12 +65,12 @@ export const PRESET_TEAMS: SavedTeam[] = [
       slot("the_herta", "into_the_unreachable_veil", "scholar", "banana", {
         mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
         aiPolicy: "alwaysSkill",
-        manualSubRolls: { cr: 13, cd: 11, spd: 0 },
+        manualSubRolls: { spd: 1, cr: 12, cd: 11 },
       }),
       slot("anaxa", "life_should_be_cast_to_flames", "master_artisan", "thousand_stars", {
-        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
+        mains: { body: "cr", feet: "atkPct", orb: "atkPct", rope: "atkPct" },
         aiPolicy: "alwaysSkill",
-        manualSubRolls: { cr: 7, spd: 17 },
+        manualSubRolls: { spd: 10, cr: 14 },
       }),
       slot("tribbie", "if_time_were_a_flower", "poet", "bone_collection", {
         mains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "err" },
@@ -91,10 +91,22 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 63931,
     asagiUrl: "https://honkai.asagi-game.com/report?key=197905f355e71d37e36169d42bae9bacc2710135",
     slots: [
-      slot("aglaea", "time_woven_into_gold", "hero_song", "banana"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
-      slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("cyrene", "love_is_now_eternal", "savior", "thousand_stars"),
+      slot("aglaea", "time_woven_into_gold", "hero_song", "banana", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "err" },
+        manualSubRolls: { cr: 15, cd: 9 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 20, cd: 4 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 8, hpPct: 16 },
+      }),
+      slot("cyrene", "love_is_now_eternal", "savior", "thousand_stars", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        manualSubRolls: { spd: 20, cd: 4 },
+      }),
     ],
   },
   {
@@ -104,10 +116,22 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 78067,
     asagiUrl: "https://honkai.asagi-game.com/report?key=f5129a4519309fdd98952395e9f29ae66a508551",
     slots: [
-      slot("mydei", "flame_of_blood_blaze_my_path", "scholar", "bone_collection"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
-      slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("cyrene", "love_is_now_eternal", "savior", "thousand_stars"),
+      slot("mydei", "flame_of_blood_blaze_my_path", "scholar", "bone_collection", {
+        mains: { body: "hpPct", feet: "hpPct", orb: "elemDmg", rope: "hpPct" },
+        manualSubRolls: { cr: 11, cd: 9, hpPct: 4 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 18, cd: 6 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "hpPct", orb: "hpPct", rope: "err" },
+        manualSubRolls: { hpPct: 4, cd: 20 },
+      }),
+      slot("cyrene", "love_is_now_eternal", "savior", "thousand_stars", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        manualSubRolls: { spd: 18, cd: 6 },
+      }),
     ],
   },
   {
@@ -117,10 +141,22 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 58946,
     asagiUrl: "https://honkai.asagi-game.com/report?key=9d52a918251160e88e73a422380cf8275cae7a7f",
     slots: [
-      slot("anaxa", "life_should_be_cast_to_flames", "genius", "banana"),
-      slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("cyrene", "love_is_now_eternal", "spd_2_2", "thousand_stars"),
-      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
+      slot("anaxa", "life_should_be_cast_to_flames", "genius", "banana", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { spd: 4, cr: 15, cd: 5 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "hpPct", orb: "hpPct", rope: "err" },
+        manualSubRolls: { hpPct: 12, cd: 12 },
+      }),
+      slot("cyrene", "love_is_now_eternal", "spd_2_2", "thousand_stars", {
+        mains: { body: "cr", feet: "spd", orb: "hpPct", rope: "hpPct" },
+        manualSubRolls: { spd: 16, cr: 2, cd: 6 },
+      }),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "err" },
+        manualSubRolls: { spd: 15, atkPct: 9 },
+      }),
     ],
   },
   {
@@ -142,10 +178,23 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 107557,
     asagiUrl: "https://honkai.asagi-game.com/report?key=013a2833d9122732972c6454180fbf7b5f4100d9",
     slots: [
-      slot("castorice", "make_farewells_more_beautiful", "poet", "bone_collection"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", { aiPolicy: "alwaysSkill" }),
-      slot("evernight", "to_evernights_stars", "savior", "bone_collection"),
-      slot("cyrene", "love_is_now_eternal", "savior", "amphoreus"),
+      slot("castorice", "make_farewells_more_beautiful", "poet", "bone_collection", {
+        mains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "hpPct" },
+        manualSubRolls: { cr: 13, cd: 9, hpPct: 2 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        aiPolicy: "alwaysSkill",
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 20, cd: 4 },
+      }),
+      slot("evernight", "to_evernights_stars", "savior", "bone_collection", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "hpPct" },
+        manualSubRolls: { cr: 4, cd: 20 },
+      }),
+      slot("cyrene", "love_is_now_eternal", "savior", "amphoreus", {
+        mains: { body: "cd", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        manualSubRolls: { spd: 20, cr: 4 },
+      }),
     ],
   },
   {
@@ -155,10 +204,23 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 128970,
     asagiUrl: "https://honkai.asagi-game.com/report?key=e93c63148b98793f3e81b56bef7816c47edc6b14",
     slots: [
-      slot("evernight", "to_evernights_stars", "savior", "bone_collection"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", { aiPolicy: "alwaysSkill" }),
-      slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("cyrene", "love_is_now_eternal", "savior", "bone_collection"),
+      slot("evernight", "to_evernights_stars", "savior", "bone_collection", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 6, cr: 9, cd: 9 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        aiPolicy: "alwaysSkill",
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 19, cd: 5 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { hpPct: 4, cd: 20 },
+      }),
+      slot("cyrene", "love_is_now_eternal", "savior", "bone_collection", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        manualSubRolls: { spd: 20, hpPct: 4 },
+      }),
     ],
   },
   {
@@ -168,10 +230,23 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 60867,
     asagiUrl: "https://honkai.asagi-game.com/report?key=5079e141c30ee9f6fcb9e8364bfdf354e262119c",
     slots: [
-      slot("hysilens", "why_does_the_ocean_sing", "prisoner", "drunken_sea"),
-      slot("kafka", "before_the_tutorial_mission_starts", "eagle", "lushaka", { superimpose: 5 }),
-      slot("black_swan", "reforged_remembrance", "prisoner", "drunken_sea"),
-      slot("huohuo", "night_of_fright", "valkyrie", "lushaka"),
+      slot("hysilens", "why_does_the_ocean_sing", "prisoner", "drunken_sea", {
+        mains: { body: "ehr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { atkPct: 16, ehr: 8 },
+      }),
+      slot("kafka", "before_the_tutorial_mission_starts", "eagle", "lushaka", {
+        superimpose: 5,
+        mains: { body: "ehr", feet: "spd", orb: "elemDmg", rope: "err" },
+        manualSubRolls: { spd: 16, atkPct: 8 },
+      }),
+      slot("black_swan", "reforged_remembrance", "prisoner", "drunken_sea", {
+        mains: { body: "ehr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { spd: 5, atkPct: 14, ehr: 5 },
+      }),
+      slot("huohuo", "night_of_fright", "valkyrie", "lushaka", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 14, hpPct: 10 },
+      }),
     ],
   },
   {
@@ -255,10 +330,22 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 90560,
     asagiUrl: "https://honkai.asagi-game.com/report?key=eb5ac04caf84b7171bac8b25ea6c861a3656be5f",
     slots: [
-      slot("saber", "uncrowned_coronation", "scholar", "space_lab"),
-      slot("gilgamesh", "as_i_am", "scholar", "space_lab"),
-      slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
+      slot("saber", "uncrowned_coronation", "scholar", "space_lab", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { spd: 11, cr: 6, cd: 7 },
+      }),
+      slot("gilgamesh", "as_i_am", "scholar", "space_lab", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { cr: 10, cd: 14 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "hpPct", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 13, hpPct: 11 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 18, cd: 6 },
+      }),
     ],
   },
   {
@@ -268,10 +355,22 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 85884,
     asagiUrl: "https://honkai.asagi-game.com/report?key=3de729bbd1cc7efa10722b9fb9cc0c85312d8952",
     slots: [
-      slot("archer", "hell_where_ideals_burn", "genius", "stream_heaven"),
-      slot("rin_tohsaka", "quietly_flickering_small_fire", "genius", "thousand_stars"),
-      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka"),
-      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
+      slot("archer", "hell_where_ideals_burn", "genius", "stream_heaven", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { cr: 8, cd: 16 },
+      }),
+      slot("rin_tohsaka", "quietly_flickering_small_fire", "genius", "thousand_stars", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { spd: 7, cr: 10, cd: 7 },
+      }),
+      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 16, cd: 8 },
+      }),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "err" },
+        manualSubRolls: { spd: 8, atkPct: 12 },
+      }),
     ],
   },
   {
@@ -302,13 +401,21 @@ export const PRESET_TEAMS: SavedTeam[] = [
     asagiUrl: "https://honkai.asagi-game.com/report?key=e1d15895cc8fd65817450b53f4875de867ebecca",
     slots: [
       slot("aventurine_summer", "to_the_summer_of_splashing_waves", "magical_girl", "punklorde", {
-        targetSpdOverride: 168.6,
-        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
+        mains: { body: "cr", feet: "spd", orb: "atkPct", rope: "err" },
+        manualSubRolls: { spd: 3, cr: 7, cd: 14 },
       }),
-      slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars"),
-      slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
+      slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { cr: 13, cd: 11 },
+      }),
+      slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        manualSubRolls: { spd: 13, cr: 8, hpPct: 3 },
+      }),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
         aiPolicy: "buffMaintain",
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 5, cd: 19 },
       }),
     ],
   },
@@ -339,10 +446,23 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 142420,
     asagiUrl: "https://honkai.asagi-game.com/report?key=3354b5ec9bc78c409ddfeda3914631b7519e7b3a",
     slots: [
-      slot("acheron", "along_the_passing_shore", "eagle", "izumo", { eidolon: 2 }),
-      slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
-      slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
+      slot("acheron", "along_the_passing_shore", "eagle", "izumo", {
+        eidolon: 2,
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        manualSubRolls: { spd: 1, cr: 9, cd: 14 },
+      }),
+      slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        manualSubRolls: { spd: 3, cr: 8, cd: 4, hpPct: 9 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "hpPct", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 20, hpPct: 4 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 11, cd: 13 },
+      }),
     ],
   },
   {
@@ -360,17 +480,17 @@ export const PRESET_TEAMS: SavedTeam[] = [
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka", {
         mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
         aiPolicy: "alwaysSkill",
-        manualSubRolls: { spd: 20, cd: 4 },
+        manualSubRolls: { spd: 9, cd: 15 },
       }),
       slot("robin_summer", "lc_23063", "savior", "amphoreus", {
-        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
+        mains: { body: "hpPct", feet: "hpPct", orb: "hpPct", rope: "err" },
         aiPolicy: "buffMaintain",
-        manualSubRolls: { spd: 8, hpPct: 16 },
+        manualSubRolls: { spd: 7, hpPct: 12, cd: 5 },
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
-        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
+        mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "err" },
         aiPolicy: "spPositive",
-        manualSubRolls: { atkPct: 16, spd: 8 },
+        manualSubRolls: { spd: 5, atkPct: 12 },
       }),
     ],
   },
