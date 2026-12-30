@@ -1119,7 +1119,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   let pearlA6Ready = false;
   let pearlElationFollowMult = 0;
   const pearlElationFollowReady = actors.map(() => false);
-  let pearlExtraTurnState: { slotIndex: number; rewardBonus: number; laughBonus: number } | null = null;
+  let pearlExtraTurnState: { slotIndex: number; rewardBonus: number; laughBonus: number; savedNextAv: number } | null = null;
 
   const addPearlReward = (n: number) => {
     if (!pearlActor || n <= 0) return;
@@ -7433,11 +7433,12 @@ export function runSimulation(input: RunSimInput): SimResult {
         extraDmgPct: (spec.extraDmgPct ?? 0) + settings.enemyCount * 20,
       };
     }
-    // 銀狼LV.999 強化通常：全体100% + バウンド240% + 単体ボックス3×90%(270%) → 単体分510%を敵数で案分
+    // 銀狼LV.999 強化通常：全体100% + バウンド240% + 単体ボックス3×90%(270%) → 単体分510%を敵数で案分、シークレットスコア1毎に本来のダメ+0.3%
     if (actor.char.id === "silverwolf_999" && spec.category === "enhancedBasic") {
+      const scoreMult = 1 + sw999SecretScore * 0.003;
       spec = {
         ...spec,
-        multiplier: 1.0 + 5.1 / Math.max(1, settings.enemyCount),
+        multiplier: (1.0 + 5.1 / Math.max(1, settings.enemyCount)) * scoreMult,
       };
     }
     // 星神★アッハ 必殺：全体200% + バウンド5×60%(300%) → バウンド分300%を敵数で案分
@@ -11562,16 +11563,29 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
         if (elationAllyCount >= 4) {
           // 愉悦4名以上：美学の底本に追加ターン+1（褒美+30＆ネタ+60、E2は2倍）
+          const savedNextAv = pearlModelActor.nextAv;
           pearlModelActor.nextAv = currentAv;
           const mult2 = actor.slot.eidolon >= 2 ? 2 : 1;
           const rAdd = 30 * mult2;
           const lAdd = 60 * mult2;
-          laughRewards[pearlModelActor.slotIndex] = (laughRewards[pearlModelActor.slotIndex] ?? 0) + rAdd;
+          if (pearlModelActor.char.id === "feiyin") {
+            addFeiyinReward(rAdd, true);
+          } else {
+            laughRewards[pearlModelActor.slotIndex] = (laughRewards[pearlModelActor.slotIndex] ?? 0) + rAdd;
+            if (pearlModelActor.char.id === "silverwolf_999" && aeonAhaActor) {
+              const cap = aeonAhaActor.slot.eidolon >= 2 ? 999 : 360;
+              const rate = aeonAhaActor.slot.eidolon >= 2 ? 0.4 : 0.2;
+              sw999SecretScore = Math.min(cap, sw999SecretScore + Math.floor(rAdd * rate));
+              pearlModelActor.specialStacks = sw999SecretScore;
+              syncSw999ScoreBuff();
+            }
+          }
           addLaughPool(lAdd);
           pearlExtraTurnState = {
             slotIndex: pearlModelActor.slotIndex,
             rewardBonus: rAdd,
             laughBonus: lAdd,
+            savedNextAv,
           };
         } else {
           const adv = elationAllyCount === 3 ? 0.3 : elationAllyCount === 2 ? 0.15 : 0.1;
@@ -11682,9 +11696,18 @@ export function runSimulation(input: RunSimInput): SimResult {
         addFushitoGluttony(2);
       }
     }
-    // 銀狼LV.999：戦闘スキルで爆笑ネタ+5
+    // 銀狼LV.999：戦闘スキルで爆笑ネタ+5、強化通常でSSSサプライボックス(爆笑ネタ+9)＆3回終了後に無敵プレイヤー解除・スコアクリア
     if (actor.char.id === "silverwolf_999" && spec.category === "skill") {
       addLaughPool(5);
+    }
+    if (actor.char.id === "silverwolf_999" && spec.category === "enhancedBasic") {
+      addLaughPool(9);
+      if (actor.enhancedCharges <= 0 && sw999Invincible) {
+        sw999Invincible = false;
+        sw999SecretScore = actor.slot.eidolon >= 1 ? Math.floor(sw999SecretScore * 0.2) : 0;
+        actor.specialStacks = sw999SecretScore;
+        syncSw999ScoreBuff();
+      }
     }
     // 開拓者・愉悦：攻撃後EP+10＆ネタ+3、スキルで褒美+20(A6:+2)＆味方最大褒美参照の全体30%雷愉悦ダメ
     if (actor.char.id === "trailblazer_elation" && (spec.category === "basic" || spec.category === "skill")) {
@@ -12184,9 +12207,27 @@ export function runSimulation(input: RunSimInput): SimResult {
         const a6Mult = feiyinActor.slot.eidolon >= 2 ? 1.0 : 0.5;
         addFeiyinReward(prevReward * a6Mult, true);
       }
-      laughRewards[i] = Math.max(laughRewards[i], usedLaugh);
-      // 緋英 A2「楽しむ大衆を眺めて」：出演番号が緋英より小さい味方が褒美獲得時に50%獲得（E2で1.5倍＝75%）
-      if (feiyinActor && i < feiyinActor.slotIndex && usedLaugh > 0) {
+      if (actors[i].char.id === "feiyin") {
+        addFeiyinReward(usedLaugh, true);
+      } else {
+        laughRewards[i] = Math.max(laughRewards[i], usedLaugh);
+      }
+      // 銀狼LV.999 昇格効果：大爆笑の褒美獲得時、20%(アッハE2:40%)分のシークレットスコアを追加獲得
+      if (actors[i].char.id === "silverwolf_999" && aeonAhaActor && usedLaugh > 0) {
+        const cap = aeonAhaActor.slot.eidolon >= 2 ? 999 : 360;
+        const rate = aeonAhaActor.slot.eidolon >= 2 ? 0.4 : 0.2;
+        sw999SecretScore = Math.min(cap, sw999SecretScore + Math.floor(usedLaugh * rate));
+        actors[i].specialStacks = sw999SecretScore;
+        syncSw999ScoreBuff();
+      }
+      // 緋英 A2「楽しむ大衆を眺めて」：出演番号が緋英(146)より小さい味方（星神★アッハ以外の他愉悦キャラ）が褒美獲得時に50%獲得（E2で1.5倍＝75%）
+      if (
+        feiyinActor &&
+        actors[i].char.id !== "feiyin" &&
+        actors[i].char.id !== "aeon_aha" &&
+        (actors[i].char.path === "elation" || actors[i].char.elationSpec) &&
+        usedLaugh > 0
+      ) {
         const a2Mult = feiyinActor.slot.eidolon >= 2 ? 0.75 : 0.5;
         addFeiyinReward(usedLaugh * a2Mult, true);
       }
@@ -13002,6 +13043,29 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (a.char.technique) {
       executeSkill(a, a.char.technique, true);
     }
+  }
+  // 銀狼LV.999 秘技：開幕サプライボックス発動（褒美99扱い愉悦90%単体＆爆笑ネタ+3）
+  if (sw999Actor) {
+    const swTechSpec: CharacterSkillSpec = {
+      label: "サプライボックス(秘技)",
+      category: "elation",
+      scaleStat: "elation",
+      multiplier: 0.9,
+      aoe: false,
+      toughness: 10,
+      epGain: 0,
+      spDelta: 0,
+    };
+    const swtRes = calcSkillDamage({
+      actor: sw999Actor,
+      spec: swTechSpec,
+      settings,
+      enemyBroken,
+      activeBuffs,
+      laughCount: 99,
+    });
+    addDamage(sw999Actor, "elation", swtRes.mainDmg, swTechSpec.label, true, swtRes.buffCount);
+    addLaughPool(3);
   }
   // 爻光 秘技「移りゆく時光」：開幕ネタ+3（全キャラ初期化後に実行）
   if (yaoguangActor) {
@@ -13926,13 +13990,6 @@ export function runSimulation(input: RunSimInput): SimResult {
             ? { ...nextActor.char.enhancedSkill, spDelta: 0 }
             : nextActor.char.enhancedSkill;
           if (!inFireflyCombustion && nextActor.char.id !== "jingliu") nextActor.enhancedCharges -= 1;
-          // 銀狼LV.999：強化通常3回終了時に無敵プレイヤー解除＆スコアクリア（E1:20%保持）
-          if (nextActor.char.id === "silverwolf_999" && nextActor.enhancedCharges <= 0 && sw999Invincible) {
-            sw999Invincible = false;
-            sw999SecretScore = nextActor.slot.eidolon >= 1 ? Math.floor(sw999SecretScore * 0.2) : 0;
-            nextActor.specialStacks = sw999SecretScore;
-            syncSw999ScoreBuff();
-          }
         } else if (inFireflyCombustion && nextActor.char.enhancedBasic) {
           chosen = nextActor.char.enhancedBasic;
         }
@@ -14136,14 +14193,15 @@ export function runSimulation(input: RunSimInput): SimResult {
 
       executeSkill(nextActor, chosen, false);
 
-      // パール 愉悦4名以上追加ターン終了時：一時付与した褒美・爆笑ネタをクリア（星神アッハ昇格時は10%保持）
-      const pExtra = pearlExtraTurnState as { slotIndex: number; rewardBonus: number; laughBonus: number } | null;
+      // パール 愉悦4名以上追加ターン終了時：一時付与した褒美・爆笑ネタをクリア（星神アッハ昇格時は10%保持）＆元の行動順を復元
+      const pExtra = pearlExtraTurnState as { slotIndex: number; rewardBonus: number; laughBonus: number; savedNextAv: number } | null;
       if (pExtra && pExtra.slotIndex === nextActor.slotIndex) {
         const keepRatio = aeonAhaActor ? 0.1 : 0;
         const removeR = pExtra.rewardBonus * (1 - keepRatio);
         const removeL = pExtra.laughBonus * (1 - keepRatio);
         laughRewards[nextActor.slotIndex] = Math.max(0, (laughRewards[nextActor.slotIndex] ?? 0) - removeR);
         laughPool = Math.max(0, laughPool - removeL);
+        nextActor.nextAv = pExtra.savedNextAv;
         pearlExtraTurnState = null;
       }
 
