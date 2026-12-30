@@ -982,10 +982,10 @@ export const ROSTER_A: CharacterDef[] = [
       label: "白昼は静かに去る",
       category: "skill",
       scaleStat: "hp",
-      multiplier: 0, // 動的：長夜召喚・2T精霊CDバフ(長夜月CD24%+A6記憶人数)・憶質+2(至暗の謎中+12)・HP消費CD+60%＆+15%
+      multiplier: 0, // 動的：HP10%消費(SP消費0)・長夜召喚・2T精霊CDバフ(長夜月CD24%+A6記憶人数)・憶質+2(至暗の謎中+12)・HP消費CD+60%＆+15%
       toughness: 0,
       epGain: 30,
-      spDelta: -1,
+      spDelta: 0,
     },
     ultimate: {
       label: "眠れぬ世界に永き眠りを",

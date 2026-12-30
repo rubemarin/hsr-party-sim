@@ -140,7 +140,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "キャストリス記憶（ヒアンシー・長夜月・キュレネ）",
     category: "uraniwa2r",
     sheetRefDpa: 107557,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=0ecf397d3193a07f2dad00a5ca664cd8c06e48c1",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=013a2833d9122732972c6454180fbf7b5f4100d9",
     slots: [
       slot("castorice", "make_farewells_more_beautiful", "poet", "bone_collection"),
       slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", { aiPolicy: "alwaysSkill" }),

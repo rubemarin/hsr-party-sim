@@ -1660,6 +1660,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (!cyreneActor) return;
     // まだ詩を贈っていない黄金裔（優先：メインアタッカー）を探し、全員に贈り終えたら花と矢の舞曲を発動
     // アグライア・モーディス・アナイクスは詩の再付与で毎回EP+70/即強化スキル/即行動を得られるため最優先でキャリーへ付与
+    // それ以外の編成では未付与の味方へ順に配り、全員付与済みなら「花と矢の舞曲」攻撃スキルを直接発動する
     const REPEAT_POEM_CARRIES = new Set(["aglaea", "mydei", "anaxa"]);
     const slot0 = actors.find((a) => a.slotIndex === 0 && a.slotIndex !== cyreneActor.slotIndex);
     const ungifted = actors.find(
@@ -1668,7 +1669,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     const target =
       slot0 && REPEAT_POEM_CARRIES.has(slot0.char.id)
         ? slot0
-        : (ungifted ?? slot0);
+        : ungifted;
     if (!target) {
       castDemiurgeFlowerArrow(false);
       return;
@@ -1932,7 +1933,9 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (!evernightActor) return;
     const a6Extra =
       remembranceAllyCount >= 4 ? 65 : remembranceAllyCount === 3 ? 50 : remembranceAllyCount === 2 ? 15 : 5;
-    const cdShare = evernightActor.stats.cd * 0.24 + a6Extra;
+    // 動的CDバフ（天賦+60%・A2+15%・遺物等）込みの実効CDの24%を参照
+    const curCd = getEffectiveModsAndStats(evernightActor, activeBuffs).cd;
+    const cdShare = curCd * 0.24 + a6Extra;
     for (const a of actors) {
       if (a.char.path !== "remembrance") continue;
       applyDynamicBuffs(a.slotIndex, [
@@ -2474,9 +2477,10 @@ export function runSimulation(input: RunSimInput): SimResult {
     // キュレネ「天空に捧ぐ詩」：治癒量+72%加算連動
     const cyreneSkyMult = cyreneActor && cyreneGiftedSlots.has(hyacineActor.slotIndex) ? 1.72 : 1.0;
     hyacineHealPool += rawHealAmount * getHyacineHealMult() * cyreneSkyMult;
-    // A2「瓶の中の暗流」：味方が治癒を受けた時、治癒量の100%を新蕾へ変換（上限12%×味方人数/行動）
+    // A2「瓶の中の暗流」：味方（記憶精霊含む）が治癒を受けた時、治癒量の100%を新蕾へ変換（上限12%×対象数/行動）
     if (castoriceActor && rawHealAmount > 0) {
-      const capPerAction = CASTORICE_BUD_MAX * 0.12 * actors.length;
+      const targetCnt = actors.length + getOtherMemospriteCount() + (hyacineIcaSummoned ? 1 : 0);
+      const capPerAction = CASTORICE_BUD_MAX * 0.12 * targetCnt;
       const gainedBud = Math.min(capPerAction, rawHealAmount * getHyacineHealMult());
       const capRatio = cyreneActor && cyreneGiftedSlots.has(castoriceActor.slotIndex) ? 2.0 : 1.0;
       castoriceBud = Math.min(CASTORICE_BUD_MAX * capRatio, castoriceBud + gainedBud);
@@ -2809,6 +2813,11 @@ export function runSimulation(input: RunSimInput): SimResult {
       addDamage(castoriceActor, "memo", bRes.mainDmg, `晦冥焼き払う息吹(${b + 1}発目)`, b === 0, bRes.buffCount);
       if (bRes.trueDmg > 0) addDamage(castoriceActor, "trueDmg", bRes.trueDmg, "死竜ブレス(確定)", false, bRes.buffCount);
       applyToughness(castoriceActor, 10);
+      // 死竜ブレスも記憶精霊スキル扱い：長夜月A4（EP+5＆憶質+1）連動
+      if (evernightActor && b > 0) {
+        gainEp(evernightActor, 5, false);
+        addEvernightMemoria(1);
+      }
     }
 
     // 自爆「幽墟奪略の晦翼」：ランダム単体HP40% × 6回(E6:9回) ＋ キュレネ詩超過新蕾倍率加算
@@ -10518,17 +10527,28 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
     // === キャストリス ＆ 永訣よ美しくあれ ===
     if (actor.char.id === "castorice" && spec.category === "skill") {
-      // 味方全員のHP30%消費 → 新蕾加算＆天賦与ダメ＆冥花防御無視＆ヒアンシーE2連動
+      // 味方全員（記憶精霊含む）のHP30%消費 → 新蕾加算＆天賦与ダメ＆冥花防御無視＆長夜月憶質+2＆ヒアンシーE2連動
       let totalLost = 0;
       for (const ally of actors) {
-        totalLost += ally.stats.hp * 0.3;
+        totalLost += getEffectiveModsAndStats(ally, activeBuffs).hp * 0.3;
         if (hyacineActor && hyacineActor.slot.eidolon >= 2) {
           applyDynamicBuffs(ally.slotIndex, [
             { id: `hyacine_e2_spd_${ally.slotIndex}`, label: "E2(速度+30%)", target: "self", durationTurns: 2, mods: { spdPct: 30 } },
           ]);
         }
       }
+      const activeMemosForCast = getOtherMemospriteCount() + (hyacineIcaSummoned ? 1 : 0);
+      if (activeMemosForCast > 0) {
+        totalLost += getEffectiveModsAndStats(actor, activeBuffs).hp * 0.5 * activeMemosForCast * 0.3;
+      }
       applyCastoriceHpLossReaction(totalLost);
+      if (evernightActor) {
+        // 長夜月・長夜のHP減少により天賦CD+60%＆憶質+2
+        applyDynamicBuffs(evernightActor.slotIndex, [
+          { id: "en_hp_loss_cd", label: "今夜、アタシと共に(CD+60%)", target: "self", durationTurns: 2, mods: { cd: 60 } },
+        ]);
+        addEvernightMemoria(evernightActive ? 4 : 2);
+      }
       applyFarewellLcFlower(actor);
       if (castoriceE2NextSkillBud) {
         castoriceE2NextSkillBud = false;
@@ -10618,6 +10638,16 @@ export function runSimulation(input: RunSimInput): SimResult {
         totalConsumed += getHyacineEffHp() * 0.65 * activeMemos * hpRatio;
       }
       rainbowLcHpConsumed[actor.slotIndex] += totalConsumed;
+      // 味方HP減少によるキャストリス新蕾＆長夜月憶質連動
+      if (castoriceActor && totalConsumed > 0) {
+        applyCastoriceHpLossReaction(totalConsumed);
+      }
+      if (evernightActor && totalConsumed > 0) {
+        applyDynamicBuffs(evernightActor.slotIndex, [
+          { id: "en_hp_loss_cd", label: "今夜、アタシと共に(CD+60%)", target: "self", durationTurns: 2, mods: { cd: 60 } },
+        ]);
+        addEvernightMemoria(evernightActive ? 4 : 2);
+      }
       // イカルン精霊天賦の自動回復（味方＋記憶精霊HP減少時）
       if (hyacineActor && hyacineIcaSummoned) {
         const hHp = getHyacineEffHp();
@@ -10947,9 +10977,13 @@ export function runSimulation(input: RunSimInput): SimResult {
           { id: "en_a2_cd", label: "暗い夜の孤独な月(CD+15%)", target: "self", durationTurns: 2, mods: { cd: 15 } },
         ]);
         addEvernightMemoria(2 + 2 + (evernightDarkCharges > 0 ? 12 : 0));
+        if (castoriceActor) {
+          applyCastoriceHpLossReaction(getEffectiveModsAndStats(actor, activeBuffs).hp * 0.15);
+        }
         syncEvernightBuffs();
       }
-      if (spec.category === "ultimate") {
+      // 長夜月必殺はcategory:"memo"のためlabelでも判定（至暗の謎：与ダメ+60%/敵被ダメ+30%/スキル憶質+12）
+      if (spec.category === "ultimate" || spec.label === actor.char.ultimate.label) {
         if (!evernightActive) {
           evernightActive = true;
           evernightMemoAv = currentAv;
@@ -13214,6 +13248,10 @@ export function runSimulation(input: RunSimInput): SimResult {
         // 退場＆長夜月速度+10%+min(40,憶質)% (1T)
         evernightActive = false;
         evernightMemoAv = Infinity;
+        // 長夜自爆（長夜HP全消費＝長夜月HP×50%）→ キャストリス新蕾に加算
+        if (castoriceActor) {
+          applyCastoriceHpLossReaction(getEffectiveModsAndStats(evernightActor, activeBuffs).hp * 0.5);
+        }
         const spdBonus = 10 + Math.min(40, memUsed);
         applyDynamicBuffs(evernightActor.slotIndex, [
           { id: "en_depart_spd", label: `さようなら(速度+${spdBonus}%)`, target: "self", durationTurns: 1, mods: { spdPct: spdBonus } },
