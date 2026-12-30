@@ -7459,6 +7459,20 @@ export function runSimulation(input: RunSimInput): SimResult {
         multiplier: 4.0 + 10.0 / Math.max(1, settings.enemyCount),
       };
     }
+    // 姫子・旅立ち 支援スキル＆必殺のバウンド分を敵数で案分
+    if (actor.char.id === "himeko_departure") {
+      const ec = Math.max(1, settings.enemyCount);
+      if (spec.label === actor.char.skill.label) {
+        // 支援スキル(自)：全体200% + バウンド4×32%(128%)
+        spec = { ...spec, multiplier: 2.0 + 1.28 / ec, aoe: true };
+      } else if (actor.char.fua && spec.label === actor.char.fua.spec.label) {
+        // 支援スキル(味)：全体160% + バウンド3×24%(72%)
+        spec = { ...spec, multiplier: 1.6 + 0.72 / ec, aoe: true };
+      } else if (spec.category === "ultimate") {
+        // 必殺「我ら、星を追う巨人」：全体(252%+80%=332%) + バウンド9×60%(540%)
+        spec = { ...spec, multiplier: 3.32 + 5.4 / ec, aoe: true, blastRatio: undefined };
+      }
+    }
     // アーチャー「回路接続」：発動済み層数×100%スキル与ダメ＆E6スキル防御無視20%
     if (actor.char.id === "archer" && spec.category === "skill") {
       spec = {

@@ -279,11 +279,18 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "姫子・旅立ち（花火・サンデー・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 121554,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=1cac6b1d85f261931e39019cd93686e1522e03ec",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=6d6da45698e152b1e1bb5024aa513876c3a3c34e",
     slots: [
-      slot("himeko_departure", "guiding_star_of_night", "navigator_shiken", "falling_star_port"),
-      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka"),
-      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
+      slot("himeko_departure", "guiding_star_of_night", "navigator_shiken", "falling_star_port", {
+        targetSpdOverride: 98,
+        mains: { body: "cd", feet: "atkPct", orb: "atkPct", rope: "atkPct" },
+      }),
+      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka", {
+        targetSpdOverride: 162,
+      }),
+      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka", {
+        targetSpdOverride: 161.3,
+      }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
     ],
   },
