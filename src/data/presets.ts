@@ -238,12 +238,14 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "千治・刃＆不死途（ロビン夏空・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 129026,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=8b9df79fe84431f99ed76a7e0ea176823107635a",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=c5e80150f84bb578722aa654a9e5d97e1aebf98a",
     slots: [
       slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
       slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars"),
       slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        aiPolicy: "buffMaintain",
+      }),
     ],
   },
   {

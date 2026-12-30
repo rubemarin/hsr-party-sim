@@ -685,23 +685,23 @@ export function runSimulation(input: RunSimInput): SimResult {
         mods: { dmgBonus: 60 + robinSummerMood * 2.0 },
       });
     }
-    // A2「ハーモニーを離れて」：HP参照アタッカーにはCDバフ、攻撃力参照アタッカーにはHP→ATK変換バフを付与
-    const carry = actors[0];
-    if (carry && carry.slotIndex !== robinSummerActor.slotIndex) {
+    // A2「ハーモニーを離れて」：全味方に個別付与（HP参照キャラにはCDバフ、攻撃力参照キャラにはHP→ATK変換バフ）
+    const rsEffHp = getEffectiveModsAndStats(robinSummerActor, activeBuffs).hp;
+    for (const ally of actors) {
+      if (ally.slotIndex === robinSummerActor.slotIndex) continue;
       const isHpScaler =
-        carry.char.archetype === "critHp" ||
-        carry.char.archetype === "supportHp" ||
-        carry.char.basic.scaleStat === "hp" ||
-        carry.char.skill.scaleStat === "hp";
-      const rsEffHp = getEffectiveModsAndStats(robinSummerActor, activeBuffs).hp;
+        ally.char.archetype === "critHp" ||
+        ally.char.archetype === "supportHp" ||
+        ally.char.basic.scaleStat === "hp" ||
+        ally.char.skill.scaleStat === "hp";
       const a2Mods: StatMods = !isHpScaler
         ? { atkFlat: rsEffHp * (0.16 + robinSummerMood * 0.004) }
         : { cd: 40 + robinSummerMood * 1.5 };
       activeBuffs.push({
-        id: "_rs_mood_a2_carry",
+        id: `_rs_mood_a2_${ally.slotIndex}`,
         label: `ハーモニーを離れて(ムード${robinSummerMood})`,
-        sourceSlot: robinSummerActor.slotIndex,
-        target: "carry",
+        sourceSlot: ally.slotIndex,
+        target: "self",
         remainingTurns: 99,
         stacks: 1,
         maxStacks: 1,
@@ -2608,6 +2608,59 @@ export function runSimulation(input: RunSimInput): SimResult {
       applyToughness(hyacineActor, 10);
       // 累計治癒量クリア：50%(E6:12%)
       hyacineHealPool *= hyacineActor.slot.eidolon >= 6 ? 0.88 : 0.5;
+      // イカルン精霊攻撃も「味方の攻撃」として千冶・刃チャージ / 不死途EP+8＆追撃 / ロビン夏空ムード＆EP+3を誘発
+      if (bladeSenjiActor && currentAv < bladeSenjiZoneEndAv) {
+        applyShuraFlame();
+        bladeSenjiCharge += 1;
+        const cap = bladeSenjiActor.slot.eidolon >= 2 ? 7 : 9;
+        if (bladeSenjiCharge >= cap) {
+          bladeSenjiCharge -= cap;
+          gainEp(bladeSenjiActor, 25, true);
+          if (bladeSenjiActor.slot.eidolon >= 1) {
+            bladeSenjiZoneEndAv += (10000 / 70) * 0.15;
+          }
+          executeSkill(
+            bladeSenjiActor,
+            {
+              label: "因果清算(追撃)",
+              category: "fua",
+              scaleStat: "hp",
+              multiplier: 0.72 + 0.96 / Math.max(1, settings.enemyCount),
+              aoe: true,
+              toughness: 15,
+              epGain: 0,
+              spDelta: 0,
+            },
+            true,
+          );
+        }
+      }
+      if (fushitoActor && !inFushitoFua) {
+        gainEp(fushitoActor, 8, false);
+        if (fushitoCharge >= 1) {
+          fushitoCharge -= 1;
+          inFushitoFua = true;
+          executeSkill(
+            fushitoActor,
+            {
+              label: "深き怨み、牙で晴らそう",
+              category: "fua",
+              scaleStat: "atk",
+              multiplier: 2.0,
+              toughness: 10,
+              epGain: 5,
+              spDelta: 0,
+            },
+            true,
+          );
+          inFushitoFua = false;
+          addFushitoGluttony(2);
+        }
+      }
+      if (robinSummerActor) {
+        addRobinSummerMood(1 + (robinSummerActor.slot.eidolon >= 2 ? 2 : 0));
+        gainEp(robinSummerActor, 3, true);
+      }
     }
     // 空の虹が消えぬように：精霊攻撃後、消費HP合計の250%(S5:500%)分の風属性付加ダメ
     if (hyacineActor.lc.id === "may_rainbows_stay_in_the_sky" && rainbowLcHpConsumed[hyacineActor.slotIndex] > 0) {
@@ -7330,6 +7383,13 @@ export function runSimulation(input: RunSimInput): SimResult {
         multiplier: 2.0 + 3.0 / Math.max(1, settings.enemyCount),
       };
     }
+    // 千冶・刃 戦闘スキル「葬り去る千刃」：全体72% + バウンド4×24%(96%) → バウンド分96%を敵数で案分
+    if (actor.char.id === "blade_senji" && spec.label === actor.char.skill.label) {
+      spec = {
+        ...spec,
+        multiplier: 0.72 + 0.96 / Math.max(1, settings.enemyCount),
+      };
+    }
     // セイバー：強化通常(敵数別倍率)、スキル(炉心消費満タン時+14%/E2:+21%×層数)、必殺(全体280%+バウンド10×110%＆E6風耐性貫通+20%)
     let saberSkillWillConsumeCore = false;
     if (actor.char.id === "saber") {
@@ -7836,7 +7896,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             label: "因果清算(追撃)",
             category: "fua",
             scaleStat: "hp",
-            multiplier: 1.68,
+            multiplier: 0.72 + 0.96 / Math.max(1, settings.enemyCount), // 全体72% + 4×24%バウンドを敵数で案分
             aoe: true,
             toughness: 15,
             epGain: 0,
@@ -11493,9 +11553,6 @@ export function runSimulation(input: RunSimInput): SimResult {
       let consumedTotal = 0;
       inFushitoFua = true;
       while (fushitoGluttony >= 4) {
-        fushitoGluttony -= 4;
-        consumedTotal += 4;
-        syncFushitoDynamicBuffs();
         executeSkill(
           actor,
           {
@@ -11509,6 +11566,9 @@ export function runSimulation(input: RunSimInput): SimResult {
           },
           true,
         );
+        fushitoGluttony -= 4;
+        consumedTotal += 4;
+        syncFushitoDynamicBuffs();
       }
       inFushitoFua = false;
       if (actor.slot.eidolon >= 2 && consumedTotal > 0) {
@@ -14438,6 +14498,32 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
         if (a.char.fua?.trigger === "onEnemyHit") {
           executeSkill(a, a.char.fua.spec, true);
+        }
+        // 千冶・刃：結界展開中に被弾すると因果清算チャージ+1
+        if (a.char.id === "blade_senji" && currentAv < bladeSenjiZoneEndAv) {
+          bladeSenjiCharge += 1;
+          const cap = a.slot.eidolon >= 2 ? 7 : 9;
+          if (bladeSenjiCharge >= cap) {
+            bladeSenjiCharge -= cap;
+            gainEp(a, 25, true);
+            if (a.slot.eidolon >= 1) {
+              bladeSenjiZoneEndAv += (10000 / 70) * 0.15;
+            }
+            executeSkill(
+              a,
+              {
+                label: "因果清算(追撃)",
+                category: "fua",
+                scaleStat: "hp",
+                multiplier: 0.72 + 0.96 / Math.max(1, settings.enemyCount),
+                aoe: true,
+                toughness: 15,
+                epGain: 0,
+                spDelta: 0,
+              },
+              true,
+            );
+          }
         }
       }
       timeline.push({
