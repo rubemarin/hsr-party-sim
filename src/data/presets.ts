@@ -266,7 +266,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "アーチャー＆遠坂凛（花火・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 85884,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=f2f024a4bd05c67efe16a17546ab6e3ff1fddae1",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=3de729bbd1cc7efa10722b9fb9cc0c85312d8952",
     slots: [
       slot("archer", "hell_where_ideals_burn", "genius", "stream_heaven"),
       slot("rin_tohsaka", "quietly_flickering_small_fire", "genius", "thousand_stars"),

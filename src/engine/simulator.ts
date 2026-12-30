@@ -4558,6 +4558,8 @@ export function runSimulation(input: RunSimInput): SimResult {
   let sparkleCipherTurns = 0;
   let sparkleLastSkillCd = 0;
   let sparkleOverflowSp = 0; // Ver.4.0強化版：必殺の超過SPストック
+  let sparkleFreeSkill = false; // Ver.4.0強化版：味方が1ターンに3SP消費で次回スキルSP消費なし
+  let sparkleTurnSpSpent = 0;
   const escapadeMaskTurns: number[] = actors.map((a) => (a.lc.id === "earthly_escapade" ? 3 : 0));
   const escapadeFlameStacks: number[] = actors.map(() => 0);
 
@@ -4655,6 +4657,15 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (!sparkleActor || spent <= 0) return;
     sparkleTalentStacks = Math.min(3, sparkleTalentStacks + spent);
     sparkleTalentTurns = 2;
+    // Ver.4.0強化版：スキルバフ保有味方がSP消費時、花火EP+1（ERR適用）
+    if (activeBuffs.some((b) => b.id === "sparkle_skill_cd")) {
+      gainEp(sparkleActor, spent, false);
+    }
+    // Ver.4.0強化版：味方が1ターンに3SP以上消費で次回花火スキルSP消費なし
+    sparkleTurnSpSpent += spent;
+    if (sparkleTurnSpSpent >= 3) {
+      sparkleFreeSkill = true;
+    }
     // Ver.4.0強化版：超過SPストックがあれば自動補充
     if (sparkleOverflowSp > 0 && sp < maxSp) {
       const refill = Math.min(sparkleOverflowSp, maxSp - sp);
@@ -7614,6 +7625,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         category: "enhancedSkill",
         multiplier: totalMult,
         aoe: true,
+        spDelta: 0, // SP>2の超過分のみ上で消費済み（SP<=2時はSP消費なし）
       };
       // A4: 強化スキル発動後3T速度+20%
       applyDynamicBuffs(actor.slotIndex, [
@@ -13451,6 +13463,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     const nextActor = actors.find((a) => Math.abs(a.nextAv - currentAv) < 0.01);
     if (nextActor) {
       nextActor.actionCount += 1;
+      sparkleTurnSpSpent = 0;
       // サンデー：ターン開始時に「祝福されし者」-1T＆E4 EP+8
       if (nextActor.char.id === "sunday") {
         if (sundayBeatifiedTurns > 0) {
@@ -13899,6 +13912,13 @@ export function runSimulation(input: RunSimInput): SimResult {
           } else {
             chosen = nextActor.char.basic;
           }
+        } else if (nextActor.char.id === "rin_tohsaka" && (rinGemEnergy >= 15 || sp >= 7)) {
+          // 遠坂凛：宝石15以上またはSP7以上なら「第二魔法の実験」（SP<=2でもSP消費0で発動可）を優先発動
+          chosen = { ...nextActor.char.skill, spDelta: 0 };
+        } else if (nextActor.char.id === "sparkle" && sparkleFreeSkill && nextActor.slot.aiPolicy !== "alwaysBasic") {
+          // 花火 Ver.4.0強化版：3SP消費トリガー時はSP消費0でスキル発動
+          sparkleFreeSkill = false;
+          chosen = { ...nextActor.char.skill, spDelta: 0 };
         } else {
           // 行動AI（alwaysSkill / spPositive / buffMaintain / alwaysBasic）＋ 任意のスキル優先度(0〜100)
           const rawAi = nextActor.slot.aiPolicy as string;
