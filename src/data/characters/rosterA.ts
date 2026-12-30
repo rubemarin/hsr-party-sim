@@ -276,7 +276,7 @@ export const ROSTER_A: CharacterDef[] = [
     traceSpd: 5,
     targetSpd: 108,
     defaultMains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
-    defaultAI: "phainonCyrene0R",
+    defaultAI: "alwaysSkill",
     // 小軌跡のみ静的(氷22.4%+ATK18%+速度5)。秘技ATK+60% 2T・A4知恵2名CD+80%・必殺ATK+80% 3T・解読(最大42層)・回答(最大99層)はすべて動的実装
     selfMods: { atkPct: 18, dmgBonus: 22.4 },
     eidolons: {
