@@ -409,6 +409,8 @@ export function SubStatPickerModal({
 
   const used = Object.values(draft).reduce((a, b) => a + b, 0);
   const left = maxFreeRolls - used;
+  const hasOverCap = SUB_EDIT_FIELDS.some(({ key }) => (draft[key] ?? 0) > maxFreeRollsForSub(key, mains));
+  const isInvalid = left < 0 || hasOverCap;
 
   return (
     <div
@@ -442,13 +444,16 @@ export function SubStatPickerModal({
           {SUB_EDIT_FIELDS.map(({ key, label }) => {
             const val = draft[key] ?? 0;
             const cap = maxFreeRollsForSub(key, mains);
+            const maxAllowed = Math.min(cap, val + Math.max(0, left));
             return (
               <div
                 key={key}
                 className={`relative rounded-md border px-3 pb-2 pt-3 ${
-                  val > 0
-                    ? "border-orange-400/80 bg-[#24262a]"
-                    : "border-slate-600/80 bg-[#2b2d31]"
+                  val > cap
+                    ? "border-rose-500 bg-rose-950/30"
+                    : val > 0
+                      ? "border-orange-400/80 bg-[#24262a]"
+                      : "border-slate-600/80 bg-[#2b2d31]"
                 }`}
               >
                 <label className="absolute -top-2 left-2.5 bg-[#2b2d31] px-1 text-[10px] font-semibold text-slate-300">
@@ -457,10 +462,11 @@ export function SubStatPickerModal({
                 <input
                   type="number"
                   min={0}
-                  max={cap}
+                  max={maxAllowed}
                   value={val}
                   onChange={(e) => {
-                    const next = Math.max(0, Math.min(cap, Math.floor(Number(e.target.value) || 0)));
+                    const raw = Math.floor(Number(e.target.value) || 0);
+                    const next = Math.max(0, Math.min(maxAllowed, raw));
                     setDraft((prev) => ({ ...prev, [key]: next }));
                   }}
                   className="w-full bg-transparent text-sm font-semibold text-white focus:outline-none"
@@ -489,11 +495,17 @@ export function SubStatPickerModal({
           <div className="flex items-center gap-3">
             <button
               type="button"
+              disabled={isInvalid}
               onClick={() => {
+                if (isInvalid) return;
                 onSave(draft);
                 onClose();
               }}
-              className="rounded px-3 py-1 text-xs font-bold tracking-wider text-sky-400 hover:bg-slate-700/60"
+              className={`rounded px-3 py-1 text-xs font-bold tracking-wider ${
+                isInvalid
+                  ? "cursor-not-allowed text-slate-500"
+                  : "text-sky-400 hover:bg-slate-700/60"
+              }`}
             >
               SAVE AND CLOSE
             </button>

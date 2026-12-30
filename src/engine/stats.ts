@@ -251,10 +251,16 @@ export function computeCharStats(params: {
   };
 
   if (slot.manualSubRolls) {
+    let remaining = Math.max(0, settings.freeRolls);
     for (const [k, v] of Object.entries(slot.manualSubRolls)) {
+      if (remaining <= 0) break;
       const key = k as SubStatKey;
-      const num = Math.max(0, Math.min(maxFreeRollsForSub(key, resolvedMains), Math.floor(v ?? 0)));
+      const num = Math.max(
+        0,
+        Math.min(remaining, maxFreeRollsForSub(key, resolvedMains), Math.floor(v ?? 0)),
+      );
       addFree(key, num);
+      remaining -= num;
     }
   } else {
   let free = Math.max(0, settings.freeRolls);

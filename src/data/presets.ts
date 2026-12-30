@@ -365,12 +365,12 @@ export const PRESET_TEAMS: SavedTeam[] = [
       slot("robin_summer", "lc_23063", "savior", "amphoreus", {
         mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
         aiPolicy: "buffMaintain",
-        manualSubRolls: { spd: 6, hpPct: 18 },
+        manualSubRolls: { spd: 8, hpPct: 16 },
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
         mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
         aiPolicy: "spPositive",
-        manualSubRolls: { atkPct: 24 },
+        manualSubRolls: { atkPct: 16, spd: 8 },
       }),
     ],
   },
