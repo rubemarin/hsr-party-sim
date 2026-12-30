@@ -7316,6 +7316,20 @@ export function runSimulation(input: RunSimInput): SimResult {
         extraDmgPct: (spec.extraDmgPct ?? 0) + settings.enemyCount * 20,
       };
     }
+    // 銀狼LV.999 強化通常：全体100% + バウンド240% + 単体ボックス3×90%(270%) → 単体分510%を敵数で案分
+    if (actor.char.id === "silverwolf_999" && spec.category === "enhancedBasic") {
+      spec = {
+        ...spec,
+        multiplier: 1.0 + 5.1 / Math.max(1, settings.enemyCount),
+      };
+    }
+    // 星神★アッハ 必殺：全体200% + バウンド5×60%(300%) → バウンド分300%を敵数で案分
+    if (actor.char.id === "aeon_aha" && spec.label === actor.char.ultimate.label) {
+      spec = {
+        ...spec,
+        multiplier: 2.0 + 3.0 / Math.max(1, settings.enemyCount),
+      };
+    }
     // セイバー：強化通常(敵数別倍率)、スキル(炉心消費満タン時+14%/E2:+21%×層数)、必殺(全体280%+バウンド10×110%＆E6風耐性貫通+20%)
     let saberSkillWillConsumeCore = false;
     if (actor.char.id === "saber") {
@@ -11943,7 +11957,9 @@ export function runSimulation(input: RunSimInput): SimResult {
                   (0.25 * (20 + (a.slot.eidolon >= 6 ? Math.min(40, Math.floor(usedLaugh)) : 0))) /
                     Math.max(1, settings.enemyCount)) *
                 (aeonAhaActor ? 1.5 : 1.0)
-              : a.char.elationSpec.ahaTimeMultiplier;
+              : a.char.id === "silverwolf_999"
+                ? 5.4 / Math.max(1, settings.enemyCount) // 崩壊級ダメージ実演：ランダム単体6ヒット×90%=540%を敵数で案分
+                : a.char.elationSpec.ahaTimeMultiplier;
       if (a.char.id === "hibana") {
         hibanaShockLaugh += 2;
       }

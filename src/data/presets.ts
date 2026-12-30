@@ -179,7 +179,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "銀狼Lv.999 愉悦（爻光・星神アッハ・パール）",
     category: "uraniwa2r",
     sheetRefDpa: 163766,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=197905f355e71d352a969d42bae9bacc2710135",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=c28357ad48140ef403c9ac61a130bf1206b009ba",
     slots: [
       slot("silverwolf_999", "welcome_to_galaxy_city", "magical_girl", "punklorde"),
       slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
