@@ -7463,7 +7463,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         multiplier: 4.0 + 10.0 / Math.max(1, settings.enemyCount),
       };
     }
-    // 姫子・旅立ち 支援スキル＆必殺のバウンド分を敵数で案分
+    // 姫子・旅立ち 支援スキル＆必殺のバウンド分を敵数で案分＋支援ストック補充
     if (actor.char.id === "himeko_departure") {
       const ec = Math.max(1, settings.enemyCount);
       if (spec.label === actor.char.skill.label) {
@@ -7475,6 +7475,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       } else if (spec.category === "ultimate") {
         // 必殺「我ら、星を追う巨人」：全体(252%+80%=332%) + バウンド9×60%(540%)
         spec = { ...spec, multiplier: 3.32 + 5.4 / ec, aoe: true, blastRatio: undefined };
+        himekoDepAssistCharges += actor.slot.eidolon >= 1 ? 3 : 2;
       }
     }
     // アーチャー「回路接続」：発動済み層数×100%スキル与ダメ＆E6スキル防御無視20%
@@ -11968,10 +11969,17 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       }
       if (!isUlt && other.char.fua?.trigger === "onAllyAction" && other.slotIndex !== actingSlot) {
-        other.fuaCounter += 1;
-        if (other.fuaCounter >= (other.char.fua.everyN ?? 2)) {
-          other.fuaCounter = 0;
-          executeSkill(other, other.char.fua.spec, true);
+        if (other.char.id === "himeko_departure") {
+          if (himekoDepAssistCharges > 0) {
+            himekoDepAssistCharges -= 1;
+            executeSkill(other, other.char.fua.spec, true);
+          }
+        } else {
+          other.fuaCounter += 1;
+          if (other.fuaCounter >= (other.char.fua.everyN ?? 2)) {
+            other.fuaCounter = 0;
+            executeSkill(other, other.char.fua.spec, true);
+          }
         }
       }
     }
@@ -12908,6 +12916,7 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   // 姫子・旅立ち：PT内に他の開拓仲間（開拓者・丹恒・三月なのか・ヴェルト）がいる場合のみ同行協定を動的発動
   const himekoDepActor = actors.find((a) => a.char.id === "himeko_departure");
+  let himekoDepAssistCharges = himekoDepActor ? 2 : 0; // 支援スキル(味)の誘発回数ストック（開幕2＋必殺+2/E1:+3）
   if (himekoDepActor) {
     const EXPRESS_IDS = new Set([
       "trailblazer_destruction",
