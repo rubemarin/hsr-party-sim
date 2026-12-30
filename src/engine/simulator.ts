@@ -685,12 +685,17 @@ export function runSimulation(input: RunSimInput): SimResult {
         mods: { dmgBonus: 60 + robinSummerMood * 2.0 },
       });
     }
-    // A2「ハーモニーを離れて」：1枠目メインアタッカーの攻撃力 vs ロビン夏空の攻撃力でATK変換 or CDバフを動的切替
+    // A2「ハーモニーを離れて」：HP参照アタッカーにはCDバフ、攻撃力参照アタッカーにはHP→ATK変換バフを付与
     const carry = actors[0];
     if (carry && carry.slotIndex !== robinSummerActor.slotIndex) {
-      const carryAtkHigher = carry.stats.atk > robinSummerActor.stats.atk;
-      const a2Mods: StatMods = carryAtkHigher
-        ? { atkFlat: robinSummerActor.stats.hp * (0.16 + robinSummerMood * 0.004) }
+      const isHpScaler =
+        carry.char.archetype === "critHp" ||
+        carry.char.archetype === "supportHp" ||
+        carry.char.basic.scaleStat === "hp" ||
+        carry.char.skill.scaleStat === "hp";
+      const rsEffHp = getEffectiveModsAndStats(robinSummerActor, activeBuffs).hp;
+      const a2Mods: StatMods = !isHpScaler
+        ? { atkFlat: rsEffHp * (0.16 + robinSummerMood * 0.004) }
         : { cd: 40 + robinSummerMood * 1.5 };
       activeBuffs.push({
         id: "_rs_mood_a2_carry",
@@ -1608,7 +1613,12 @@ export function runSimulation(input: RunSimInput): SimResult {
       loveLcVerse[cyreneActor.slotIndex] = true;
       syncLoveLcBuffs(cyreneActor);
     }
-    const baseBounceCount = cyreneMemorySources.size + (isFromTrueEgo && cyreneActor.slot.eidolon >= 1 ? 12 : 0);
+    // バウンド回数：追憶を供給した味方キャラ＋味方記憶精霊の総数（最大6程度、E1真我は+12）
+    const memoBonusSources = actors.filter(
+      (a) => a.slotIndex !== cyreneActor.slotIndex && a.char.path === "remembrance" && cyreneMemorySources.has(a.slotIndex),
+    ).length;
+    const baseBounceCount =
+      cyreneMemorySources.size + memoBonusSources + (isFromTrueEgo && cyreneActor.slot.eidolon >= 1 ? 12 : 0);
     const e4BounceMult = cyreneActor.slot.eidolon >= 4 ? Math.min(24, cyreneFlowerCasts) * 0.06 : 0;
     const totalMult =
       0.6 + (baseBounceCount * (0.6 + e4BounceMult)) / Math.max(1, settings.enemyCount);
@@ -1660,16 +1670,17 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (!cyreneActor) return;
     // まだ詩を贈っていない黄金裔（優先：メインアタッカー）を探し、全員に贈り終えたら花と矢の舞曲を発動
     // アグライア・モーディス・アナイクスは詩の再付与で毎回EP+70/即強化スキル/即行動を得られるため最優先でキャリーへ付与
-    // それ以外の編成では未付与の味方へ順に配り、全員付与済みなら「花と矢の舞曲」攻撃スキルを直接発動する
+    // それ以外の編成では未付与の主要黄金裔キャリー（長夜月・キャストリス・ファイノン等）へ配り終えたら「花と矢の舞曲」攻撃スキルを直接発動する
     const REPEAT_POEM_CARRIES = new Set(["aglaea", "mydei", "anaxa"]);
+    const PRIORITY_POEM_ALLIES = new Set(["castorice", "evernight", "phainon", "hysilens", "tribbie", "cerydra", "cipher"]);
     const slot0 = actors.find((a) => a.slotIndex === 0 && a.slotIndex !== cyreneActor.slotIndex);
-    const ungifted = actors.find(
-      (a) => a.slotIndex !== cyreneActor.slotIndex && !cyreneGiftedSlots.has(a.slotIndex),
+    const ungiftedPriority = actors.find(
+      (a) => a.slotIndex !== cyreneActor.slotIndex && !cyreneGiftedSlots.has(a.slotIndex) && PRIORITY_POEM_ALLIES.has(a.char.id),
     );
     const target =
       slot0 && REPEAT_POEM_CARRIES.has(slot0.char.id)
         ? slot0
-        : ungifted;
+        : ungiftedPriority;
     if (!target) {
       castDemiurgeFlowerArrow(false);
       return;
@@ -1771,8 +1782,10 @@ export function runSimulation(input: RunSimInput): SimResult {
       ]);
     } else if (cid === "evernight") {
       applyDynamicBuffs(target.slotIndex, [
-        { id: "cyrene_poem_evernight", label: "歳月に捧ぐ詩(精霊+18%/CD+24%)", target: "self", durationTurns: 99, mods: { categoryDmgBonus: { memo: 18 }, cd: 24 } },
+        { id: "cyrene_poem_evernight", label: "歳月に捧ぐ詩(精霊+18%/共有CD+12%)", target: "self", durationTurns: 99, mods: { categoryDmgBonus: { memo: 18 } } },
       ]);
+      // 歳月に捧ぐ詩付与直後に味方記憶精霊全員へのCD共有バフを36%係数へ即時更新
+      applyEvernightSkillCdBuff();
     } else if (cid === "danheng_terravox") {
       applyDynamicBuffs(cyreneActor.slotIndex, [
         { id: "cyrene_poem_dht", label: "大地に捧ぐ詩(味方与ダメ+24%)", target: "team", durationTurns: 99, mods: { dmgBonus: 24 } },
@@ -1933,9 +1946,10 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (!evernightActor) return;
     const a6Extra =
       remembranceAllyCount >= 4 ? 65 : remembranceAllyCount === 3 ? 50 : remembranceAllyCount === 2 ? 15 : 5;
-    // 動的CDバフ（天賦+60%・A2+15%・遺物等）込みの実効CDの24%を参照
+    // 動的CDバフ（天賦+60%・A2+15%・ロビン夏空等）込みの実効CDを参照（キュレネ「歳月に捧ぐ詩」中は24%→36%）
     const curCd = getEffectiveModsAndStats(evernightActor, activeBuffs).cd;
-    const cdShare = curCd * 0.24 + a6Extra;
+    const shareRatio = cyreneActor && cyreneGiftedSlots.has(evernightActor.slotIndex) ? 0.36 : 0.24;
+    const cdShare = curCd * shareRatio + a6Extra;
     for (const a of actors) {
       if (a.char.path !== "remembrance") continue;
       applyDynamicBuffs(a.slotIndex, [
@@ -10970,13 +10984,15 @@ export function runSimulation(input: RunSimInput): SimResult {
           evernightActive = true;
           evernightMemoAv = currentAv;
         }
-        applyEvernightSkillCdBuff();
         // HP減少(10%+A2 5%)により天賦CD+60%(2T)&憶質+2 + A2 CD+15%(2T) + スキル憶質+2(至暗の謎中+12)
         applyDynamicBuffs(actor.slotIndex, [
           { id: "en_hp_loss_cd", label: "今夜、アタシと共に(CD+60%)", target: "self", durationTurns: 2, mods: { cd: 60 } },
           { id: "en_a2_cd", label: "暗い夜の孤独な月(CD+15%)", target: "self", durationTurns: 2, mods: { cd: 15 } },
         ]);
-        addEvernightMemoria(2 + 2 + (evernightDarkCharges > 0 ? 12 : 0));
+        // 天賦CD+60%＆A2 CD+15%を反映した実効CDで味方記憶精霊全員へCD共有バフを付与
+        applyEvernightSkillCdBuff();
+        const cyreneEnExtra = cyreneActor && cyreneGiftedSlots.has(actor.slotIndex) ? 1 : 0;
+        addEvernightMemoria(2 + 2 + cyreneEnExtra + (evernightDarkCharges > 0 ? 12 : 0));
         if (castoriceActor) {
           applyCastoriceHpLossReaction(getEffectiveModsAndStats(actor, activeBuffs).hp * 0.15);
         }

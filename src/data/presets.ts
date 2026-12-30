@@ -153,10 +153,10 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "長夜月メイン（ヒアンシー・ロビン夏空・キュレネ）",
     category: "uraniwa2r",
     sheetRefDpa: 128970,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=3aafdac21185b357844c18e4aa22d995c306e1b9",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=e93c63148b98793f3e81b56bef7816c47edc6b14",
     slots: [
       slot("evernight", "to_evernights_stars", "savior", "bone_collection"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", { aiPolicy: "alwaysSkill" }),
       slot("robin_summer", "lc_23063", "savior", "amphoreus"),
       slot("cyrene", "love_is_now_eternal", "savior", "bone_collection"),
     ],
