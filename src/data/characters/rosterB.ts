@@ -458,8 +458,8 @@ export const ROSTER_B: CharacterDef[] = [
     skill: {
       label: "戦闘スキル",
       category: "skill",
-      scaleStat: "elation",
-      multiplier: 3.4,
+      scaleStat: "atk",
+      multiplier: 2.0,
       aoe: true,
       toughness: 20,
       epGain: 35,
@@ -467,9 +467,9 @@ export const ROSTER_B: CharacterDef[] = [
     },
     ultimate: {
       label: "必殺技",
-      category: "elation",
-      scaleStat: "elation",
-      multiplier: 4.5,
+      category: "ultimate",
+      scaleStat: "atk",
+      multiplier: 4.0,
       aoe: true,
       toughness: 25,
       epGain: 5,

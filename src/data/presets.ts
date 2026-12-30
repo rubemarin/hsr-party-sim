@@ -299,12 +299,17 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "アベンチュリン夏（不死途・千治刃・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 113440,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=4ecaddbf018f4bf2de50775225581eaadf55ee7b",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=e1d15895cc8fd65817450b53f4875de867ebecca",
     slots: [
-      slot("aventurine_summer", "to_the_summer_of_splashing_waves", "magical_girl", "punklorde"),
+      slot("aventurine_summer", "to_the_summer_of_splashing_waves", "magical_girl", "punklorde", {
+        targetSpdOverride: 168.6,
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
+      }),
       slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars"),
       slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
-      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree"),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        aiPolicy: "buffMaintain",
+      }),
     ],
   },
   {
