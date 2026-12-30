@@ -2330,6 +2330,7 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   // === #28 ファイノン 動的状態（火種12＆超過保存3/E6無制限・カスライナ変身＆他味方一時離脱・追加ターン8回・壊傷4層隕石1170%・ラストアタック960%・燃え盛る黎明のように） ===
   const phainonActor = actors.find((a) => a.char.id === "phainon");
+  const phainon0RMode = actors.some((a) => (a.slot.aiPolicy as string) === "phainonCyrene0R");
   let phainonTransformed = false;
   let phainonTransformStartAv = 0;
   let phainonExtraTurnsLeft = 0;
@@ -11986,6 +11987,10 @@ export function runSimulation(input: RunSimInput): SimResult {
       return false;
     }
     if (a.char.id === "phainon") {
+      // 特殊AI「ファイノン(0Rキュレネ起動)」時はキュレネの「世負いに捧ぐ詩」付与を待ってから永続変身する
+      if (phainon0RMode && cyreneActor && !cyreneGiftedSlots.has(a.slotIndex)) {
+        return false;
+      }
       return !phainonTransformed && a.specialStacks >= 12;
     }
     if (a.char.id === "cyrene") {
@@ -13177,17 +13182,20 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (tbrActor && tbrMemActive && Math.abs(currentAv - tbrMemAv) < 0.01) {
       if (tbrMemCharge >= 100 && tbrCarryActor) {
         tbrMemCharge = 0;
-        tbrCarryActor.nextAv = currentAv; // 行動順100%前進
+        // 特殊AI「ファイノン(0Rキュレネ起動)」時、未変身キュレネがいればミュリオンの応援で即再行動させる
+        const memSupportTarget =
+          phainon0RMode && cyreneActor && !cyreneTransformed ? cyreneActor : tbrCarryActor;
+        memSupportTarget.nextAv = currentAv; // 行動順100%前進
         // 確定ダメ：基礎28% + A6(対象最大EP100超過10毎+2%、最大+20%) + E4(最大EP0対象+6%)
-        const isZeroEp = Boolean(tbrCarryActor.char.specialUltStacks);
+        const isZeroEp = Boolean(memSupportTarget.char.specialUltStacks);
         const a6Bonus = isZeroEp
           ? 0
-          : Math.min(20, Math.floor(Math.max(0, tbrCarryActor.char.base.maxEp - 100) / 10) * 2);
+          : Math.min(20, Math.floor(Math.max(0, memSupportTarget.char.base.maxEp - 100) / 10) * 2);
         const e4Bonus = tbrActor.slot.eidolon >= 4 && isZeroEp ? 6 : 0;
         const trueMult = 28 + a6Bonus + e4Bonus;
-        applyDynamicBuffs(tbrCarryActor.slotIndex, [
+        applyDynamicBuffs(memSupportTarget.slotIndex, [
           {
-            id: `tbr_mem_support_${tbrCarryActor.slotIndex}`,
+            id: `tbr_mem_support_${memSupportTarget.slotIndex}`,
             label: `ミュリオンの応援(確定+${trueMult}%)`,
             target: "self",
             durationTurns: 3,
@@ -13971,6 +13979,20 @@ export function runSimulation(input: RunSimInput): SimResult {
         } else if (nextActor.char.id === "rin_tohsaka" && (rinGemEnergy >= 15 || sp >= 7)) {
           // 遠坂凛：宝石15以上またはSP7以上なら「第二魔法の実験」（SP<=2でもSP消費0で発動可）を優先発動
           chosen = { ...nextActor.char.skill, spDelta: 0 };
+        } else if (phainon0RMode && cyreneActor && !cyreneTransformed && nextActor.char.id === "cyrene") {
+          // 特殊AI「ファイノン(0Rキュレネ起動)」：未変身キュレネは追憶+3のためスキル最優先
+          chosen = sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
+        } else if (phainon0RMode && cyreneActor && !cyreneTransformed && nextActor.char.id === "phainon") {
+          // 特殊AI「ファイノン(0Rキュレネ起動)」：キュレネ起動前は通常でSP供給＆未来消費（SP潤沢時のみスキル）
+          chosen = sp >= 4 && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
+        } else if (
+          phainon0RMode &&
+          cyreneActor &&
+          !cyreneTransformed &&
+          nextActor.char.id === "trailblazer_remembrance"
+        ) {
+          // 特殊AI「ファイノン(0Rキュレネ起動)」：記憶開拓者はミュリオン未召喚時のみスキル、以降は通常でSP供給
+          chosen = !tbrMemActive && sp >= skillCost ? nextActor.char.skill : nextActor.char.basic;
         } else if (nextActor.char.id === "sparkle" && sparkleFreeSkill && nextActor.slot.aiPolicy !== "alwaysBasic") {
           // 花火 Ver.4.0強化版：3SP消費トリガー時はSP消費0でスキル発動
           sparkleFreeSkill = false;
@@ -13978,7 +14000,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         } else {
           // 行動AI（alwaysSkill / spPositive / buffMaintain / alwaysBasic）＋ 任意のスキル優先度(0〜100)
           const rawAi = nextActor.slot.aiPolicy as string;
-          const effAi = rawAi === "auto" ? nextActor.char.defaultAI : rawAi;
+          const effAi = rawAi === "auto" ? nextActor.char.defaultAI : rawAi === "phainonCyrene0R" ? "alwaysSkill" : rawAi;
           const getActorPriority = (a: ActorRuntime): number => {
             if (typeof a.slot.skillPriority === "number" && Number.isFinite(a.slot.skillPriority)) {
               return Math.max(0, Math.min(100, a.slot.skillPriority));

@@ -79,7 +79,8 @@ export type ActionAIPolicy =
   | "alwaysSkill"
   | "spPositive"
   | "alwaysBasic"
-  | "buffMaintain";
+  | "buffMaintain"
+  | "phainonCyrene0R";
 
 export interface BaseStats {
   hp: number;

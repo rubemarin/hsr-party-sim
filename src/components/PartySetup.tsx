@@ -49,6 +49,7 @@ const AI_LABELS: Record<ActionAIPolicy, string> = {
   spPositive: "SP温存",
   buffMaintain: "バフ維持(3T毎)",
   alwaysBasic: "通常優先",
+  phainonCyrene0R: "特殊: ファイノン(0Rキュレネ起動)",
 };
 
 const SUB_GRID_ORDER: { key: SubStatKey; short: string }[] = [
