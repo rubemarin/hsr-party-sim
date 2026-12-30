@@ -192,7 +192,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "緋英 愉悦（爻光・星神アッハ・パール）",
     category: "uraniwa2r",
     sheetRefDpa: 185975,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=c11190575e5666f0cdb844962a328eb3ea5e39eb",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=ff52393f81baa0281aec22aee9c0a43571b3aa13",
     slots: [
       slot("feiyin", "meeting_next_blooming_season", "magical_girl", "punklorde"),
       slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
