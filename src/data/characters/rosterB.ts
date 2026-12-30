@@ -403,27 +403,13 @@ export const ROSTER_B: CharacterDef[] = [
     targetSpd: 145,
     defaultMains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
     defaultAI: "alwaysSkill",
-    selfMods: { cr: 18.7, cd: 48, spdPct: 30, elationPower: 100 }, // 小軌跡CR18.7%+愉悦10% + A2速度超過愉悦約90% + A6会心ダメ48% + 必殺速度30%
+    selfMods: { cr: 18.7, spdPct: 30, elationPower: 100 }, // 小軌跡CR18.7%+愉悦10% + A2速度超過愉悦約90% + 必殺速度30%（A6会心ダメ48%はteamBuffsで自身にも適用）
     teamBuffs: { cd: 48 }, // A6: 味方全体会心ダメ+48%(3T)
     elationSpec: {
-      baseElationPower: 75,
-      elationCoeff: 1.85,
+      baseElationPower: 0,
+      elationCoeff: 1.0,
       laughAvg: 18,
       ahaTimeMultiplier: 5.0,
-    },
-    fua: {
-      trigger: "everyNActions",
-      everyN: 4,
-      spec: {
-        label: "灼熱の夏に乾杯！(熱気10)",
-        category: "elation",
-        scaleStat: "elation",
-        multiplier: 2.4,
-        aoe: true,
-        toughness: 15,
-        epGain: 10,
-        spDelta: 0,
-      },
     },
     eidolons: {
       e1: { self: { resPen: 24 }, dmgMult: 1.2, note: "全属性耐性貫通+24%＆熱気10/20/30毎に乾杯発動" },
@@ -459,7 +445,6 @@ export const ROSTER_B: CharacterDef[] = [
       toughness: 25,
       epGain: 5,
       spDelta: 0,
-      triggersElationTime: true,
     },
     notes: "虚数愉悦アタッカー。追撃キャラ（不死途・千治刃）と組んで高頻度アッハタイムを回す。",
   },

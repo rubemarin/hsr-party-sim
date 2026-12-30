@@ -11700,6 +11700,75 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (actor.char.id === "silverwolf_999" && spec.category === "skill") {
       addLaughPool(5);
     }
+    // アベンチュリン・夏：スキル後に自ターン愉悦スキル＋天賦追撃愉悦、必殺後に天賦追撃愉悦＆アッハタイム行動順前進
+    if (actor.char.id === "aventurine_summer" && spec.category === "skill") {
+      addLaughPool(5);
+      const aveReward = Math.max(10, laughRewards[actor.slotIndex] ?? 0);
+      const aveTalentSpec: CharacterSkillSpec = {
+        label: "灼熱の夏に乾杯！(天賦追撃)",
+        category: "fua",
+        scaleStat: "elation",
+        multiplier: 1.0,
+        aoe: true,
+        toughness: 10,
+        epGain: 0,
+        spDelta: 0,
+      };
+      const tRes = calcSkillDamage({
+        actor,
+        spec: aveTalentSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+        laughCount: aveReward,
+      });
+      addDamage(actor, "elation", tRes.mainDmg, aveTalentSpec.label, false, tRes.buffCount);
+      const aveOwnElatSpec: CharacterSkillSpec = {
+        label: "波しぶきの愉悦スキル",
+        category: "elation",
+        scaleStat: "elation",
+        multiplier: 1.6,
+        aoe: true,
+        toughness: 10,
+        epGain: 0,
+        spDelta: 0,
+      };
+      const eRes = calcSkillDamage({
+        actor,
+        spec: aveOwnElatSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+        laughCount: aveReward,
+      });
+      addDamage(actor, "elation", eRes.mainDmg, aveOwnElatSpec.label, false, eRes.buffCount);
+    }
+    if (actor.char.id === "aventurine_summer" && spec.category === "ultimate") {
+      addLaughPool(8);
+      const aveReward = Math.max(10, laughRewards[actor.slotIndex] ?? 0);
+      const aveUltTalentSpec: CharacterSkillSpec = {
+        label: "灼熱の夏に乾杯！(必殺天賦追撃)",
+        category: "fua",
+        scaleStat: "elation",
+        multiplier: 1.2,
+        aoe: true,
+        toughness: 10,
+        epGain: 0,
+        spDelta: 0,
+      };
+      const utRes = calcSkillDamage({
+        actor,
+        spec: aveUltTalentSpec,
+        settings,
+        enemyBroken,
+        activeBuffs,
+        laughCount: aveReward,
+      });
+      addDamage(actor, "elation", utRes.mainDmg, aveUltTalentSpec.label, false, utRes.buffCount);
+      if (hasElationParty) {
+        ahaTimeNextAv = Math.max(currentAv, ahaTimeNextAv - ahaBaseAv * 0.45);
+      }
+    }
     if (actor.char.id === "silverwolf_999" && spec.category === "enhancedBasic") {
       addLaughPool(9);
       if (actor.enhancedCharges <= 0 && sw999Invincible) {
