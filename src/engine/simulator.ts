@@ -1798,7 +1798,8 @@ export function runSimulation(input: RunSimInput): SimResult {
   };
 
   if (cyreneActor) {
-    // A4「歳月の旅人」：キュレネ除く黄金裔or記憶味方1/2/3名で開幕追憶+2/+3/+6（E2:+12）
+    // 初期追憶は0から開始し、A4「歳月の旅人」（キュレネ除く黄金裔or記憶味方1/2/3名で+2/+3/+6）＆E2(+12)のみ加算
+    cyreneActor.specialStacks = 0;
     const alliedChrysosMem = actors.filter(
       (a) => a.slotIndex !== cyreneActor.slotIndex && (CHRYSOS_IDS.has(a.char.id) || a.char.path === "remembrance"),
     ).length;
@@ -2416,7 +2417,8 @@ export function runSimulation(input: RunSimInput): SimResult {
   };
 
   if (phainonActor) {
-    // A2開幕火種+1（E6:+6）、A6開幕ATK+50%(1層)、秘技他味方EP+25＆SP+1
+    // 初期火種は0から開始し、A2開幕火種+1（E6:+6）、A6開幕ATK+50%(1層)、秘技他味方EP+25＆SP+1
+    phainonActor.specialStacks = 0;
     addPhainonCore(1 + (phainonActor.slot.eidolon >= 6 ? 6 : 0));
     phainonA6Stacks = 1;
     syncPhainonBuffs();
