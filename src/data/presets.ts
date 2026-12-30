@@ -166,7 +166,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "セイレンス持続DoT（カフカ・ブラックスワン・フォフォ）",
     category: "uraniwa2r",
     sheetRefDpa: 60867,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=073cf84dd16a82fefa7f3834ec0583f330912e0a",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=5079e141c30ee9f6fcb9e8364bfdf354e262119c",
     slots: [
       slot("hysilens", "why_does_the_ocean_sing", "prisoner", "drunken_sea"),
       slot("kafka", "before_the_tutorial_mission_starts", "eagle", "lushaka", { superimpose: 5 }),

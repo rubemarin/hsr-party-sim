@@ -7663,7 +7663,9 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       }
       if (bsActor && detCount > 0) {
-        addBsArcana(Math.min(3, detCount)); // A4：味方攻撃中のDoT発動ごとにアルカナ+1(最大3)
+        // Ver.4.0強化版＆セイレンス4種DoT連動：起爆されたDoT種数に応じてアルカナを蓄積
+        const hysilensExtraTypes = hysilensActor ? 3 : 0;
+        addBsArcana(detCount + hysilensExtraTypes);
       }
       triggerHysilensZoneBonusDot(detCount, "起爆");
     }
