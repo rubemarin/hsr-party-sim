@@ -165,10 +165,23 @@ export const PRESET_TEAMS: SavedTeam[] = [
     category: "uraniwa2r",
     sheetRefDpa: 59138,
     slots: [
-      slot("phainon", "thus_burns_the_dawn", "captain", "fairy_paradise"),
-      slot("cerydra", "era_engraved_in_golden_blood", "sacerdos", "vonwacq"),
-      slot("cyrene", "love_is_now_eternal", "savior", "vonwacq"),
-      slot("robin_summer", "lc_23063", "savior", "vonwacq"),
+      slot("phainon", "thus_burns_the_dawn", "captain", "fairy_paradise", {
+        mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        aiPolicy: "phainonCyrene0R",
+        manualSubRolls: { cr: 10, cd: 14 },
+      }),
+      slot("cerydra", "era_engraved_in_golden_blood", "sacerdos", "vonwacq", {
+        mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "err" },
+        manualSubRolls: { atkPct: 12, cd: 12 },
+      }),
+      slot("cyrene", "love_is_now_eternal", "savior", "vonwacq", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "hpPct" },
+        manualSubRolls: { spd: 12, cr: 6, cd: 6 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "vonwacq", {
+        mains: { body: "hpPct", feet: "hpPct", orb: "hpPct", rope: "err" },
+        manualSubRolls: { spd: 16, hpPct: 8 },
+      }),
     ],
   },
   {

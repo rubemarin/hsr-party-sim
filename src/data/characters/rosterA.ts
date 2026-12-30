@@ -276,7 +276,7 @@ export const ROSTER_A: CharacterDef[] = [
     traceSpd: 5,
     targetSpd: 108,
     defaultMains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
-    defaultAI: "alwaysSkill",
+    defaultAI: "phainonCyrene0R",
     // 小軌跡のみ静的(氷22.4%+ATK18%+速度5)。秘技ATK+60% 2T・A4知恵2名CD+80%・必殺ATK+80% 3T・解読(最大42層)・回答(最大99層)はすべて動的実装
     selfMods: { atkPct: 18, dmgBonus: 22.4 },
     eidolons: {
@@ -808,7 +808,7 @@ export const ROSTER_A: CharacterDef[] = [
     traceSpd: 5,
     targetSpd: 136,
     defaultMains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
-    defaultAI: "alwaysSkill",
+    defaultAI: "phainonCyrene0R",
     // 小軌跡のみ静的(CD37.3%+CR12%+速度5)。変身中ATK+80%/HP+270%・火種12＆超過保存・カスライナ8回追加ターン・A2/A4/A6はすべて動的実装
     selfMods: { cd: 37.3, cr: 12 },
     eidolons: {
