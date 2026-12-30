@@ -204,22 +204,7 @@ export const ROSTER_B: CharacterDef[] = [
       ],
     },
     specialUltStacks: 10,
-    gainStackOnAllyAction: 1,
-    fua: {
-      trigger: "everyNActions",
-      everyN: 2,
-      spec: {
-        label: "スキル追撃",
-        category: "elation",
-        scaleStat: "elation",
-        multiplier: 2.0,
-        aoe: true,
-        toughness: 15,
-        epGain: 10,
-        spDelta: 0,
-      },
-    },
-    notes: "愉悦の要。確定ダメージ25%＆愉悦度バフ＆アッハタイム即時トリガー。",
+    notes: "愉悦の要。確定ダメージ20%＆愉悦度バフ＆アッハタイム基礎速度連動＆開幕秘技アッハタイム。",
   },
   {
     id: "pearl",

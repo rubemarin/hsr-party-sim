@@ -735,10 +735,12 @@ export function runSimulation(input: RunSimInput): SimResult {
     syncRobinSummerDynamicBuffs();
   }
 
-  // 星神★アッハ 動的初期化（A6: 開幕行動順30%前進 + 実効速度125/150以上で愉悦度+120%/150%、E1: 開幕願力+5）
+  // 星神★アッハ 動的初期化（開幕願力0・A6: 開幕行動順30%前進 + 実効速度125/150以上で愉悦度+120%/150%、E1: 開幕願力+5）
   const aeonAhaActor = actors.find((a) => a.char.id === "aeon_aha");
   let aeonAhaE6Used = false;
+  let aeonAhaLaugh40Triggered = false;
   if (aeonAhaActor) {
+    aeonAhaActor.specialStacks = 0;
     const baseAv = 10000 / aeonAhaActor.stats.spd;
     aeonAhaActor.nextAv = Math.max(0, aeonAhaActor.nextAv - baseAv * 0.3);
     if (aeonAhaActor.slot.eidolon >= 1) {
@@ -763,13 +765,16 @@ export function runSimulation(input: RunSimInput): SimResult {
   const hasElationParty = actors.some(
     (a) => a.char.path === "elation" || a.char.elationSpec,
   );
-  // アッハの速度計算式（wikiwiki準拠）：80 + 1位×0.2 + 2位×0.1 + 3位×0.05 + 4位×0.025
+  // アッハの速度計算式（wikiwiki準拠）：基礎速度(通常80、星神★アッハ編成時はアッハ基礎速度94+餅12) + 1位×0.2 + 2位×0.1 + 3位×0.05 + 4位×0.025
   const elationSpds = actors
     .filter((a) => a.char.path === "elation" || a.char.elationSpec)
     .map((a) => a.stats.spd)
     .sort((a, b) => b - a);
+  const ahaBaseSpd = aeonAhaActor
+    ? aeonAhaActor.char.base.spd + (aeonAhaActor.lc.id === "when_first_aha_rings" ? 12 : 0)
+    : 80;
   const ahaSpeed =
-    80 +
+    ahaBaseSpd +
     (elationSpds[0] ?? 0) * 0.2 +
     (elationSpds[1] ?? 0) * 0.1 +
     (elationSpds[2] ?? 0) * 0.05 +
@@ -777,7 +782,13 @@ export function runSimulation(input: RunSimInput): SimResult {
   const ahaBaseAv = 10000 / Math.max(80, ahaSpeed);
   let ahaTimeNextAv = hasElationParty ? ahaBaseAv : Infinity;
   // 動的 爆笑ネタ（チーム共有）＆ 爆笑の褒美（各キャラ別・アッハタイム終了時に変換、2T継続）
-  let laughPool = hasElationParty ? 20 : 0; // 星神アッハ秘技・開幕初期ネタ考慮
+  let laughPool = aeonAhaActor
+    ? aeonAhaActor.lc.id === "when_first_aha_rings"
+      ? 10
+      : 0
+    : hasElationParty
+      ? 20
+      : 0;
   const laughRewards: number[] = actors.map(() => (hasElationParty ? 10 : 0));
 
   // 銀狼LV.999 動的状態（A2速度愉悦・シークレットスコアCR/CD自動変換・無敵プレイヤー結界）
@@ -812,6 +823,19 @@ export function runSimulation(input: RunSimInput): SimResult {
   const addLaughPool = (n: number) => {
     if (!hasElationParty || n <= 0) return;
     laughPool += n;
+    if (aeonAhaActor && !aeonAhaLaugh40Triggered && laughPool >= 40) {
+      aeonAhaLaugh40Triggered = true;
+      aeonAhaActor.specialStacks = Math.min(10, aeonAhaActor.specialStacks + 1);
+      applyDynamicBuffs(aeonAhaActor.slotIndex, [
+        {
+          id: "aeon_aha_talent_cd",
+          label: "爆笑ネタ40達成(味方CD+40%)",
+          target: "team",
+          durationTurns: 3,
+          mods: { cd: 40 },
+        },
+      ]);
+    }
     if (sw999Actor) {
       const cap = aeonAhaActor ? 360 : 240;
       sw999SecretScore = Math.min(cap, sw999SecretScore + n);
@@ -11446,7 +11470,16 @@ export function runSimulation(input: RunSimInput): SimResult {
         elationPowerOverride: ygElation,
         elationDefIgnoreBonus: yaoguangActor.slot.eidolon >= 1 ? 20 : 0,
       });
-      addDamage(actor, "elation", dRes.mainDmg, dkjSpec.label, false, dRes.buffCount);
+      addDamage(yaoguangActor, "elation", dRes.mainDmg, dkjSpec.label, false, dRes.buffCount);
+    }
+    // 星神★アッハ：通常・スキルで願力+1（上限10）、戦闘スキルで爆笑ネタ+10
+    if (actor.char.id === "aeon_aha") {
+      if (spec.category === "basic" || spec.label === actor.char.skill.label) {
+        actor.specialStacks = Math.min(10, actor.specialStacks + 1);
+      }
+      if (spec.label === actor.char.skill.label) {
+        addLaughPool(10);
+      }
     }
     // パール：愉悦スキル「理性の描画、愉悦の脱構築」で付与された味方次回攻撃への追加愉悦ダメージ
     if (pearlActor && spec.multiplier > 0 && pearlElationFollowReady[actor.slotIndex] && pearlElationFollowMult > 0) {
@@ -11516,7 +11549,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           activeBuffs,
           laughCount: Math.max(1, laughRewards[pearlModelActor.slotIndex] ?? pReward),
         });
-        addDamage(pearlModelActor, "elation", pModelElat.mainDmg, "星月の幻造(底本参照愉悦)", false, pModelElat.buffCount);
+        addDamage(actor, "elation", pModelElat.mainDmg, "星月の幻造(底本参照愉悦)", false, pModelElat.buffCount);
       }
     }
     if (actor.char.id === "pearl" && spec.category === "ultimate") {
@@ -12161,6 +12194,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (feiyinActor) syncFeiyinDynamicBuffs();
     if (consumeLaugh) {
       laughPool = aeonAhaActor ? Math.floor(laughPool * 0.1) : 0;
+      aeonAhaLaugh40Triggered = false;
     }
     if (hibanaActor) {
       if (hibanaActor.slot.eidolon >= 1) {
@@ -12973,6 +13007,10 @@ export function runSimulation(input: RunSimInput): SimResult {
   if (yaoguangActor) {
     addLaughPool(3);
   }
+  // 星神★アッハ 秘技：開幕AV 0.00で即座にアッハタイム（固定ネタ20、ネタ非消費）
+  if (aeonAhaActor && hasElationParty) {
+    triggerAhaTime({ fixedLaugh: 20, consumeLaugh: false });
+  }
   // ヒアンシー 秘技「お日様ぽかぽか」：開幕全体治癒（全キャラ＋場にいる記憶精霊）
   if (hyacineActor) {
     const hHp = getHyacineEffHp();
@@ -13591,6 +13629,10 @@ export function runSimulation(input: RunSimInput): SimResult {
       // パール A4「感受性の許容差」：味方のターン開始時にパールが「爆笑の褒美」+5
       if (pearlActor) {
         addPearlReward(5);
+      }
+      // 星神★アッハ 天賦：愉悦の使令(メインキャリー)のターン開始時に願力+1（上限10）
+      if (aeonAhaActor && nextActor.slotIndex === 0 && nextActor.slotIndex !== aeonAhaActor.slotIndex) {
+        aeonAhaActor.specialStacks = Math.min(10, aeonAhaActor.specialStacks + 1);
       }
       // 飛霄：ターン開始時に天賦追撃1T1回・E2上限リセット（A2前ターン追撃未発動なら飛黄+1）
       if (nextActor.char.id === "feixiao") {
