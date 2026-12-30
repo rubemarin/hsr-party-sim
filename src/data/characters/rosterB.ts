@@ -203,7 +203,7 @@ export const ROSTER_B: CharacterDef[] = [
         },
       ],
     },
-    specialUltStacks: 8,
+    specialUltStacks: 10,
     gainStackOnAllyAction: 1,
     fua: {
       trigger: "everyNActions",

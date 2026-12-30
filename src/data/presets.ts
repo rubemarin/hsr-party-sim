@@ -205,7 +205,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "火花 愉悦（爻光・星神アッハ・パール）",
     category: "uraniwa2r",
     sheetRefDpa: 138714,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=81e6858f091fbaa4bf6de2659ca0ea3ec63b44ad",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=4365f9e1effe300d93394ec4c9253493d0a4f465",
     slots: [
       slot("hibana", "dazzling_world", "magical_girl", "stream_heaven"),
       slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
