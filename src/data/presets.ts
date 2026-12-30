@@ -337,7 +337,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "黄泉2凸（千治刃・ロビン夏空・ヒアンシー）",
     category: "uraniwa2r",
     sheetRefDpa: 142420,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=9b6cc1c61ab4e6d1de9d48f18cc6a8e44cc54b1a",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=3354b5ec9bc78c409ddfeda3914631b7519e7b3a",
     slots: [
       slot("acheron", "along_the_passing_shore", "eagle", "izumo", { eidolon: 2 }),
       slot("blade_senji", "new_body_forged_in_purgatory", "master_artisan", "bone_collection"),
