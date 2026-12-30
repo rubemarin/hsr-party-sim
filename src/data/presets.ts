@@ -317,11 +317,18 @@ export const PRESET_TEAMS: SavedTeam[] = [
     name: "丹恒・飲月（サンデー・花火・丹恒騰荒）",
     category: "uraniwa2r",
     sheetRefDpa: 104010,
-    asagiUrl: "https://honkai.asagi-game.com/report?key=4fc2f356249210fb2d9637f8ac3b82a48e85340d",
+    asagiUrl: "https://honkai.asagi-game.com/report?key=a1b25025977db54a01bc1cf25207a7ca46192ea5",
     slots: [
-      slot("danheng_il", "brighter_than_the_sun", "heretic", "stream_heaven"),
-      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
-      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka"),
+      slot("danheng_il", "brighter_than_the_sun", "heretic", "stream_heaven", {
+        targetSpdOverride: 106.6,
+        mains: { body: "cd", feet: "atkPct", orb: "atkPct", rope: "atkPct" },
+      }),
+      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka", {
+        targetSpdOverride: 161.3,
+      }),
+      slot("sparkle", "earthly_escapade", "sacerdos", "lushaka", {
+        targetSpdOverride: 162,
+      }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
     ],
   },

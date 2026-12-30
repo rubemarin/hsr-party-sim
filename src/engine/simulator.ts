@@ -5306,6 +5306,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   const dhilKienOn = Boolean(dhilActor && dhilActor.slot.kienSeikon !== false);
   let dhilSquama = dhilActor ? 1 : 0;
   let dhilKienSpSpentTracker = 0;
+  let dhilKienSquamaSpent = 0; // 逆鱗消費もSP消費としてカウント
   let dhilKienFuaInProgress = false;
   let dhilHeartStacks = 0;
   let dhilOutburstStacks = 0;
@@ -9053,10 +9054,10 @@ export function runSimulation(input: RunSimInput): SimResult {
       } else if (actor.slotIndex !== dhilActor.slotIndex && spec.category === "ultimate" && dhilActor.slot.eidolon >= 6) {
         dhilE6ResStacks = Math.min(3, dhilE6ResStacks + 1);
       }
-      // 丹恒・飲月 奇縁星魂「滄海に月沈み、波静まる」：味方がSPを5消費するたび、3T与ダメ+240%＆6段全体500%(通常扱い)＆逆鱗+1
-      if (dhilKienOn && !dhilKienFuaInProgress && spConsumed - dhilKienSpSpentTracker >= 5) {
+      // 丹恒・飲月 奇縁星魂「滄海に月沈み、波静まる」：味方がSP（逆鱗含む）を5消費するたび、3T与ダメ+240%＆6段全体500%(通常扱い)＆逆鱗+1
+      if (dhilKienOn && !dhilKienFuaInProgress && spConsumed + dhilKienSquamaSpent - dhilKienSpSpentTracker >= 5) {
         dhilKienFuaInProgress = true;
-        while (spConsumed - dhilKienSpSpentTracker >= 5) {
+        while (spConsumed + dhilKienSquamaSpent - dhilKienSpSpentTracker >= 5) {
           dhilKienSpSpentTracker += 5;
           applyDynamicBuffs(dhilActor.slotIndex, [
             { id: "dhil_kien_dmg", label: "奇縁星魂(与ダメ+240%)", target: "self", durationTurns: 3, mods: { dmgBonus: 240 } },
@@ -13884,6 +13885,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             dhilSquama -= sqUsed;
             chosen = { ...nextActor.char.skill, spDelta: -(3 - sqUsed) };
             if (sqUsed > 0) {
+              dhilKienSquamaSpent += sqUsed;
               grantRinSpReaction(nextActor, sqUsed);
               onAllySpSpentForMisha(sqUsed);
               onAllySpSpentForSparkle(sqUsed);
@@ -13902,6 +13904,7 @@ export function runSimulation(input: RunSimInput): SimResult {
               spDelta: -(2 - sqUsed),
             };
             if (sqUsed > 0) {
+              dhilKienSquamaSpent += sqUsed;
               grantRinSpReaction(nextActor, sqUsed);
               onAllySpSpentForMisha(sqUsed);
               onAllySpSpentForSparkle(sqUsed);
@@ -13919,6 +13922,7 @@ export function runSimulation(input: RunSimInput): SimResult {
               spDelta: -(1 - sqUsed),
             };
             if (sqUsed > 0) {
+              dhilKienSquamaSpent += sqUsed;
               grantRinSpReaction(nextActor, sqUsed);
               onAllySpSpentForMisha(sqUsed);
               onAllySpSpentForSparkle(sqUsed);
