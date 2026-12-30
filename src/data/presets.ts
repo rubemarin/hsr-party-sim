@@ -352,10 +352,26 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 51185,
     asagiUrl: "https://honkai.asagi-game.com/report?key=ecf3bca0b44c35c1a9e5c28dafd63f62872effc5",
     slots: [
-      slot("jing_yuan", "before_dawn", "grand_duke", "banana"),
-      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka"),
-      slot("robin_summer", "lc_23063", "savior", "amphoreus"),
-      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
+      slot("jing_yuan", "before_dawn", "grand_duke", "banana", {
+        mains: { body: "cr", feet: "atkPct", orb: "atkPct", rope: "atkPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 5, cd: 19 },
+      }),
+      slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { spd: 20, cd: 4 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { spd: 6, hpPct: 18 },
+      }),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { atkPct: 24 },
+      }),
     ],
   },
 ];
