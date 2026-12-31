@@ -307,23 +307,31 @@ export const PRESET_TEAMS: SavedTeam[] = [
   },
   {
     id: "preset-welt-hyper",
-    name: "ヴェルト（サンデー・花火・丹恒騰荒）",
+    name: "6凸ヴェルト（サンデー・花火・丹恒騰荒）",
     category: "uraniwa2r",
-    sheetRefDpa: 39112,
+    sheetRefDpa: 71151,
     asagiUrl: "https://honkai.asagi-game.com/report?key=683bd36b0a990022b01274568b915bf82965fcb1",
     slots: [
       slot("welt", "in_the_name_of_the_world", "pioneer", "banana", {
-        targetSpdOverride: 102,
+        eidolon: 6,
         mains: { body: "cr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 6, cd: 18 },
       }),
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka", {
-        targetSpdOverride: 161.3,
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cd: 9, spd: 15 },
       }),
       slot("sparkle", "earthly_escapade", "sacerdos", "lushaka", {
-        targetSpdOverride: 162,
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cd: 11, spd: 13 },
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "err" },
         aiPolicy: "alwaysBasic",
+        manualSubRolls: { atkPct: 12, spd: 8, cr: 4 },
       }),
     ],
   },
@@ -530,6 +538,202 @@ export const PRESET_TEAMS: SavedTeam[] = [
         mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "err" },
         aiPolicy: "alwaysBasic",
         manualSubRolls: { spd: 5, atkPct: 12 },
+      }),
+    ],
+  },
+  {
+    id: "preset-feixiao-fushito",
+    name: "飛霄（不死途・ロビン夏空・丹恒騰荒）",
+    category: "uraniwa2r",
+    sheetRefDpa: 86418,
+    slots: [
+      slot("feixiao", "lc_23031", "relic_120", "planar_315", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 8, cd: 16 },
+      }),
+      slot("fushito", "end_of_a_certain_lie", "grand_duke", "thousand_stars", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 13, cd: 11 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { hpPct: 15, spd: 9 },
+      }),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { cr: 20, cd: 4 },
+      }),
+    ],
+  },
+  {
+    id: "preset-rappa-superbreak",
+    name: "乱破超撃破（流離人・ダリア・霊砂）",
+    category: "uraniwa2r",
+    sheetRefDpa: 43180,
+    slots: [
+      slot("rappa", "lc_23033", "iron_cavalry", "kalpagni", {
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { be: 20, spd: 2, atkPct: 2 },
+      }),
+      slot("fugue", "long_road_leads_home", "iron_cavalry", "talia_subspace", {
+        mains: { body: "ehr", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { be: 18, spd: 6 },
+      }),
+      slot("dahlia", "never_forget_her_flame", "iron_cavalry", "kalpagni", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { be: 11, spd: 13 },
+      }),
+      slot("lingsha", "scent_alone_stays_true", "iron_cavalry", "kalpagni", {
+        mains: { body: "heal", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { be: 10, spd: 14 },
+      }),
+    ],
+  },
+  {
+    id: "preset-boothill-superbreak",
+    name: "ブートヒル超撃破（流離人・ダリア・霊砂）",
+    category: "uraniwa2r",
+    sheetRefDpa: 33115,
+    slots: [
+      slot("boothill", "lc_23027", "iron_cavalry", "talia_subspace", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { be: 20, atkPct: 2, cr: 2 },
+      }),
+      slot("fugue", "long_road_leads_home", "iron_cavalry", "talia_subspace", {
+        mains: { body: "ehr", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { be: 18, spd: 6 },
+      }),
+      slot("dahlia", "never_forget_her_flame", "iron_cavalry", "kalpagni", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { be: 16, spd: 8 },
+      }),
+      slot("lingsha", "scent_alone_stays_true", "iron_cavalry", "kalpagni", {
+        mains: { body: "heal", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { be: 16, spd: 8 },
+      }),
+    ],
+  },
+  {
+    id: "preset-blade-sunday",
+    name: "刃（サンデー・ロビン夏空・ヒアンシー）",
+    category: "uraniwa2r",
+    sheetRefDpa: 31242,
+    slots: [
+      slot("blade", "lc_23009", "relic_113", "bone_collection", {
+        mains: { body: "cd", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { hpPct: 7, cr: 8, cd: 4, spd: 5 },
+      }),
+      slot("sunday", "a_grounded_ascent", "sacerdos", "broken_keel", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { hpPct: 1, cd: 20, spd: 3 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysBasic",
+        manualSubRolls: { cr: 5, cd: 11, spd: 8 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cd: 15, spd: 9 },
+      }),
+    ],
+  },
+  {
+    id: "preset-jingliu-sunday",
+    name: "鏡流（サンデー・ロビン夏空・ヒアンシー）",
+    category: "uraniwa2r",
+    sheetRefDpa: 35296,
+    slots: [
+      slot("jingliu", "lc_23014", "scholar", "bone_collection", {
+        mains: { body: "hpPct", feet: "spd", orb: "elemDmg", rope: "hpPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { hpPct: 16, cr: 4, cd: 2, spd: 2 },
+      }),
+      slot("sunday", "a_grounded_ascent", "sacerdos", "broken_keel", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { hpPct: 1, cd: 20, spd: 3 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "cd", feet: "hpPct", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysBasic",
+        manualSubRolls: { cr: 5, cd: 11, spd: 8 },
+      }),
+      slot("hyacine", "may_rainbows_stay_in_the_sky", "valkyrie", "giant_tree", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { cd: 15, spd: 9 },
+      }),
+    ],
+  },
+  {
+    id: "preset-ellen-astra",
+    name: "エレン（アストラ・ロビン夏空・フォフォ）",
+    category: "uraniwa2r",
+    sheetRefDpa: 156504,
+    slots: [
+      slot("ellen", "lc_23066", "heretic", "banana", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 13, cd: 5, spd: 6 },
+      }),
+      slot("astra_yao", "lc_23067", "heretic", "lushaka", {
+        mains: { body: "cd", feet: "atkPct", orb: "atkPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { cr: 13, cd: 11 },
+      }),
+      slot("robin_summer", "lc_23063", "savior", "amphoreus", {
+        mains: { body: "hpPct", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { hpPct: 15, spd: 9 },
+      }),
+      slot("huohuo", "night_of_fright", "valkyrie", "vonwacq", {
+        mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { cr: 8, spd: 16 },
+      }),
+    ],
+  },
+  {
+    id: "preset-firefly-phosphor",
+    name: "燐光ホタル逆撃破（終焉開拓者・ダリア・霊砂）",
+    category: "uraniwa2r",
+    sheetRefDpa: 368325,
+    slots: [
+      slot("firefly_phosphor", "lc_23068", "relic_136", "kalpagni", {
+        mains: { body: "cd", feet: "spd", orb: "elemDmg", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 7, cd: 8, spd: 9 },
+      }),
+      slot("trailblazer_finality", "lc_23070", "relic_135", "lushaka", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysBasic",
+        manualSubRolls: { cr: 19, cd: 3, spd: 2 },
+      }),
+      slot("dahlia", "never_forget_her_flame", "iron_cavalry", "kalpagni", {
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { be: 16, spd: 8 },
+      }),
+      slot("lingsha", "scent_alone_stays_true", "iron_cavalry", "kalpagni", {
+        mains: { body: "heal", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { be: 10, spd: 14 },
       }),
     ],
   },
