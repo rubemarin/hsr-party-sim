@@ -79,7 +79,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
         mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
-        aiPolicy: "spPositive",
+        aiPolicy: "alwaysBasic",
         manualSubRolls: { atkPct: 16, spd: 8 },
       }),
     ],
@@ -323,7 +323,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
         targetSpdOverride: 162,
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
-        aiPolicy: "spPositive",
+        aiPolicy: "alwaysBasic",
       }),
     ],
   },
@@ -410,7 +410,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
         targetSpdOverride: 161.3,
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
-        aiPolicy: "spPositive",
+        aiPolicy: "alwaysBasic",
       }),
     ],
   },
@@ -474,7 +474,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
         targetSpdOverride: 162,
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
-        aiPolicy: "spPositive",
+        aiPolicy: "alwaysBasic",
       }),
     ],
   },
@@ -528,7 +528,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
       }),
       slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
         mains: { body: "atkPct", feet: "atkPct", orb: "atkPct", rope: "err" },
-        aiPolicy: "spPositive",
+        aiPolicy: "alwaysBasic",
         manualSubRolls: { spd: 5, atkPct: 12 },
       }),
     ],

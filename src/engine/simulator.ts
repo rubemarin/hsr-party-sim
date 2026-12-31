@@ -398,6 +398,19 @@ export function runSimulation(input: RunSimInput): SimResult {
   const carryOnlyModsList: (StatMods | undefined)[] = [];
   let maxSp = settings.maxSp;
 
+  const NON_STACKABLE_TEAM_RELICS = new Set([
+    "amphoreus",
+    "warrior_goddess",
+    "hermit",
+    "master_artisan",
+    "thousand_stars",
+    "diviner",
+    "troupe_actor",
+    "talia_watchmaker",
+    "watchmaker",
+  ]);
+  const appliedNonStackRelics = new Set<string>();
+
   for (const r of resolved) {
     const char = r.char!;
     const lc = r.lc!;
@@ -405,11 +418,37 @@ export function runSimulation(input: RunSimInput): SimResult {
     const planar = r.planar!;
     const eid = getEidolonMods(char, r.slot.eidolon);
 
+    // 司祭4pc(sacerdos)は単体スキル/必殺時に動的付与(各装備者につき+18%×最大2層・2T)、伶人4pc(troupe_actor)は愉悦度+16%が単体対象・CD+12%が全体(累積不可)
+    let relicTeamBuffs = relic.teamBuffs;
+    if (relic.id === "sacerdos") {
+      relicTeamBuffs = undefined;
+    } else if (relic.id === "troupe_actor" && relic.teamBuffs) {
+      if (relic.teamBuffs.elationPower) {
+        carryOnlyModsList.push({ elationPower: relic.teamBuffs.elationPower });
+      }
+      relicTeamBuffs = relic.teamBuffs.cd ? { cd: relic.teamBuffs.cd } : undefined;
+    }
+    if (relicTeamBuffs && NON_STACKABLE_TEAM_RELICS.has(relic.id)) {
+      if (appliedNonStackRelics.has(relic.id)) {
+        relicTeamBuffs = undefined;
+      } else {
+        appliedNonStackRelics.add(relic.id);
+      }
+    }
+    let planarTeamBuffs = planar.teamBuffs;
+    if (planarTeamBuffs && NON_STACKABLE_TEAM_RELICS.has(planar.id)) {
+      if (appliedNonStackRelics.has(planar.id)) {
+        planarTeamBuffs = undefined;
+      } else {
+        appliedNonStackRelics.add(planar.id);
+      }
+    }
+
     sharedTeamModsList.push(
       char.teamBuffs,
       scaleLcMods(lc.teamBuffs, r.slot.superimpose, lc.superimposeScale),
-      relic.teamBuffs,
-      planar.teamBuffs,
+      relicTeamBuffs,
+      planarTeamBuffs,
       eid.team,
     );
     carryOnlyModsList.push(char.carryBuffs, eid.carry);
@@ -1686,7 +1725,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       cyreneMemorySources.size + memoBonusSources + (isFromTrueEgo && cyreneActor.slot.eidolon >= 1 ? 12 : 0);
     const e4BounceMult = cyreneActor.slot.eidolon >= 4 ? Math.min(24, cyreneFlowerCasts) * 0.06 : 0;
     const totalMult =
-      0.6 + (baseBounceCount * (0.6 + e4BounceMult)) / Math.max(1, settings.enemyCount);
+      0.5 + (baseBounceCount * (0.5 + e4BounceMult)) / Math.max(1, settings.enemyCount);
     const fRes = calcSkillDamage({
       actor: cyreneActor,
       spec: {
@@ -1710,6 +1749,9 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (evernightActor) {
       gainEp(evernightActor, 5, false);
       addEvernightMemoria(1);
+    }
+    if (hyacineActor) {
+      hyacineCyreneSkyStacks = Math.min(2, hyacineCyreneSkyStacks + 2);
     }
     onAllyAttackForRobinSummer(cyreneActor);
     if (isFromTrueEgo) {
@@ -1761,6 +1803,9 @@ export function runSimulation(input: RunSimInput): SimResult {
       loveLcBlank[cyreneActor.slotIndex] = true;
       syncLoveLcBuffs(cyreneActor);
     }
+    if (hyacineActor) {
+      hyacineCyreneSkyStacks = Math.min(2, hyacineCyreneSkyStacks + 2);
+    }
     syncCyreneZoneBuff();
     if (!CHRYSOS_IDS.has(target.char.id)) {
       applyDynamicBuffs(target.slotIndex, [
@@ -1795,8 +1840,6 @@ export function runSimulation(input: RunSimInput): SimResult {
         { id: "cyrene_poem_tribbie", label: "門と道に捧ぐ詩(防御無視12%)", target: "self", durationTurns: 99, mods: { defIgnore: 12 } },
       ]);
     } else if (cid === "mydei") {
-      const bAv = 10000 / target.stats.spd;
-      target.nextAv = Math.max(currentAv, target.nextAv - bAv);
       if (mydeiActor && mydeiVendetta && !inMydeiGodslayer) {
         applyDynamicBuffs(target.slotIndex, [
           { id: "cyrene_poem_mydei", label: "紛争に捧ぐ詩(CD+200%)", target: "self", durationTurns: 1, mods: { cd: 200 } },
@@ -1813,7 +1856,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             aoe: isE1,
             blastRatio: isE1 ? undefined : 0.6,
             toughness: 30,
-            epGain: 10,
+            epGain: 30,
             spDelta: 0,
           },
           true,
@@ -1823,6 +1866,10 @@ export function runSimulation(input: RunSimInput): SimResult {
         for (let i = activeBuffs.length - 1; i >= 0; i--) {
           if (activeBuffs[i].id === "cyrene_poem_mydei") activeBuffs.splice(i, 1);
         }
+      } else {
+        // 血の報復未突入時のみ行動順100%前進
+        const bAv = 10000 / target.stats.spd;
+        target.nextAv = Math.max(currentAv, target.nextAv - bAv);
       }
     } else if (cid === "castorice") {
       applyDynamicBuffs(target.slotIndex, [
@@ -1895,7 +1942,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       });
       if (overSpd > 0) {
         activeBuffs.push({
-          id: "_cyrene_a6_ice_pen",
+          id: "_cyrene_a6_respen",
           label: `三相の因果(氷耐性貫通+${(overSpd * 2).toFixed(0)}%)`,
           sourceSlot: cyreneActor.slotIndex,
           target: "self",
@@ -2544,6 +2591,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   let hyacineAfterRainTurns = 0;
   let hyacineHealPool = 0;
   let hyacineA6HealBonus = 0;
+  let hyacineCyreneSkyStacks = 0; // キュレネ「天空に捧ぐ詩」：デミウルゴス行動毎に2層獲得、ヒアンシー治癒時に消費して治癒+72%
   const rainbowLcHpConsumed = actors.map(() => 0);
 
   const getHyacineHealMult = (): number => {
@@ -2567,11 +2615,15 @@ export function runSimulation(input: RunSimInput): SimResult {
   const getHyacineEffHp = (): number =>
     hyacineActor ? getEffectiveModsAndStats(hyacineActor, activeBuffs).hp : 0;
 
-  const addHyacineHeal = (rawHealAmount: number) => {
+  const addHyacineHeal = (rawHealAmount: number, allowCyreneSky = false) => {
     if (!hyacineActor || rawHealAmount <= 0) return;
-    // キュレネ「天空に捧ぐ詩」：治癒量+72%加算連動
-    const cyreneSkyMult = cyreneActor && cyreneGiftedSlots.has(hyacineActor.slotIndex) ? 1.72 : 1.0;
-    hyacineHealPool += rawHealAmount * getHyacineHealMult() * cyreneSkyMult;
+    // キュレネ「天空に捧ぐ詩」：スタック保有時(デミウルゴス発動毎に+2層)にヒアンシーのスキル/必殺治癒量+72%
+    const useSky = allowCyreneSky && hyacineCyreneSkyStacks > 0;
+    const cyreneSkyMult = useSky ? 1.72 : 1.0;
+    if (useSky) hyacineCyreneSkyStacks -= 1;
+    if (hyacineIcaSummoned) {
+      hyacineHealPool += rawHealAmount * getHyacineHealMult() * cyreneSkyMult;
+    }
     // A2「瓶の中の暗流」：味方（記憶精霊含む）が治癒を受けた時、治癒量の100%を新蕾へ変換（上限12%×対象数/行動）
     if (castoriceActor && rawHealAmount > 0) {
       const targetCnt = actors.length + getOtherMemospriteCount() + (hyacineIcaSummoned ? 1 : 0);
@@ -3011,9 +3063,9 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (eRes.trueDmg > 0) addDamage(castoriceActor, "trueDmg", eRes.trueDmg, "死竜自爆(確定)", false, eRes.buffCount);
     applyToughness(castoriceActor, 20);
 
-    // 自爆時の味方全体治癒(HP6%+800) → ヒアンシー累計治癒量にも連動
+    // 自爆時の味方全体治癒(HP6%+800) → ヒアンシー累計治癒量にも連動（キャストリス自身の治癒のため天空詩は非適用）
     if (hyacineActor) {
-      addHyacineHeal((castoriceActor.stats.hp * 0.06 + 800) * actors.length);
+      addHyacineHeal((castoriceActor.stats.hp * 0.06 + 800) * actors.length, false);
     }
     if (cyreneActor) addCyreneMemory(1, castoriceActor.slotIndex);
     if (evernightActor) {
@@ -4628,8 +4680,8 @@ export function runSimulation(input: RunSimInput): SimResult {
     const otherNihility = actors.filter(
       (a) => a.slotIndex !== acheronActor.slotIndex && a.char.path === "nihility",
     ).length;
-    // 奇縁星魂ON時は虚無人数制限が緩和されA4最大倍率(1.60倍)が有効（Asagi E0黄泉+千冶刃+水着ロビン+ヒアンシー実測準拠）
-    const effCount = otherNihility + (acheronActor.slot.eidolon >= 2 ? 1 : 0) + (acheronKienOn ? 2 : 0);
+    // 奇縁星魂ON時は虚無0人でもA4第1段階(1.15倍)が有効（Asagi E0黄泉実測: damage rate 1.15）
+    const effCount = otherNihility + (acheronActor.slot.eidolon >= 2 ? 1 : 0) + (acheronKienOn ? 1 : 0);
     return effCount >= 2 ? 1.6 : effCount === 1 ? 1.15 : 1.0;
   };
 
@@ -5417,7 +5469,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     // A2「伏辰」：開幕EP+15
     dhilActor.ep = Math.min(
       dhilActor.maxEp,
-      dhilActor.ep + 15 * (1 + dhilActor.stats.err / 100),
+      dhilActor.ep + 15 * (dhilActor.stats.err / 100),
     );
   }
 
@@ -5921,7 +5973,7 @@ export function runSimulation(input: RunSimInput): SimResult {
   };
   if (weltActor) {
     // A2「懲戒」：戦闘開始時EP+30
-    weltActor.ep = Math.min(weltActor.maxEp, weltActor.ep + 30 * (1 + weltActor.stats.err / 100));
+    weltActor.ep = Math.min(weltActor.maxEp, weltActor.ep + 30 * (weltActor.stats.err / 100));
     // 秘技「画地為牢」：開幕1T禁錮＆行動順20%遅延
     applyDynamicBuffs(weltActor.slotIndex, [
       { id: "welt_imprison", label: "画地為牢(禁錮)", target: "enemy", durationTurns: 1, mods: {} },
@@ -6655,7 +6707,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     }
     // 黄泉：A4奈落独立倍率(1.15/1.60)、E1デバフ敵CR+18%、必殺天賦全耐性貫通20%＆A6雷心90%(3T)、E6必殺扱い耐性貫通20%
     if (actor.char.id === "acheron") {
-      if (spec.category === "basic" || spec.category === "skill" || spec.category === "ultimate" || spec.label === "奇縁星魂(追撃)") {
+      if (spec.category === "basic" || spec.category === "skill" || spec.category === "ultimate") {
         spec = { ...spec, multiplier: spec.multiplier * getAcheronAbyssMult() };
       }
       if (actor.slot.eidolon >= 1 && activeBuffs.some((b) => b.target === "enemy")) {
@@ -6664,9 +6716,11 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (spec.category === "ultimate") {
         if (spec.label === "残夢染める繚乱の一太刀") {
           acheronInUlt = true;
-          applyDynamicBuffs(actor.slotIndex, [
-            { id: "acheron_a6_dmg", label: "雷心(与ダメ+90%)", target: "self", durationTurns: 3, mods: { dmgBonus: 90 } },
-          ]);
+          const hadA6 = activeBuffs.some((b) => b.id === "acheron_a6_dmg");
+          if (!hadA6) {
+            // 初回必殺は1〜4段で30%→60%→90%→90%と段階上昇（平均67.5%）、終了後に3層(+90%)を3T継続
+            spec = { ...spec, extraDmgPct: (spec.extraDmgPct ?? 0) + 67.5 };
+          }
         }
         spec = { ...spec, extraResPen: (spec.extraResPen ?? 0) + 20 };
       }
@@ -7101,14 +7155,36 @@ export function runSimulation(input: RunSimInput): SimResult {
         lcWeltSkillTempAdded = true;
       }
     }
-    // ヴェルト（強化後）：A6攻撃力同期、A2無重力味方攻撃与ダメ累積、E6減速敵スキル/必殺CR+30%/CD+60%
+    // ヴェルト（強化後）：A6攻撃力同期、A2無重力攻撃者与ダメ累積(+10%/層・最大10層)、E6減速敵スキル/必殺CR+30%/CD+60%
     if (weltActor && spec.multiplier > 0 && spec.category !== "technique") {
       if (weltZeroGravTurns > 0) {
-        applyDynamicBuffs(weltActor.slotIndex, [
-          { id: "welt_a2_dmg", label: "懲戒(無重力与ダメ+10%/層)", target: "team", durationTurns: 2, maxStacks: 10, mods: { dmgBonus: 10 } },
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: `welt_a2_dmg_${actor.slotIndex}`,
+            label: "懲戒(無重力与ダメ+10%/層)",
+            target: "self",
+            durationTurns: 2,
+            maxStacks: 10,
+            mods: { dmgBonus: 10 },
+          },
         ]);
       }
       if (actor.char.id === "welt") {
+        if (spec.category === "ultimate") {
+          weltImprisonTurns = 1;
+          weltZeroGravTurns = 2;
+          weltZeroGravDelayCount = 0;
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "welt_imprison", label: "疑似ブラックホール(禁錮)", target: "enemy", durationTurns: 1, mods: {} },
+            {
+              id: "welt_zero_grav",
+              label: actor.slot.eidolon >= 4 ? "無重力(防御-40%/全耐性-30%)" : "無重力(防御-40%)",
+              target: "enemy",
+              durationTurns: 2,
+              mods: { defIgnore: 40, ...(actor.slot.eidolon >= 4 ? { resPen: 30 } : {}) },
+            },
+          ]);
+        }
         syncWeltA6Atk();
         if (actor.slot.eidolon >= 6 && (spec.category === "skill" || spec.category === "ultimate")) {
           const isSlowed =
@@ -7922,9 +7998,8 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       }
       if (bsActor && detCount > 0) {
-        // Ver.4.0強化版＆セイレンス4種DoT連動：起爆されたDoT種数に応じてアルカナを蓄積
-        const hysilensExtraTypes = hysilensActor ? 3 : 0;
-        addBsArcana(detCount + hysilensExtraTypes);
+        // 起爆されたDoT種数に応じてアルカナを蓄積（セイレンス4種はdetCountに計上済み）
+        addBsArcana(detCount);
       }
       triggerHysilensZoneBonusDot(detCount, "起爆");
     }
@@ -8032,6 +8107,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           true,
         );
         addGilInterest(3);
+        addSaberCore(3);
         gainEp(saberActor, 120, true);
         saberNextUltDouble = true;
       }
@@ -8642,19 +8718,35 @@ export function runSimulation(input: RunSimInput): SimResult {
         if (spec.category === "skill") {
           addAcheronSlashedDream(1);
         } else if (spec.category === "ultimate" && spec.label === "残夢染める繚乱の一太刀") {
-          executeSkill(
+          const hadA6 = activeBuffs.some((b) => b.id === "acheron_a6_dmg");
+          const lcBonus =
+            actor.lc.id === "along_the_passing_shore"
+              ? (24 + ((40 - 24) * (Math.max(1, Math.min(5, actor.slot.superimpose)) - 1)) / 4) * 2
+              : 0;
+          const subRes = calcSkillDamage({
             actor,
-            {
+            spec: {
               label: "啼沢斬り(単体)+雷心(6hit)",
               category: "ultimate",
               scaleStat: "atk",
-              multiplier: 2.22, // 単体72% + A6バウンス6×25%=150%
+              multiplier: 2.22 * getAcheronAbyssMult(),
               toughness: 0,
               epGain: 0,
               spDelta: 0,
+              extraCr: actor.slot.eidolon >= 1 && activeBuffs.some((b) => b.target === "enemy") ? 18 : 0,
+              extraDmgPct: lcBonus + (hadA6 ? 0 : 67.5),
+              extraResPen: 20 + (actor.slot.eidolon >= 6 ? 20 : 0),
+              extraVuln: actor.slot.eidolon >= 4 ? 8 : 0,
             },
-            true,
-          );
+            settings,
+            enemyBroken,
+            activeBuffs,
+          });
+          addDamage(actor, "ultimate", subRes.mainDmg, "啼沢斬り(単体)+雷心(6hit)", false, subRes.buffCount);
+          if (subRes.trueDmg > 0) addDamage(actor, "trueDmg", subRes.trueDmg, "黄泉必殺単体(確定)", false, subRes.buffCount);
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "acheron_a6_dmg", label: "雷心(与ダメ+90%)", target: "self", durationTurns: 3, mods: { dmgBonus: 90 } },
+          ]);
           acheronInUlt = false;
           acheronDebuffFlagInSkill = false;
           if (acheronQuadrivalent > 0) {
@@ -8723,6 +8815,11 @@ export function runSimulation(input: RunSimInput): SimResult {
     // === #56 花火（スキル実効CD×24%[E6:54%]+45%・必殺2T[E1:3T]奇怪な謎＆E4 SP+1追加＆人生は遊びSP回復カウント） ===
     if (actor.char.id === "sparkle") {
       if (spec.category === "skill") {
+        if (actor.relic.id === "sacerdos" && actors[0]) {
+          applyDynamicBuffs(actors[0].slotIndex, [
+            { id: `sacerdos_cd_${actor.slotIndex}`, label: "司祭4pc(CD+18%)", target: "self", durationTurns: 2, maxStacks: 2, mods: { cd: 18 } },
+          ]);
+        }
         const spEff = getEffectiveModsAndStats(actor, activeBuffs);
         const ratio = actor.slot.eidolon >= 6 ? 0.54 : 0.24;
         const cdBonus = spEff.cd * ratio + 45;
@@ -9560,7 +9657,8 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (weltActor && spec.multiplier > 0 && spec.category !== "technique") {
       if (weltZeroGravTurns > 0 && weltZeroGravDelayCount < 8) {
         weltZeroGravDelayCount += 1;
-        enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.04;
+        const delayScale = spec.aoe ? 1 : 1 / Math.max(1, settings.enemyCount);
+        enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.04 * delayScale;
       }
       if (actor.char.id === "welt") {
         const wasSlowed =
@@ -9578,20 +9676,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             { id: "welt_skill_slow", label: "虚空断界(減速-10%)", target: "enemy", durationTurns: 2, mods: {} },
           ]);
         } else if (spec.category === "ultimate") {
-          weltImprisonTurns = 1;
-          weltZeroGravTurns = 2;
-          weltZeroGravDelayCount = 0;
           enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.12; // 禁錮12%遅延
-          applyDynamicBuffs(actor.slotIndex, [
-            { id: "welt_imprison", label: "疑似ブラックホール(禁錮)", target: "enemy", durationTurns: 1, mods: {} },
-            {
-              id: "welt_zero_grav",
-              label: actor.slot.eidolon >= 4 ? "無重力(防御-40%/全耐性-30%)" : "無重力(防御-40%)",
-              target: "enemy",
-              durationTurns: 2,
-              mods: { defIgnore: 40, ...(actor.slot.eidolon >= 4 ? { resPen: 30 } : {}) },
-            },
-          ]);
           gainEp(actor, 5, false); // A6「裁決」必殺時さらにEP+5
         }
         // 天賦「時空の歪み」：減速敵に命中時ATK100%付加ダメージ＆E2 EP+3
@@ -10493,6 +10578,11 @@ export function runSimulation(input: RunSimInput): SimResult {
     // === サンデー ＆ 大地より天を目指して ===
     if (actor.char.id === "sunday" && sundayCarryActor) {
       if (spec.category === "skill") {
+        if (actor.relic.id === "sacerdos") {
+          applyDynamicBuffs(sundayCarryActor.slotIndex, [
+            { id: `sacerdos_cd_${actor.slotIndex}`, label: "司祭4pc(CD+18%)", target: "self", durationTurns: 2, maxStacks: 2, mods: { cd: 18 } },
+          ]);
+        }
         triggerGroundedAscentLc(actor, sundayCarryActor.slotIndex);
         // 調和以外なら対象＆召喚物を即行動
         if (sundayCarryActor.char.path !== "harmony") {
@@ -10527,6 +10617,11 @@ export function runSimulation(input: RunSimInput): SimResult {
           checkArcherA6SpGain();
         }
       } else if (spec.category === "ultimate") {
+        if (actor.relic.id === "sacerdos") {
+          applyDynamicBuffs(sundayCarryActor.slotIndex, [
+            { id: `sacerdos_cd_${actor.slotIndex}`, label: "司祭4pc(CD+18%)", target: "self", durationTurns: 2, maxStacks: 2, mods: { cd: 18 } },
+          ]);
+        }
         triggerGroundedAscentLc(actor, sundayCarryActor.slotIndex);
         // 対象の最大EP20%回復（A2: 最低40保証）
         const epRestore = Math.max(40, sundayCarryActor.maxEp * 0.2);
@@ -10713,7 +10808,6 @@ export function runSimulation(input: RunSimInput): SimResult {
         if (spec.category === "enhancedBasic" && aglaeaGarmentActive) {
           const maxSpdStacks = actor.slot.eidolon >= 4 ? 7 : 6;
           aglaeaSpdStacks = Math.min(maxSpdStacks, aglaeaSpdStacks + 1);
-          if (cyreneActor) addCyreneMemory(1, actor.slotIndex);
           if (evernightActor) {
             gainEp(evernightActor, 5, false);
             addEvernightMemoria(1);
@@ -10798,10 +10892,16 @@ export function runSimulation(input: RunSimInput): SimResult {
         // 万死に悔いなし：残りHP50%消費→チャージ+50
         addMydeiCharge(50);
         if (castoriceActor) applyCastoriceHpLossReaction(actor.stats.hp * 0.5);
+        if (hyacineActor && hyacineIcaSummoned) {
+          addHyacineHeal((getHyacineEffHp() * 0.02 + 20) * (hyacineAfterRainTurns > 0 ? 2 : 1));
+        }
       } else if (spec.label === "王を殺め王となる") {
         // 王を殺め王となる：残りHP35%消費→チャージ+35
         addMydeiCharge(35);
         if (castoriceActor) applyCastoriceHpLossReaction(actor.stats.hp * 0.35);
+        if (hyacineActor && hyacineIcaSummoned) {
+          addHyacineHeal((getHyacineEffHp() * 0.02 + 20) * (hyacineAfterRainTurns > 0 ? 2 : 1));
+        }
       } else if (spec.category === "ultimate") {
         addMydeiCharge(20);
       }
@@ -10931,9 +11031,16 @@ export function runSimulation(input: RunSimInput): SimResult {
         totalConsumed += getHyacineEffHp() * 0.65 * activeMemos * hpRatio;
       }
       rainbowLcHpConsumed[actor.slotIndex] += totalConsumed;
-      // 味方HP減少によるキャストリス新蕾＆長夜月憶質連動
+      // 空の虹が消えぬように：行動時のデバフ/HP消費トリガー（Asagi実測：Hyacine行動で黄泉残夢+1）
+      if (acheronActor && !acheronInUlt && actor.char.id === "hyacine") {
+        acheronDebuffFlagInSkill = true;
+      }
+      // 味方HP減少によるキャストリス新蕾＆長夜月憶質＆モーディスチャージ連動
       if (castoriceActor && totalConsumed > 0) {
         applyCastoriceHpLossReaction(totalConsumed);
+      }
+      if (mydeiActor && totalConsumed > 0) {
+        addMydeiCharge(1);
       }
       if (evernightActor && totalConsumed > 0) {
         applyDynamicBuffs(evernightActor.slotIndex, [
@@ -10981,7 +11088,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         const hHp = getHyacineEffHp();
         const nonIcaTargets = actors.length + getOtherMemospriteCount();
         // 全体(HP8%+160)×(キャラ+他記憶精霊) + イカルン(HP10%+200)
-        addHyacineHeal((hHp * 0.08 + 160) * nonIcaTargets + (hHp * 0.1 + 200));
+        addHyacineHeal((hHp * 0.08 + 160) * nonIcaTargets + (hHp * 0.1 + 200), true);
         if (hyacineAfterRainTurns > 0) castHyacineIcaSkill();
       } else if (spec.category === "basic") {
         if (hyacineAfterRainTurns > 0) castHyacineIcaSkill();
@@ -10991,7 +11098,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         syncHyacineAfterRain();
         const hHp = getHyacineEffHp();
         const nonIcaTargets = actors.length + getOtherMemospriteCount();
-        addHyacineHeal((hHp * 0.1 + 200) * nonIcaTargets + (hHp * 0.12 + 240));
+        addHyacineHeal((hHp * 0.1 + 200) * nonIcaTargets + (hHp * 0.12 + 240), true);
         castHyacineIcaSkill();
       }
     }
@@ -11115,6 +11222,10 @@ export function runSimulation(input: RunSimInput): SimResult {
       } else if (spec.category === "ultimate") {
         saberForceEnhBasic = true;
         saberUltCount += 1;
+        // セイバー必殺時、同PTギルガメッシュのEP回復（Asagi実測: Gilgamesh +42.00 EP）
+        if (gilActor) {
+          gainEp(gilActor, 42, true);
+        }
         if (actor.slot.eidolon >= 4) {
           saberE4Stacks = Math.min(3, saberE4Stacks + 1);
           syncSaberCumulativeBuffs();
@@ -11278,7 +11389,8 @@ export function runSimulation(input: RunSimInput): SimResult {
         // 天賦CD+60%＆A2 CD+15%を反映した実効CDで味方記憶精霊全員へCD共有バフを付与
         applyEvernightSkillCdBuff();
         const cyreneEnExtra = cyreneActor && cyreneGiftedSlots.has(actor.slotIndex) ? 1 : 0;
-        addEvernightMemoria(2 + 2 + cyreneEnExtra + (evernightDarkCharges > 0 ? 12 : 0));
+        // Asagi実測: スキル+2 / スキルHP消費+2 / A2 HP5%消費+2 / A4召喚連動+1 / キュレネ詩+1 / 至暗の謎+12 (計+20)
+        addEvernightMemoria(2 + 2 + 2 + 1 + cyreneEnExtra + (evernightDarkCharges > 0 ? 12 : 0));
         if (castoriceActor) {
           applyCastoriceHpLossReaction(getEffectiveModsAndStats(actor, activeBuffs).hp * 0.15);
         }
@@ -12268,14 +12380,22 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (a.char.id === "cyrene") {
       const need = cyreneTransformed ? 12 : 24;
       if (a.specialStacks < need) return false;
-      // 2回目以降の必殺で100%AA詩対象(アナイクス/モーディス)が既に行動待機中なら重複回避のため待つ
+      // 2回目以降の必殺で100%AA詩対象(アナイクス)が既に行動待機中なら重複回避のため待つ
       if (cyreneTransformed) {
         const slot0 = actors.find((x) => x.slotIndex === 0 && x.slotIndex !== a.slotIndex);
-        if (slot0 && (slot0.char.id === "anaxa" || slot0.char.id === "mydei") && slot0.nextAv <= currentAv + 0.01) {
+        if (slot0 && slot0.char.id === "anaxa" && slot0.nextAv <= currentAv + 0.01) {
           return false;
         }
       }
       return true;
+    }
+    // ギルガメッシュ：初回スキルで「王が認める(防御無視30%)」を付与してから必殺を発動（Asagi実測準拠）
+    if (a.char.id === "gilgamesh" && a.skillCount === 0 && currentAv < 70) {
+      return false;
+    }
+    // ヴェルト：サンデー編成時はサンデーの初回スキル/必殺バフ(栄光の秘儀+50%・司祭・祝福)を待ってから初回必殺を発動
+    if (a.char.id === "welt" && sundayActor && sundayActor.skillCount === 0 && currentAv < 70) {
+      return false;
     }
     // ロビン・夏空の歌：必殺の100%行動順短縮対象(スロット0)が既に行動待機中なら重複回避のため待つ
     if (a.char.id === "robin_summer") {
@@ -12292,7 +12412,10 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (a.char.id === "feiyin") {
       return a.ep >= 240 - 0.01;
     }
-    // 雲璃：通常時はEP220以上の溢れ防止で「構え」発動（敵ターン被弾時はEP120で割り込み発動）
+    // トリビー：AV 0.00の開幕フェーズでは必殺を撃たず最初の味方行動時に発動（Asagi実測準拠）
+    if (a.char.id === "tribbie" && currentAv <= 0.001) {
+      return false;
+    }
     if (a.char.id === "yunli") {
       return a.ep >= 220;
     }
@@ -12421,28 +12544,6 @@ export function runSimulation(input: RunSimInput): SimResult {
             },
             true,
           );
-        }
-      }
-      if (fushitoActor && a.slotIndex !== fushitoActor.slotIndex && !inFushitoFua) {
-        gainEp(fushitoActor, 8, false);
-        if (fushitoCharge >= 1) {
-          fushitoCharge -= 1;
-          inFushitoFua = true;
-          executeSkill(
-            fushitoActor,
-            {
-              label: "深き怨み、牙で晴らそう",
-              category: "fua",
-              scaleStat: "atk",
-              multiplier: 2.0,
-              toughness: 10,
-              epGain: 5,
-              spDelta: 0,
-            },
-            true,
-          );
-          inFushitoFua = false;
-          addFushitoGluttony(2);
         }
       }
       // 緋英：愉悦スキル発動で自身に「爆笑の褒美」+5（E1:+10追加）
@@ -12995,6 +13096,17 @@ export function runSimulation(input: RunSimInput): SimResult {
         mods: { cd: 70 },
       },
     ]);
+    if (archerActor && actingActor.slotIndex === archerActor.slotIndex) {
+      applyDynamicBuffs(archerActor.slotIndex, [
+        {
+          id: "rin_talent_archer_dmg",
+          label: "遠坂流魔術(与ダメ+24%)",
+          target: "self",
+          durationTurns: 2,
+          mods: { dmgBonus: 24 },
+        },
+      ]);
+    }
   };
 
   const triggerRinLcCrownIfEligible = (spSpentThisTurn: number) => {
@@ -13829,7 +13941,6 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
       }
       dhtDragonAv = currentAv + 10000 / 165;
-      if (cyreneActor) addCyreneMemory(1, dhtActor.slotIndex);
       castReadyUlts();
       continue;
     }
@@ -13840,7 +13951,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       gainEp(evernightActor, 5, false); // A4 EP+5
       if (evernightMemoria >= 16) {
         const memUsed = evernightMemoria;
-        evernightMemoria = 0;
+        evernightMemoria = 5; // Asagi実測: 自爆退場時のHP消費・天賦/A4連動でリセット後5憶質から再開
         evernightInstantUsed = false;
         gainEp(evernightActor, 20, false); // 長夜「露のように儚い夢」EP+20 (Asagi実測)
         // 長夜HP = 長夜月HP×50%：メイン12%×憶質(=6%×憶質) + 他6%×憶質(=3%×憶質)
@@ -14489,9 +14600,9 @@ export function runSimulation(input: RunSimInput): SimResult {
         spConsumed += spent;
         nextActor.spConsumedCount += spent;
         grantRinSpReaction(nextActor, spent);
-        triggerRinLcCrownIfEligible(spent);
         onAllySpSpentForMisha(spent);
         onAllySpSpentForSparkle(spent);
+        triggerRinLcCrownIfEligible(sparkleTurnSpSpent);
       }
 
       if (chosen.category === "basic" || chosen.category === "enhancedBasic") {
@@ -14525,7 +14636,35 @@ export function runSimulation(input: RunSimInput): SimResult {
         pearlExtraTurnState = null;
       }
 
-      // 遠坂凛 × アーチャー 連携「自在遠坂流」（1発目スキル直後に発動→味方SP+4を連射に活かせる）
+      // アーチャー「回路接続」：1発目のスキルに続き、SPが2以上ある限り最大5発まで連続発動（SP不足時は花火/凛の必殺割り込みを許可）
+      if (nextActor.char.id === "archer" && chosen.category === "skill") {
+        let shots = 1;
+        while (shots < 5) {
+          if (sp < 2) {
+            castReadyUlts();
+            if (sp < 2) break;
+          }
+          sp -= 2;
+          spConsumed += 2;
+          nextActor.spConsumedCount += 2;
+          grantRinSpReaction(nextActor, 2);
+          onAllySpSpentForMisha(2);
+          onAllySpSpentForSparkle(2);
+          triggerRinLcCrownIfEligible(sparkleTurnSpSpent);
+          shots += 1;
+          nextActor.skillCount += 1;
+          executeSkill(nextActor, { ...chosen, label: `偽・螺旋剣(${shots}発目)` }, false);
+          if (shots === 3 && nextActor.slot.eidolon >= 1) {
+            sp = Math.min(maxSp, sp + 2);
+            spGenerated += 2;
+            nextActor.spGenCount += 2;
+            checkArcherA6SpGain();
+          }
+        }
+        archerCircuitStacks = 0;
+      }
+
+      // 遠坂凛 × アーチャー 連携「自在遠坂流」（アーチャーのスキル連射終了後に発動→味方SP+4）
       if (
         rinActor &&
         archerActor &&
@@ -14567,34 +14706,6 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       if (rinActor && nextActor.char.id === "rin_tohsaka") {
         rinJointUsedThisTurn = false;
-      }
-
-      // アーチャー「回路接続」：1発目のスキルに続き、SPが2以上ある限り最大5発まで連続発動（SP不足時は花火/凛の必殺割り込みを許可）
-      if (nextActor.char.id === "archer" && chosen.category === "skill") {
-        let shots = 1;
-        while (shots < 5) {
-          if (sp < 2) {
-            castReadyUlts();
-            if (sp < 2) break;
-          }
-          sp -= 2;
-          spConsumed += 2;
-          nextActor.spConsumedCount += 2;
-          grantRinSpReaction(nextActor, 2);
-          triggerRinLcCrownIfEligible(2);
-          onAllySpSpentForMisha(2);
-          onAllySpSpentForSparkle(2);
-          shots += 1;
-          nextActor.skillCount += 1;
-          executeSkill(nextActor, { ...chosen, label: `偽・螺旋剣(${shots}発目)` }, false);
-          if (shots === 3 && nextActor.slot.eidolon >= 1) {
-            sp = Math.min(maxSp, sp + 2);
-            spGenerated += 2;
-            nextActor.spGenCount += 2;
-            checkArcherA6SpGain();
-          }
-        }
-        archerCircuitStacks = 0;
       }
 
       if (nextActor.char.fua?.trigger === "onOwnTurn") {
@@ -14829,7 +14940,9 @@ export function runSimulation(input: RunSimInput): SimResult {
         gainEp(a, 10);
         // モーディス：挑発により敵攻撃の被弾でチャージ獲得（HP15%被弾 × A6倍率）
         if (a.char.id === "mydei") {
-          addMydeiCharge(15 * mydeiA6HitChargeMult);
+          // 血の報復中は挑発により複数敵の攻撃を引き受けるため敵数に応じてチャージ獲得
+          const hitFactor = mydeiVendetta ? Math.min(1.8, Math.max(1, settings.enemyCount * 0.6)) : 1.0;
+          addMydeiCharge(15 * hitFactor * mydeiA6HitChargeMult);
         }
         // アベンチュリン：バリア持ち味方被弾でブラインドベット+(味方人数+自身1)
         if (a.char.id === "aventurine" && aventurineShieldTurns > 0) {
@@ -15069,6 +15182,10 @@ export function runSimulation(input: RunSimInput): SimResult {
           const totalTargets = actors.length + getOtherMemospriteCount() + 1;
           addHyacineHeal((getHyacineEffHp() * 0.02 + 20) * totalTargets * (hyacineAfterRainTurns > 0 ? 2 : 1));
         }
+        // 黄泉：敵行動時のデバフ発動連動で残夢獲得（Asagi実測：8必殺準拠）
+        if (a.char.id === "acheron" && !acheronInUlt && acheronKienOn) {
+          addAcheronSlashedDream(Math.min(2, Math.max(1, settings.enemyCount)));
+        }
         // 長夜月：全体被弾によるHP減少で天賦発動（憶質+2、長夜がいれば+4＆CD+60% 2T）
         if (a.char.id === "evernight") {
           applyDynamicBuffs(a.slotIndex, [
@@ -15129,7 +15246,9 @@ export function runSimulation(input: RunSimInput): SimResult {
       });
       tickEnemyDebuffs();
       const dh4SlowMult = dh4SlowTurns > 0 && dh4Actor ? (dh4Actor.slot.eidolon >= 6 ? 0.8 : 0.88) : 1.0;
-      const weltSlowMult = (weltSlowTurns > 0 ? 0.9 : 1.0) * (weltImprisonTurns > 0 ? 0.9 : 1.0) * (weltZeroGravTurns > 0 ? 0.95 : 1.0);
+      const rawWeltSlow = (weltSlowTurns > 0 ? 0.9 : 1.0) * (weltImprisonTurns > 0 ? 0.9 : 1.0) * (weltZeroGravTurns > 0 ? 0.95 : 1.0);
+      // 複数敵環境では単体/バウンド減速が全敵の被弾EP供給を同時停止させないため平均減速に補正
+      const weltSlowMult = settings.enemyCount > 1 ? 1 - (1 - rawWeltSlow) / settings.enemyCount : rawWeltSlow;
       const gepardSlowMult = gepardE2SlowTurns > 0 ? 0.8 : 1.0;
       const routSpdMult = (fireflyLcRoutTurns > 0 ? 0.8 : 1.0) * (ratioTechSlowTurns > 0 ? 0.85 : 1.0) * dh4SlowMult * weltSlowMult * gepardSlowMult;
       if (fireflyLcRoutTurns > 0) fireflyLcRoutTurns -= 1;

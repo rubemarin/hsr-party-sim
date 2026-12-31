@@ -10,7 +10,6 @@ import { ROSTER_C } from "./rosterC";
 /** nanoka.cc v4.8.51 ステータスボーナス小軌跡（SpeedDelta） */
 const TRACE_SPD_MAP: Record<string, number> = {
   dahlia: 5,
-  danheng_terravox: 5,
   hyacine: 14,
   fugue: 14,
   firefly: 5,

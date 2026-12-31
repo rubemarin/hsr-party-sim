@@ -438,10 +438,9 @@ export const ROSTER_A: CharacterDef[] = [
     releaseOrder: 360,
     archetype: "supportAtk",
     base: { hp: 1048, atk: 582, def: 776, spd: 97, maxEp: 135 },
-    traceSpd: 5,
-    targetSpd: 150,
+    targetSpd: 145,
     defaultMains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
-    defaultAI: "spPositive",
+    defaultAI: "alwaysBasic",
     // 小軌跡のみ静的(ATK28%+DEF22.5%+速度5)。A2同袍ATK15%・A4開幕40%前進＆同袍攻撃EP+6/龍霊15%前進・強化龍霊(同袍個別ステ参照)はすべて動的実装
     selfMods: { atkPct: 28, defPct: 22.5 },
     eidolons: {
