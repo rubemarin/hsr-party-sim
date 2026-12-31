@@ -7403,6 +7403,23 @@ export function runSimulation(input: RunSimInput): SimResult {
           extraDmgPct: (spec.extraDmgPct ?? 0) + (hertaInterpretation >= 42 ? 50 : 0),
         };
       } else if (spec.category === "ultimate") {
+        // 必殺発動時：ダメージ計算前にATK+80%(3T)および餅「触れてはならぬ領域へ」スキル/必殺与ダメ+60%(3T)を適用
+        applyDynamicBuffs(actor.slotIndex, [
+          { id: "the_herta_ult_atk", label: "魔法(ATK+80%)", target: "self", durationTurns: 3, mods: { atkPct: 80 } },
+        ]);
+        if (actor.lc.id === "into_the_unreachable_veil") {
+          const s = Math.max(1, Math.min(5, actor.slot.superimpose));
+          const dmgVal = 60 + ((100 - 60) * (s - 1)) / 4;
+          applyDynamicBuffs(actor.slotIndex, [
+            {
+              id: `lc_veil_dmg_${actor.slotIndex}`,
+              label: `触れてはならぬ領域へ(スキル/必殺+${dmgVal}%)`,
+              target: "self",
+              durationTurns: 3,
+              mods: { categoryDmgBonus: { skill: dmgVal, enhancedSkill: dmgVal, ultimate: dmgVal } },
+            },
+          ]);
+        }
         const e6Bonus =
           actor.slot.eidolon >= 6
             ? settings.enemyCount >= 3
@@ -7784,7 +7801,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
         grantCyreneFutureToAllies();
       } else if (actor.slotIndex !== cyreneActor.slotIndex) {
-        if (spec.category === "memo") {
+        if (spec.category === "memo" || (actor.char.id === "robin_summer" && spec.category === "fua")) {
           // A2「記憶の浄き子」：味方の記憶精霊行動時は未来非消費で追憶+1
           addCyreneMemory(1, actor.slotIndex);
         } else if (!isFromAllyTrigger && cyreneFuture[actor.slotIndex]) {
@@ -12464,8 +12481,8 @@ export function runSimulation(input: RunSimInput): SimResult {
         phainonKhaslanaAv = currentAv + (10000 / Math.max(30, khaslanaSpd)) / 8;
         syncPhainonBuffs();
       } else if (ready.char.id === "cyrene") {
-        const need = cyreneTransformed ? 12 : 24;
-        ready.specialStacks -= need;
+        // 初回必殺は追憶24で起動し12消費（残り12で即座に2連発目のデミウルゴス必殺を発動：Asagi Sim準拠）
+        ready.specialStacks -= 12;
         const wasFirst = !cyreneTransformed;
         if (wasFirst) {
           cyreneTransformed = true;
@@ -13680,14 +13697,11 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (dhtActor && Math.abs(currentAv - dhtDragonAv) < 0.01) {
       if (dhtDragonEnhanced > 0) {
         dhtDragonEnhanced -= 1;
-        const dRes = calcSkillDamage({
-          actor: dhtActor,
-          spec: { label: "龍霊(強化追撃)", category: "fua", scaleStat: "atk", multiplier: 0.8, aoe: true, toughness: 15, epGain: 0, spDelta: 0 },
-          settings,
-          enemyBroken,
-          activeBuffs,
-        });
-        addDamage(dhtActor, "fua", dRes.mainDmg, "龍霊(強化追撃)", true, dRes.buffCount);
+        executeSkill(
+          dhtActor,
+          { label: "龍霊(強化追撃)", category: "fua", scaleStat: "atk", multiplier: 0.8, aoe: true, toughness: 15, epGain: 0, spDelta: 0 },
+          true,
+        );
         if (dhtBondActor) {
           const e2Mult = dhtActor.slot.eidolon >= 2 ? 2 : 1;
           const bondMult = (0.8 + 0.4 / Math.max(1, settings.enemyCount)) * e2Mult;
