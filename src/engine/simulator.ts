@@ -1641,6 +1641,26 @@ export function runSimulation(input: RunSimInput): SimResult {
       loveLcVerse[cyreneActor.slotIndex] = true;
       syncLoveLcBuffs(cyreneActor);
     }
+    // キュレネA6「三相の因果」：動的実効速度180超過1毎の氷耐性貫通+2%(最大+120%)を最新速度で同期
+    const curCyreneSpd = getEffectiveActorSpd(cyreneActor);
+    if (curCyreneSpd >= 180) {
+      const overSpd = Math.min(60, curCyreneSpd - 180);
+      for (let i = activeBuffs.length - 1; i >= 0; i--) {
+        if (activeBuffs[i].id === "_cyrene_a6_respen") activeBuffs.splice(i, 1);
+      }
+      if (overSpd > 0) {
+        activeBuffs.push({
+          id: "_cyrene_a6_respen",
+          label: `三相の因果(氷耐性貫通+${(overSpd * 2).toFixed(0)}%)`,
+          sourceSlot: cyreneActor.slotIndex,
+          target: "self",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { resPen: overSpd * 2 },
+        });
+      }
+    }
     // バウンド回数：追憶を供給した味方キャラ＋味方記憶精霊の総数（最大6程度、E1真我は+12）
     const memoBonusSources = actors.filter(
       (a) => a.slotIndex !== cyreneActor.slotIndex && a.char.path === "remembrance" && cyreneMemorySources.has(a.slotIndex),
@@ -1669,6 +1689,11 @@ export function runSimulation(input: RunSimInput): SimResult {
     addDamage(cyreneActor, "memo", fRes.mainDmg, isFromTrueEgo ? "花と矢の舞曲(真我)" : "花と矢の舞曲", true, fRes.buffCount);
     if (fRes.trueDmg > 0) addDamage(cyreneActor, "trueDmg", fRes.trueDmg, "花と矢の舞曲(確定)", false, fRes.buffCount);
     cyreneFlowerCasts += 1;
+    // デミウルゴス精霊行動：長夜月A4(EP+5＆憶質+1)
+    if (evernightActor) {
+      gainEp(evernightActor, 5, false);
+      addEvernightMemoria(1);
+    }
     if (isFromTrueEgo) {
       if (cyreneActor.slot.eidolon >= 1) addCyreneMemory(6);
       cyreneTrueEgoCount += 1;
@@ -1986,7 +2011,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           id: `en_skill_memo_cd_${a.slotIndex}`,
           label: `白昼は静かに去る(精霊CD+${cdShare.toFixed(0)}%)`,
           target: "self",
-          durationTurns: 2,
+          durationTurns: 4,
           mods: { cd: cdShare },
         },
       ]);
@@ -7804,6 +7829,11 @@ export function runSimulation(input: RunSimInput): SimResult {
         if (spec.category === "memo" || (actor.char.id === "robin_summer" && spec.category === "fua")) {
           // A2「記憶の浄き子」：味方の記憶精霊行動時は未来非消費で追憶+1
           addCyreneMemory(1, actor.slotIndex);
+          // 長夜月A4：ロビン夏空精霊など他記憶精霊行動時もEP+5＆憶質+1
+          if (evernightActor && actor.slotIndex !== evernightActor.slotIndex && actor.char.id === "robin_summer") {
+            gainEp(evernightActor, 5, false);
+            addEvernightMemoria(1);
+          }
         } else if (!isFromAllyTrigger && cyreneFuture[actor.slotIndex]) {
           cyreneFuture[actor.slotIndex] = false;
           addCyreneMemory(1, actor.slotIndex);
@@ -12651,6 +12681,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             mods: { spdPct: spdVal },
           },
         ]);
+        rescaleActorAvsForSpeedChange();
       }
       if (ready.lc.actionAdvancePartyOnUlt) {
         for (const a of actors) {
@@ -13231,6 +13262,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         mods: { spdPct: spdVal },
       },
     ]);
+    rescaleActorAvsForSpeedChange();
   }
   for (const a of actors) {
     applyDynamicBuffs(a.slotIndex, a.char.onStartBuffs);
@@ -13750,6 +13782,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           activeBuffs,
         });
         addDamage(evernightActor, "memo", mRes.mainDmg, `露のように儚い夢(憶質${memUsed})`, true, mRes.buffCount);
+        if (mRes.trueDmg > 0) addDamage(evernightActor, "trueDmg", mRes.trueDmg, "露のように儚い夢(確定)", false, mRes.buffCount);
         // A2：味方SP+1
         sp = Math.min(maxSp, sp + 1);
         spGenerated += 1;
@@ -13798,6 +13831,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           activeBuffs,
         });
         addDamage(evernightActor, "memo", rRes.mainDmg, "雨のように降る記憶", true, rRes.buffCount);
+        if (rRes.trueDmg > 0) addDamage(evernightActor, "trueDmg", rRes.trueDmg, "雨のように降る記憶(確定)", false, rRes.buffCount);
         addEvernightMemoria(2); // スキル+1 & A4+1
         if (evernightActive) {
           evernightMemoAv = currentAv + 10000 / 160;

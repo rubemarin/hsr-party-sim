@@ -126,7 +126,7 @@ export function SettingsModal({ open, settings, onChange, onClose }: Props) {
                 max={720}
                 step={30}
                 value={settings.enemyToughness}
-                onChange={(e) => set("enemyToughness", Number(e.target.value) || 300)}
+                onChange={(e) => set("enemyToughness", Number(e.target.value) || 160)}
                 className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-white"
               />
             </div>

@@ -38,7 +38,7 @@ const DEFAULT_SETTINGS: SimSettings = {
   enemyLevel: 90,
   enemySpd: 160,
   enemyBaseRes: 0,
-  enemyToughness: 300,
+  enemyToughness: 160,
   fixedRollsPerStat: 2, // 速度除く全11種 固定2ずつ
   freeRolls: 24, // 自由ロール24（個別上限: 24 - メイン被り数×4）
   autoOptimizeMains: false,

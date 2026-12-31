@@ -306,7 +306,7 @@ export interface SimSettings {
   enemyLevel: number; // デフォルト 90
   enemySpd: number; // デフォルト 160
   enemyBaseRes: number; // デフォルト 0 (弱点一致想定) / 20 (非弱点)
-  enemyToughness: number; // デフォルト 300
+  enemyToughness: number; // デフォルト 160 (Asagi Sim 90(Base) ボス靱性準拠)
   fixedRollsPerStat: number; // デフォルト 2 (固定2×11)
   freeRolls: number; // デフォルト 26
   autoOptimizeMains: boolean;
