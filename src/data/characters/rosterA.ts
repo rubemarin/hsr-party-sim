@@ -438,11 +438,12 @@ export const ROSTER_A: CharacterDef[] = [
     releaseOrder: 360,
     archetype: "supportAtk",
     base: { hp: 1048, atk: 582, def: 776, spd: 97, maxEp: 135 },
+    traceSpd: 5,
     targetSpd: 145,
     defaultMains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "err" },
     defaultAI: "alwaysBasic",
-    // 小軌跡のみ静的(ATK28%+DEF22.5%+速度5)。A2同袍ATK15%・A4開幕40%前進＆同袍攻撃EP+6/龍霊15%前進・強化龍霊(同袍個別ステ参照)はすべて動的実装
-    selfMods: { atkPct: 28, defPct: 22.5 },
+    // 小軌跡のみ静的(ATK24%+DEF22.5%+速度5)。A2同袍ATK15%・A4開幕40%前進＆同袍攻撃EP+6/龍霊15%前進・強化龍霊(同袍個別ステ参照)はすべて動的実装
+    selfMods: { atkPct: 24, defPct: 22.5 },
     eidolons: {
       e1: { note: "必殺時SP+1＆同袍の全属性耐性貫通+18%(3T)" },
       e2: { note: "龍霊強化回数+2＆必殺後龍霊行動順100%前進＆強化龍霊同袍付加ダメ2倍" },
