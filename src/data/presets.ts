@@ -253,10 +253,12 @@ export const PRESET_TEAMS: SavedTeam[] = [
         manualSubRolls: { spd: 16, atkPct: 8 },
       }),
       slot("black_swan", "reforged_remembrance", "prisoner", "drunken_sea", {
+        aiPolicy: "alwaysBasic",
         mains: { body: "ehr", feet: "atkPct", orb: "elemDmg", rope: "atkPct" },
         manualSubRolls: { spd: 5, atkPct: 14, ehr: 5 },
       }),
       slot("huohuo", "night_of_fright", "valkyrie", "lushaka", {
+        aiPolicy: "buffMaintain",
         mains: { body: "heal", feet: "spd", orb: "hpPct", rope: "err" },
         manualSubRolls: { spd: 14, hpPct: 10 },
       }),
@@ -269,7 +271,9 @@ export const PRESET_TEAMS: SavedTeam[] = [
     sheetRefDpa: 163766,
     asagiUrl: "https://honkai.asagi-game.com/report?key=c28357ad48140ef403c9ac61a130bf1206b009ba",
     slots: [
-      slot("silverwolf_999", "welcome_to_galaxy_city", "magical_girl", "punklorde"),
+      slot("silverwolf_999", "welcome_to_galaxy_city", "magical_girl", "punklorde", {
+        aiPolicy: "alwaysBasic",
+      }),
       slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
       slot("aeon_aha", "when_first_aha_rings", "troupe_actor", "god_joy"),
       slot("pearl", "colors_for_tomorrow", "valkyrie", "broken_keel"),
@@ -318,7 +322,9 @@ export const PRESET_TEAMS: SavedTeam[] = [
       slot("sparkle", "earthly_escapade", "sacerdos", "lushaka", {
         targetSpdOverride: 162,
       }),
-      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        aiPolicy: "spPositive",
+      }),
     ],
   },
   {
@@ -403,7 +409,9 @@ export const PRESET_TEAMS: SavedTeam[] = [
       slot("sunday", "a_grounded_ascent", "sacerdos", "lushaka", {
         targetSpdOverride: 161.3,
       }),
-      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        aiPolicy: "spPositive",
+      }),
     ],
   },
   {
@@ -465,7 +473,9 @@ export const PRESET_TEAMS: SavedTeam[] = [
       slot("sparkle", "earthly_escapade", "sacerdos", "lushaka", {
         targetSpdOverride: 162,
       }),
-      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka"),
+      slot("danheng_terravox", "beyond_mountains_and_rivers", "hermit", "lushaka", {
+        aiPolicy: "spPositive",
+      }),
     ],
   },
   {

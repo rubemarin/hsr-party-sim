@@ -375,7 +375,7 @@ export const ROSTER_B: CharacterDef[] = [
       multiplier: 1.0, // コラボ配信→手持ちSP＆衝撃ネタ全消費トラップ(最大20回)→強化通常清算＆SP+1（simulator.tsで動的計算）
       blastRatio: 0.5,
       toughness: 20,
-      epGain: 40,
+      epGain: 20,
       spDelta: 0, // トラップ消費＆強化通常SP+1はsimulator.tsで動的処理
     },
     ultimate: {
@@ -403,7 +403,7 @@ export const ROSTER_B: CharacterDef[] = [
     targetSpd: 145,
     defaultMains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "atkPct" },
     defaultAI: "alwaysSkill",
-    selfMods: { cr: 18.7, spdPct: 30, elationPower: 100 }, // 小軌跡CR18.7%+愉悦10% + A2速度超過愉悦約90% + 必殺速度30%（A6会心ダメ48%はteamBuffsで自身にも適用）
+    selfMods: { cr: 18.7, elationPower: 100 }, // 小軌跡CR18.7%+愉悦10% + A2速度超過愉悦約90%（必殺速度+30%は動的バフ、A6会心ダメ48%はteamBuffs）
     teamBuffs: { cd: 48 }, // A6: 味方全体会心ダメ+48%(3T)
     elationSpec: {
       baseElationPower: 0,
@@ -813,7 +813,7 @@ export const ROSTER_B: CharacterDef[] = [
       blastRatio: 0.5,
       toughness: 20,
       epGain: 30,
-      spDelta: -1,
+      spDelta: 0,
       appliesBuffs: [
         {
           id: "gil_king_acknowledge",
