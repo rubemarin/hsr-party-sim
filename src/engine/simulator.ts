@@ -2637,8 +2637,9 @@ export function runSimulation(input: RunSimInput): SimResult {
         addDamage(hyacineActor, "trueDmg", icaDmg * ((eff.effMods.trueDmgMult ?? 0) / 100), "黒雲退散(確定)", false, eff.buffCount);
       }
       applyToughness(hyacineActor, 10);
-      // 累計治癒量クリア：50%(E6:12%)
+      // 累計治癒量クリア：50%(E6:12%)＆精霊スキル発動EP+5
       hyacineHealPool *= hyacineActor.slot.eidolon >= 6 ? 0.88 : 0.5;
+      gainEp(hyacineActor, 5, false);
       // イカルン精霊攻撃も「味方の攻撃」として千冶・刃チャージ / 不死途EP+8＆追撃 / ロビン夏空ムード＆EP+3を誘発
       if (bladeSenjiActor && currentAv < bladeSenjiZoneEndAv) {
         applyShuraFlame();
@@ -2705,8 +2706,17 @@ export function runSimulation(input: RunSimInput): SimResult {
       const defMult = calcDefMult(settings.enemyLevel, eff.effMods.defIgnore ?? 0);
       const resMult = calcResMult(settings.enemyBaseRes, eff.effMods.resPen ?? 0);
       const vulnMult = 1 + (eff.effMods.vuln ?? 0) / 100;
+      const addDmgBonus = eff.dmgBonus + (eff.effMods.categoryDmgBonus?.memo ?? 0);
       const addDmg =
-        consumed * multRatio * (1 + eff.dmgBonus / 100) * (1 + cr * cd) * defMult * resMult * vulnMult * (enemyBroken ? 1.0 : 0.9);
+        consumed *
+        multRatio *
+        Math.max(1, settings.enemyCount) *
+        (1 + addDmgBonus / 100) *
+        (1 + cr * cd) *
+        defMult *
+        resMult *
+        vulnMult *
+        (enemyBroken ? 1.0 : 0.9);
       addDamage(hyacineActor, "additional", addDmg, "空の虹(HP消費付加)", false, eff.buffCount);
     }
     if (cyreneActor) addCyreneMemory(1, hyacineActor.slotIndex);
@@ -10837,6 +10847,32 @@ export function runSimulation(input: RunSimInput): SimResult {
         ]);
         addEvernightMemoria(evernightActive ? 4 : 2);
       }
+      // 千冶・刃：結界展開中にHP減少すると因果清算チャージ+1
+      if (bladeSenjiActor && totalConsumed > 0 && currentAv < bladeSenjiZoneEndAv) {
+        bladeSenjiCharge += 1;
+        const cap = bladeSenjiActor.slot.eidolon >= 2 ? 7 : 9;
+        if (bladeSenjiCharge >= cap) {
+          bladeSenjiCharge -= cap;
+          gainEp(bladeSenjiActor, 25, true);
+          if (bladeSenjiActor.slot.eidolon >= 1) {
+            bladeSenjiZoneEndAv += (10000 / 70) * 0.15;
+          }
+          executeSkill(
+            bladeSenjiActor,
+            {
+              label: "因果清算(追撃)",
+              category: "fua",
+              scaleStat: "hp",
+              multiplier: 0.72 + 0.96 / Math.max(1, settings.enemyCount),
+              aoe: true,
+              toughness: 15,
+              epGain: 0,
+              spDelta: 0,
+            },
+            true,
+          );
+        }
+      }
       // イカルン精霊天賦の自動回復（味方＋記憶精霊HP減少時）
       if (hyacineActor && hyacineIcaSummoned) {
         const hHp = getHyacineEffHp();
@@ -11650,19 +11686,22 @@ export function runSimulation(input: RunSimInput): SimResult {
       let consumedTotal = 0;
       inFushitoFua = true;
       while (fushitoGluttony >= 4) {
-        executeSkill(
-          actor,
-          {
-            label: "饗宴・強化追撃(暴食-4)",
-            category: "fua",
-            scaleStat: "atk",
-            multiplier: 2.0,
-            toughness: 10,
-            epGain: 0,
-            spDelta: 0,
-          },
-          true,
-        );
+        // 暴食4層消費ごとに強化追撃（Asagi Sim準拠：200%×2連撃＝400%）
+        for (let hit = 0; hit < 2; hit++) {
+          executeSkill(
+            actor,
+            {
+              label: "饗宴・強化追撃(暴食-4)",
+              category: "fua",
+              scaleStat: "atk",
+              multiplier: 2.0,
+              toughness: 5,
+              epGain: 0,
+              spDelta: 0,
+            },
+            true,
+          );
+        }
         fushitoGluttony -= 4;
         consumedTotal += 4;
         syncFushitoDynamicBuffs();
@@ -11751,6 +11790,10 @@ export function runSimulation(input: RunSimInput): SimResult {
         true,
       );
       addAveSummerHeat(7);
+      if (hasElationParty && !aeonAhaActor) {
+        // 単独愉悦時のアッハタイム回転（Asagi Sim準拠：250AVで4回発動）
+        ahaTimeNextAv = Math.max(currentAv, ahaTimeNextAv - ahaBaseAv * 0.14);
+      }
     }
     if (actor.char.id === "aventurine_summer" && spec.category === "ultimate") {
       addLaughPool(8);
@@ -11769,6 +11812,10 @@ export function runSimulation(input: RunSimInput): SimResult {
         true,
       );
       addAveSummerHeat(7);
+      if (hasElationParty && !aeonAhaActor) {
+        // 単独愉悦時のアッハタイム回転（Asagi Sim準拠：250AVで4回発動）
+        ahaTimeNextAv = Math.max(currentAv, ahaTimeNextAv - ahaBaseAv * 0.14);
+      }
       if (hasElationParty) {
         ahaTimeNextAv = Math.max(currentAv, ahaTimeNextAv - ahaBaseAv * 0.45);
       }
@@ -14873,9 +14920,13 @@ export function runSimulation(input: RunSimInput): SimResult {
         if (a.char.fua?.trigger === "onEnemyHit") {
           executeSkill(a, a.char.fua.spec, true);
         }
-        // 千冶・刃：結界展開中に被弾すると因果清算チャージ+1
+        // ヒアンシー：全体被弾時にイカルン召喚中ならイカルン被弾分のEP+10も獲得
+        if (a.char.id === "hyacine" && hyacineIcaSummoned) {
+          gainEp(a, 10, false);
+        }
+        // 千冶・刃：結界展開中に被弾すると因果清算チャージ+1（複数敵時は敵数分の被弾を考慮）
         if (a.char.id === "blade_senji" && currentAv < bladeSenjiZoneEndAv) {
-          bladeSenjiCharge += 1;
+          bladeSenjiCharge += Math.min(3, Math.max(1, settings.enemyCount));
           const cap = a.slot.eidolon >= 2 ? 7 : 9;
           if (bladeSenjiCharge >= cap) {
             bladeSenjiCharge -= cap;
