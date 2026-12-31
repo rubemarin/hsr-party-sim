@@ -12246,6 +12246,55 @@ export function runSimulation(input: RunSimInput): SimResult {
       addDamage(a, "elation", mainDmg, ahaSpec.label, true, buffCount);
       ahaTimeNonTrueTotal += mainDmg;
       if (trueDmg > 0) addDamage(a, "trueDmg", trueDmg, "アッハ(確定)", false, buffCount);
+      // アッハタイム中の愉悦スキル攻撃も「味方の攻撃」として千冶・刃チャージ / 不死途EP+8＆追撃を誘発
+      if (bladeSenjiActor && currentAv < bladeSenjiZoneEndAv) {
+        applyShuraFlame();
+        bladeSenjiCharge += 1;
+        const cap = bladeSenjiActor.slot.eidolon >= 2 ? 7 : 9;
+        if (bladeSenjiCharge >= cap) {
+          bladeSenjiCharge -= cap;
+          gainEp(bladeSenjiActor, 25, true);
+          if (bladeSenjiActor.slot.eidolon >= 1) {
+            bladeSenjiZoneEndAv += (10000 / 70) * 0.15;
+          }
+          executeSkill(
+            bladeSenjiActor,
+            {
+              label: "因果清算(追撃)",
+              category: "fua",
+              scaleStat: "hp",
+              multiplier: 0.72 + 0.96 / Math.max(1, settings.enemyCount),
+              aoe: true,
+              toughness: 15,
+              epGain: 0,
+              spDelta: 0,
+            },
+            true,
+          );
+        }
+      }
+      if (fushitoActor && a.slotIndex !== fushitoActor.slotIndex && !inFushitoFua) {
+        gainEp(fushitoActor, 8, false);
+        if (fushitoCharge >= 1) {
+          fushitoCharge -= 1;
+          inFushitoFua = true;
+          executeSkill(
+            fushitoActor,
+            {
+              label: "深き怨み、牙で晴らそう",
+              category: "fua",
+              scaleStat: "atk",
+              multiplier: 2.0,
+              toughness: 10,
+              epGain: 5,
+              spDelta: 0,
+            },
+            true,
+          );
+          inFushitoFua = false;
+          addFushitoGluttony(2);
+        }
+      }
       // 緋英：愉悦スキル発動で自身に「爆笑の褒美」+5（E1:+10追加）
       if (a.char.id === "feiyin") {
         addFeiyinReward(5 + (a.slot.eidolon >= 1 ? 10 : 0), true);
