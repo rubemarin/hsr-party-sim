@@ -11701,70 +11701,54 @@ export function runSimulation(input: RunSimInput): SimResult {
       addLaughPool(5);
     }
     // アベンチュリン・夏：スキル後に自ターン愉悦スキル＋天賦追撃愉悦、必殺後に天賦追撃愉悦＆アッハタイム行動順前進
+    // executeSkill経由で発動することで、不死途(EP+8＆追撃)・千冶刃(チャージ+1)・水着ロビン(ムード＆EP+3)へ正しく連携
     if (actor.char.id === "aventurine_summer" && spec.category === "skill") {
       addLaughPool(5);
-      const aveReward = Math.max(10, laughRewards[actor.slotIndex] ?? 0);
-      const aveTalentSpec: CharacterSkillSpec = {
-        label: "灼熱の夏に乾杯！(天賦追撃)",
-        category: "fua",
-        scaleStat: "elation",
-        multiplier: 1.0,
-        aoe: true,
-        toughness: 10,
-        epGain: 0,
-        spDelta: 0,
-      };
-      const tRes = calcSkillDamage({
+      executeSkill(
         actor,
-        spec: aveTalentSpec,
-        settings,
-        enemyBroken,
-        activeBuffs,
-        laughCount: aveReward,
-      });
-      addDamage(actor, "elation", tRes.mainDmg, aveTalentSpec.label, false, tRes.buffCount);
-      const aveOwnElatSpec: CharacterSkillSpec = {
-        label: "波しぶきの愉悦スキル",
-        category: "elation",
-        scaleStat: "elation",
-        multiplier: 1.6,
-        aoe: true,
-        toughness: 10,
-        epGain: 0,
-        spDelta: 0,
-      };
-      const eRes = calcSkillDamage({
+        {
+          label: "灼熱の夏に乾杯！(天賦追撃)",
+          category: "fua",
+          scaleStat: "elation",
+          multiplier: 1.0,
+          aoe: true,
+          toughness: 10,
+          epGain: 0,
+          spDelta: 0,
+        },
+        true,
+      );
+      executeSkill(
         actor,
-        spec: aveOwnElatSpec,
-        settings,
-        enemyBroken,
-        activeBuffs,
-        laughCount: aveReward,
-      });
-      addDamage(actor, "elation", eRes.mainDmg, aveOwnElatSpec.label, false, eRes.buffCount);
+        {
+          label: "波しぶきの愉悦スキル",
+          category: "elation",
+          scaleStat: "elation",
+          multiplier: 1.6,
+          aoe: true,
+          toughness: 10,
+          epGain: 0,
+          spDelta: 0,
+        },
+        true,
+      );
     }
     if (actor.char.id === "aventurine_summer" && spec.category === "ultimate") {
       addLaughPool(8);
-      const aveReward = Math.max(10, laughRewards[actor.slotIndex] ?? 0);
-      const aveUltTalentSpec: CharacterSkillSpec = {
-        label: "灼熱の夏に乾杯！(必殺天賦追撃)",
-        category: "fua",
-        scaleStat: "elation",
-        multiplier: 1.2,
-        aoe: true,
-        toughness: 10,
-        epGain: 0,
-        spDelta: 0,
-      };
-      const utRes = calcSkillDamage({
+      executeSkill(
         actor,
-        spec: aveUltTalentSpec,
-        settings,
-        enemyBroken,
-        activeBuffs,
-        laughCount: aveReward,
-      });
-      addDamage(actor, "elation", utRes.mainDmg, aveUltTalentSpec.label, false, utRes.buffCount);
+        {
+          label: "灼熱の夏に乾杯！(必殺天賦追撃)",
+          category: "fua",
+          scaleStat: "elation",
+          multiplier: 1.2,
+          aoe: true,
+          toughness: 10,
+          epGain: 0,
+          spDelta: 0,
+        },
+        true,
+      );
       if (hasElationParty) {
         ahaTimeNextAv = Math.max(currentAv, ahaTimeNextAv - ahaBaseAv * 0.45);
       }
