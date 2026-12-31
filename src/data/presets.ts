@@ -433,6 +433,22 @@ export const PRESET_TEAMS: SavedTeam[] = [
     ],
   },
   {
+    id: "preset-aventurine-summer-elation",
+    name: "アベンチュリン夏 愉悦（爻光・星神アッハ・パール）",
+    category: "uraniwa2r",
+    sheetRefDpa: 182714,
+    asagiUrl: "https://honkai.asagi-game.com/report?key=039ea13f1322f00d0b60839d9d7ba099aa421dbc",
+    slots: [
+      slot("aventurine_summer", "to_the_summer_of_splashing_waves", "magical_girl", "punklorde", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "err" },
+        manualSubRolls: { spd: 3, cr: 7, cd: 14 },
+      }),
+      slot("yaoguang", "when_she_decides_to_see", "diviner", "thousand_stars"),
+      slot("aeon_aha", "when_first_aha_rings", "troupe_actor", "god_joy"),
+      slot("pearl", "colors_for_tomorrow", "troupe_actor", "broken_keel"),
+    ],
+  },
+  {
     id: "preset-dhil",
     name: "丹恒・飲月（サンデー・花火・丹恒騰荒）",
     category: "uraniwa2r",

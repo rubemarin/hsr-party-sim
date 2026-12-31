@@ -737,6 +737,10 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   // 星神★アッハ 動的初期化（開幕願力0・A6: 開幕行動順30%前進 + 実効速度125/150以上で愉悦度+120%/150%、E1: 開幕願力+5）
   const aeonAhaActor = actors.find((a) => a.char.id === "aeon_aha");
+  const aveSummerActor = actors.find((a) => a.char.id === "aventurine_summer");
+  let aveSummerHeat = 0;
+  let aveSummerAllInReady = false;
+  let inAveSummerCheer = false;
   let aeonAhaE6Used = false;
   let aeonAhaLaugh40Triggered = false;
   if (aeonAhaActor) {
@@ -11700,7 +11704,35 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (actor.char.id === "silverwolf_999" && spec.category === "skill") {
       addLaughPool(5);
     }
-    // アベンチュリン・夏：スキル後に自ターン愉悦スキル＋天賦追撃愉悦、必殺後に天賦追撃愉悦＆アッハタイム行動順前進
+    // アベンチュリン・夏：熱気(上限30)蓄積→熱気10到達で「灼熱の夏に乾杯！」即時発動＆次アッハタイムを強化愉悦スキル(オールイン5.0倍)化
+    const addAveSummerHeat = (n: number) => {
+      if (!aveSummerActor || n <= 0) return;
+      const maxHeat = aveSummerActor.slot.eidolon >= 2 ? 50 : 30;
+      aveSummerHeat = Math.min(maxHeat, aveSummerHeat + n);
+      if (!aveSummerAllInReady && aveSummerHeat >= 10 && !inAveSummerCheer) {
+        aveSummerAllInReady = true;
+        inAveSummerCheer = true;
+        executeSkill(
+          aveSummerActor,
+          {
+            label: "灼熱の夏に乾杯！(熱気10)",
+            category: "elation",
+            scaleStat: "elation",
+            multiplier: 1.6,
+            aoe: true,
+            toughness: 10,
+            epGain: 0,
+            spDelta: 0,
+          },
+          true,
+        );
+        inAveSummerCheer = false;
+      }
+    };
+    if (aveSummerActor && actor.slotIndex !== aveSummerActor.slotIndex && spec.multiplier > 0) {
+      addAveSummerHeat(1);
+    }
+    // アベンチュリン・夏：スキル後に天賦追撃愉悦＋熱気蓄積、必殺後に天賦追撃愉悦＋熱気蓄積＆アッハタイム行動順前進
     // executeSkill経由で発動することで、不死途(EP+8＆追撃)・千冶刃(チャージ+1)・水着ロビン(ムード＆EP+3)へ正しく連携
     if (actor.char.id === "aventurine_summer" && spec.category === "skill") {
       addLaughPool(5);
@@ -11718,20 +11750,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         },
         true,
       );
-      executeSkill(
-        actor,
-        {
-          label: "波しぶきの愉悦スキル",
-          category: "elation",
-          scaleStat: "elation",
-          multiplier: 1.6,
-          aoe: true,
-          toughness: 10,
-          epGain: 0,
-          spDelta: 0,
-        },
-        true,
-      );
+      addAveSummerHeat(7);
     }
     if (actor.char.id === "aventurine_summer" && spec.category === "ultimate") {
       addLaughPool(8);
@@ -11749,6 +11768,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         },
         true,
       );
+      addAveSummerHeat(7);
       if (hasElationParty) {
         ahaTimeNextAv = Math.max(currentAv, ahaTimeNextAv - ahaBaseAv * 0.45);
       }
@@ -12190,7 +12210,15 @@ export function runSimulation(input: RunSimInput): SimResult {
                 (aeonAhaActor ? 1.5 : 1.0)
               : a.char.id === "silverwolf_999"
                 ? 5.4 / Math.max(1, settings.enemyCount) // 崩壊級ダメージ実演：ランダム単体6ヒット×90%=540%を敵数で案分
-                : a.char.elationSpec.ahaTimeMultiplier;
+                : a.char.id === "aventurine_summer"
+                  ? aveSummerAllInReady || a.slot.eidolon >= 6
+                    ? a.char.elationSpec.ahaTimeMultiplier // 強化愉悦スキル「灼熱の夏にオールイン！」(5.0)
+                    : 1.6 // 通常愉悦スキル「灼熱の夏に乾杯！」(1.6)
+                  : a.char.elationSpec.ahaTimeMultiplier;
+      if (a.char.id === "aventurine_summer" && aveSummerAllInReady && a.slot.eidolon < 6) {
+        aveSummerAllInReady = false;
+        aveSummerHeat = a.slot.eidolon >= 2 ? 4 : 0;
+      }
       if (a.char.id === "hibana") {
         hibanaShockLaugh += 2;
       }
