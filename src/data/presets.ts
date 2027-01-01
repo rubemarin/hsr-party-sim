@@ -743,4 +743,31 @@ export const PRESET_TEAMS: SavedTeam[] = [
       }),
     ],
   },
+  {
+    id: "preset-rappa-reverse-break",
+    name: "乱破逆撃破（終焉開拓者・帰忘の流離人・霊砂）",
+    category: "uraniwa2r",
+    slots: [
+      slot("rappa", "lc_23033", "relic_136", "talia_subspace", {
+        mains: { body: "cd", feet: "spd", orb: "atkPct", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cr: 4, cd: 20 },
+      }),
+      slot("trailblazer_finality", "lc_23070", "relic_135", "lushaka", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysBasic",
+        manualSubRolls: { cr: 20, cd: 2, spd: 2 },
+      }),
+      slot("fugue", "long_road_leads_home", "iron_cavalry", "talia_subspace", {
+        mains: { body: "ehr", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "buffMaintain",
+        manualSubRolls: { be: 18, spd: 6 },
+      }),
+      slot("lingsha", "scent_alone_stays_true", "relic_136", "kalpagni", {
+        mains: { body: "cr", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { be: 9, spd: 14, cd: 1 },
+      }),
+    ],
+  },
 ];

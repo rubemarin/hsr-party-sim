@@ -8633,9 +8633,12 @@ export function runSimulation(input: RunSimInput): SimResult {
       fireflyE2JustTriggered = true;
       actor.nextAv = currentAv; // E2追加ターン獲得
     }
-    // === #49 ブートヒル（必殺40%遅延・決闘敵撃破でポケット獲得・天賦「5発の銃弾」物理撃破ダメ70/120/170%＆E6拡散） ===
-    if (boothillActor && boothillDuelTurns > 0 && didBreakNow) {
-      grantBoothillPocket();
+    // === #49 ブートヒル(強化V1)：必殺40%遅延＆黄昏の狩場・敵撃破で天賦+1＆決闘敵撃破でスキル+1・天賦「5発の銃弾」180%+20%/層(終焉逆撃破時は会心＆未撃破発動) ===
+    if (boothillActor && didBreakNow) {
+      grantBoothillPocket(); // 天賦：敵撃破でポケット+1(超過時は的中スタック)
+      if (boothillDuelTurns > 0) {
+        grantBoothillPocket(); // スキル：決闘対象撃破でさらにポケット+1
+      }
     }
     if (actor.char.id === "boothill") {
       if (spec.category === "ultimate") {
@@ -8649,11 +8652,7 @@ export function runSimulation(input: RunSimInput): SimResult {
             mods: { breakDmgBonus: 20 },
           },
         ]);
-      } else if (
-        spec.category === "enhancedBasic" &&
-        (enemyBroken || hasFinalityParty) &&
-        (boothillPocket > 0 || boothillOverflowStacks > 0)
-      ) {
+      } else if (spec.category === "enhancedBasic" && (enemyBroken || hasFinalityParty)) {
         const bEff = getEffectiveModsAndStats(actor, activeBuffs);
         const totalStacks = boothillPocket + boothillOverflowStacks;
         const pocketMult = 1.8 + 0.2 * totalStacks;
@@ -8675,6 +8674,9 @@ export function runSimulation(input: RunSimInput): SimResult {
             (1 + ((bEff.effMods.retroDmg ?? 0) + (bEff.effMods.revBreakDmg ?? 0)) / 100) *
             (1 + (bEff.effMods.finalAmp ?? 0) / 100)
           : 1.0;
+        const critMult = hasFinalityParty
+          ? 1 + (Math.min(100, bEff.cr) / 100) * (bEff.cd / 100)
+          : 1.0;
         const baseBreak =
           BREAK_BASE_DMG_LV80 *
           2.0 *
@@ -8682,6 +8684,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           (1 + bEff.be / 100) *
           (1 + (bEff.effMods.breakDmgBonus ?? 0) / 100) *
           revBonusMult *
+          critMult *
           defM *
           resM *
           vulnM;
@@ -10676,6 +10679,9 @@ export function runSimulation(input: RunSimInput): SimResult {
             (1 + ((rEff.effMods.retroDmg ?? 0) + (rEff.effMods.revBreakDmg ?? 0)) / 100) *
             (1 + (rEff.effMods.finalAmp ?? 0) / 100)
           : 1.0;
+        const critMult = hasFinalityParty
+          ? 1 + (Math.min(100, rEff.cr) / 100) * ((rEff.cd + 60) / 100)
+          : 1.0;
         const maxToughMult = 0.5 + settings.enemyToughness / 120;
         const imgBreakBase =
           BREAK_BASE_DMG_LV80 *
@@ -10684,6 +10690,7 @@ export function runSimulation(input: RunSimInput): SimResult {
           (1 + rEff.be / 100) *
           breakDmgMult *
           revBonusMult *
+          critMult *
           defMult *
           resMult *
           breakVulnMult;
