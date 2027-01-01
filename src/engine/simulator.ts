@@ -390,7 +390,10 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   // パーティ内の「終焉」キャラ有無・逆撃破リーダー有無を判定
   const hasFinalityParty = resolved.some((r) => r.char?.path === "finality");
-  const hasRevBreakLeader = resolved.some((r) => r.char?.id === "firefly_phosphor");
+  const hasRevBreakLeader =
+    resolved.some((r) => r.char?.id === "firefly_phosphor") ||
+    (hasFinalityParty &&
+      resolved.some((r) => r.char?.id === "boothill" || r.char?.id === "rappa" || r.char?.id === "lingsha"));
   const hasNakushibito = resolved.some((r) => r.char?.id === "nakushibito");
 
   // 常時パーティバフ＆キャリー限定バフを集計
@@ -3526,24 +3529,6 @@ export function runSimulation(input: RunSimInput): SimResult {
   let fugueExoToughness = fugueActor ? settings.enemyToughness * 0.4 : 0; // 疑似靭性「雲火昭瑞」(最大靭性の40%)
 
   const syncFugueFoxBuff = () => {
-    // 乱破：敵弱点撃破時、チャージ+1(A2精鋭以上+1=計+2)＆A2 EP+10＆A6 2T被弱点撃破ダメ(2%+ATK2400超過100毎+1%最大+8%=+10%)
-    if (rappaActor) {
-      const cap = rappaActor.slot.eidolon >= 6 ? 15 : 10;
-      rappaCharge = Math.min(cap, rappaCharge + 2);
-      gainEp(rappaActor, 10, false);
-      const rEff = getEffectiveModsAndStats(rappaActor, activeBuffs);
-      const overAtk = Math.max(0, rEff.atk - 2400);
-      const a6Vuln = 2 + Math.min(8, Math.floor(overAtk / 100));
-      applyDynamicBuffs(rappaActor.slotIndex, [
-        {
-          id: "rappa_a6_bvuln",
-          label: `忍法帖・枯葉(被撃破ダメ+${a6Vuln}%)`,
-          target: "enemy",
-          durationTurns: 2,
-          mods: { breakVuln: a6Vuln },
-        },
-      ]);
-    }
     if (!fugueActor) return;
     for (let i = activeBuffs.length - 1; i >= 0; i--) {
       if (activeBuffs[i].id === "_fugue_fox_prayer") activeBuffs.splice(i, 1);
@@ -3585,21 +3570,17 @@ export function runSimulation(input: RunSimInput): SimResult {
         },
       ]);
     }
-    // 乱破：敵弱点撃破時、チャージ+1(A2精鋭以上+1=計+2)＆A2 EP+10＆A6 2T被弱点撃破ダメ(2%+ATK2400超過100毎+1%最大+8%=+10%)
+    // 乱破(Enhanced V1)：敵弱点撃破/逆撃破時、チャージ+1(A2精鋭+2=計+3)＆A2 EP+10＆A6 2T被撃破ダメ固定+10%
     if (rappaActor) {
-      const cap = rappaActor.slot.eidolon >= 6 ? 15 : 10;
-      rappaCharge = Math.min(cap, rappaCharge + 2);
+      addRappaCharge(3);
       gainEp(rappaActor, 10, false);
-      const rEff = getEffectiveModsAndStats(rappaActor, activeBuffs);
-      const overAtk = Math.max(0, rEff.atk - 2400);
-      const a6Vuln = 2 + Math.min(8, Math.floor(overAtk / 100));
       applyDynamicBuffs(rappaActor.slotIndex, [
         {
           id: "rappa_a6_bvuln",
-          label: `忍法帖・枯葉(被撃破ダメ+${a6Vuln}%)`,
+          label: "忍法帖・枯葉(被撃破ダメ+10%)",
           target: "enemy",
           durationTurns: 2,
-          mods: { breakVuln: a6Vuln },
+          mods: { breakVuln: 10 },
         },
       ]);
     }
@@ -3782,11 +3763,39 @@ export function runSimulation(input: RunSimInput): SimResult {
     sundayActor.ep = Math.min(sundayActor.maxEp, sundayActor.ep + 25);
   }
 
-  // === #40 乱破 動的状態（結印彩墨3・BE+30%/撃破効率+50%/超撃破60%・天賦チャージ消費3段目全体虚数撃破ダメ・A2撃破EP+10・A6被弱点撃破ダメ最大+10%・忍法帖・繚乱破魔） ===
+  // === #40 乱破(Enhanced V1) 動的状態（結印彩墨3・BE+30%/撃破効率+50%/超撃破60%/A4 CR+50%/CD+60%・天賦チャージ上限20/E6:25＆1層毎BE+4%/逆撃破+2%最大15層・終焉逆撃破対応） ===
   const rappaActor = actors.find((a) => a.char.id === "rappa");
   let rappaSealActive = false;
-  let rappaCharge = rappaActor && rappaActor.slot.eidolon >= 6 ? 5 : 0; // 最大10 / E6:15
+  let rappaCharge = 0; // 最大20 / E6:25
+  let rappaChargeBuffStacks = 0; // チャージ獲得累積バフ(最大15層: BE+4%/層・逆撃破与ダメ+2%/層)
   const rappaLcRaitonCount = actors.map(() => -1); // -1=未所持, 0..2=通常回数カウント
+
+  const addRappaCharge = (n: number) => {
+    if (!rappaActor || n <= 0) return;
+    const cap = rappaActor.slot.eidolon >= 6 ? 25 : 20;
+    rappaCharge = Math.min(cap, rappaCharge + n);
+    rappaChargeBuffStacks = Math.min(15, rappaChargeBuffStacks + n);
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_rappa_charge_buff") activeBuffs.splice(i, 1);
+    }
+    if (rappaChargeBuffStacks > 0) {
+      activeBuffs.push({
+        id: "_rappa_charge_buff",
+        label: `忍具・堪忍袋(BE+${rappaChargeBuffStacks * 4}%/逆撃破+${rappaChargeBuffStacks * 2}%)`,
+        sourceSlot: rappaActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: rappaChargeBuffStacks,
+        maxStacks: 15,
+        mods: { be: rappaChargeBuffStacks * 4, revBreakDmg: rappaChargeBuffStacks * 2 },
+      });
+    }
+  };
+
+  if (rappaActor) {
+    const initCharge = (rappaActor.slot.eidolon >= 6 ? 5 : 0) + (hasFinalityParty && rappaActor.slot.eidolon >= 2 ? 5 : 0);
+    if (initCharge > 0) addRappaCharge(initCharge);
+  }
 
   const syncRappaSealBuffs = () => {
     if (!rappaActor) return;
@@ -3798,7 +3807,7 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (rappaSealActive) {
       activeBuffs.push({
         id: "_rappa_seal_self",
-        label: "結印(BE+30%/撃破効率+50%/超撃破60%)",
+        label: "結印(BE+30%/撃破効率+50%/超撃破60%/A4 CR+50%/CD+60%)",
         sourceSlot: rappaActor.slotIndex,
         target: "self",
         remainingTurns: 99,
@@ -3808,7 +3817,9 @@ export function runSimulation(input: RunSimInput): SimResult {
           be: 30,
           breakEff: 50,
           superBreakMult: 60,
-          defIgnore: rappaActor.slot.eidolon >= 1 ? 15 : 0,
+          cr: 50,
+          cd: 60,
+          defIgnore: rappaActor.slot.eidolon >= 1 ? 20 : 0,
         },
       });
       if (rappaActor.slot.eidolon >= 4) {
@@ -3841,21 +3852,34 @@ export function runSimulation(input: RunSimInput): SimResult {
   let lingshaFuyuanAv = lingshaActor ? 10000 / 90 : Infinity;
 
   const syncLingshaE6Buff = () => {
-    if (!lingshaActor || lingshaActor.slot.eidolon < 6) return;
+    if (!lingshaActor) return;
     for (let i = activeBuffs.length - 1; i >= 0; i--) {
-      if (activeBuffs[i].id === "_lingsha_e6_res") activeBuffs.splice(i, 1);
+      if (activeBuffs[i].id === "_lingsha_e6_res" || activeBuffs[i].id === "_lingsha_a6_crit") activeBuffs.splice(i, 1);
     }
     if (lingshaFuyuanCount > 0) {
+      // Enhanced V1 A6「蘭煙の余韻」：浮元存在中、霊砂のCR+50%/CD+100%
       activeBuffs.push({
-        id: "_lingsha_e6_res",
-        label: "E6浮元(敵全耐性-20%)",
+        id: "_lingsha_a6_crit",
+        label: "蘭煙の余韻(CR+50%/CD+100%)",
         sourceSlot: lingshaActor.slotIndex,
-        target: "enemy",
+        target: "self",
         remainingTurns: 99,
         stacks: 1,
         maxStacks: 1,
-        mods: { resPen: 20 },
+        mods: { cr: 50, cd: 100 },
       });
+      if (lingshaActor.slot.eidolon >= 6) {
+        activeBuffs.push({
+          id: "_lingsha_e6_res",
+          label: "E6浮元(敵全耐性-20%)",
+          sourceSlot: lingshaActor.slotIndex,
+          target: "enemy",
+          remainingTurns: 99,
+          stacks: 1,
+          maxStacks: 1,
+          mods: { resPen: 20 },
+        });
+      }
     }
   };
 
@@ -4306,11 +4330,31 @@ export function runSimulation(input: RunSimInput): SimResult {
     syncFireflyA6Be();
   }
 
-  // === #49 ブートヒル 動的状態（九死の決闘2T被ダメ+30%/E4:+42%・ポケットアドバンテージ最大3層削靭+50%/層＆撃破敵へ物理撃破ダメ70/120/170%・A2 BE→CR/CD・A6 EP+10・必殺40%遅延・E1/E2/E4/E6・二度目の生に向かって） ===
+  // === #49 ブートヒル(Enhanced V1) 動的状態（黄昏の狩場2T撃破ダメ+20%・ポケット最大3層+超過トリックショット確定[速度+15/層・倍率+20%/層]・天賦180%+20%/層・終焉逆撃破対応） ===
   const boothillActor = actors.find((a) => a.char.id === "boothill");
-  let boothillPocket = boothillActor && boothillActor.slot.eidolon >= 1 ? 1 : 0;
+  let boothillPocket = boothillActor && boothillActor.slot.eidolon >= 1 ? 3 : 0; // Enhanced V1 E1: 開幕3層
+  let boothillOverflowStacks = 0; // ポケット超過「トリックショット確定」(速度+15/層、強化通常発動後消費)
   let boothillDuelTurns = 0;
   let boothillE2UsedThisTurn = false;
+
+  const syncBoothillOverflowBuff = () => {
+    if (!boothillActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_boothill_overflow_spd") activeBuffs.splice(i, 1);
+    }
+    if (boothillOverflowStacks > 0) {
+      activeBuffs.push({
+        id: "_boothill_overflow_spd",
+        label: `トリックショット確定(速度+${boothillOverflowStacks * 15})`,
+        sourceSlot: boothillActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: boothillOverflowStacks,
+        maxStacks: 10,
+        mods: { spdFlat: boothillOverflowStacks * 15 },
+      });
+    }
+  };
 
   const syncBoothillA2 = () => {
     if (!boothillActor) return;
@@ -4336,7 +4380,12 @@ export function runSimulation(input: RunSimInput): SimResult {
 
   const grantBoothillPocket = () => {
     if (!boothillActor) return;
-    boothillPocket = Math.min(3, boothillPocket + 1);
+    if (boothillPocket >= 3) {
+      boothillOverflowStacks += 1;
+      syncBoothillOverflowBuff();
+    } else {
+      boothillPocket += 1;
+    }
     boothillDuelTurns = 0;
     // A6「ポイントブランク」：決闘中にポケット獲得時EP+10（上限超過時も発動）
     gainEp(boothillActor, 10, false);
@@ -4347,7 +4396,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       boothillActor.spGenCount += 1;
       checkArcherA6SpGain();
       applyDynamicBuffs(boothillActor.slotIndex, [
-        { id: "boothill_e2_be", label: "E2(BE+30%)", target: "self", durationTurns: 2, mods: { be: 30 } },
+        { id: "boothill_e2_be", label: "E2(BE+50%)", target: "self", durationTurns: 2, mods: { be: 50 } },
       ]);
     }
   };
@@ -4378,6 +4427,10 @@ export function runSimulation(input: RunSimInput): SimResult {
   };
 
   if (boothillActor) {
+    // Enhanced V1 秘技：開幕2T「黄昏の狩場」(撃破ダメ+20%・敵全体物理弱点)
+    applyDynamicBuffs(boothillActor.slotIndex, [
+      { id: "boothill_twilight", label: "黄昏の狩場(撃破ダメ+20%)", target: "self", durationTurns: 2, mods: { breakDmgBonus: 20 } },
+    ]);
     syncBoothillA2();
   }
   syncSecondLifeLcSpd();
@@ -5666,7 +5719,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       ]);
       luochaActor.ep = Math.min(
         luochaActor.maxEp,
-        luochaActor.ep + 30 * (1 + luochaActor.stats.err / 100),
+        luochaActor.ep + 30 * (luochaActor.stats.err / 100),
       );
       addLuochaFlower(1);
     }
@@ -6655,7 +6708,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       });
       addedWhereaboutsTmpBuff = true;
     }
-    // ブートヒル：A2更新、E1防御無視16%、九死の決闘(被ダメ+30%/E4:+42%)、強化通常ポケット削靭+50%/層
+    // ブートヒル(強化V1)：A2更新、E1防御無視20%、九死の決闘(被ダメ+30%/E4:+42%)、強化通常ポケット削靭+50%/層、終焉・逆撃破モード変換
     if (actor.char.id === "boothill") {
       syncBoothillA2();
       syncSecondLifeLcSpd();
@@ -6663,7 +6716,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         boothillDuelTurns = 2;
       }
       if (actor.slot.eidolon >= 1) {
-        spec = { ...spec, extraDefIgnore: (spec.extraDefIgnore ?? 0) + 16 };
+        spec = { ...spec, extraDefIgnore: (spec.extraDefIgnore ?? 0) + 20 };
       }
       if (boothillDuelTurns > 0) {
         spec = {
@@ -6673,6 +6726,13 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       if (spec.category === "enhancedBasic" && boothillPocket > 0) {
         spec = { ...spec, toughness: spec.toughness * (1 + 0.5 * boothillPocket) };
+      }
+      if (hasFinalityParty) {
+        if (spec.category === "enhancedBasic") {
+          spec = { ...spec, scaleStat: "reverseBreak", multiplier: 2.2 };
+        } else if (spec.category === "ultimate") {
+          spec = { ...spec, scaleStat: "reverseBreak", multiplier: 2.0 };
+        }
       }
     }
     // ロビン A4「アドリブの装飾曲」：協奏中のみ味方全体の追加攻撃CD+25%
@@ -7497,9 +7557,36 @@ export function runSimulation(input: RunSimInput): SimResult {
         };
       }
     }
-    // 乱破 E2：強化通常1・2段目の単体削靭+50%(基礎25→35)
-    if (actor.char.id === "rappa" && spec.category === "enhancedBasic" && actor.slot.eidolon >= 2) {
-      spec = { ...spec, toughness: 35 };
+    // 乱破(強化V1)：E2単体削靭+50%(基礎25→35)＆終焉・逆撃破モード変換(1-2段目200%/160%×2 + 3段目全体200%・チャージ+3・CD+60%)
+    if (actor.char.id === "rappa" && spec.category === "enhancedBasic") {
+      const mainT = actor.slot.eidolon >= 2 ? 15 : 10;
+      const totalT = mainT * 2 + 5; // E0:25, E2:35
+      if (actor.slot.eidolon >= 2) {
+        spec = { ...spec, toughness: totalT };
+      }
+      if (hasFinalityParty) {
+        addRappaCharge(3);
+        const n = Math.max(1, settings.enemyCount);
+        const adj = Math.min(2, Math.max(0, n - 1));
+        // 1-2段目: メイン200%(削靭mainT)/隣接160%(削靭5) ×2、3段目: 全体200%(削靭5) の(倍率×削靭)総和を(totalT×n)で正規化
+        const exactMult = (4.0 * mainT + 16.0 * adj + 10.0 * n) / (totalT * n);
+        spec = {
+          ...spec,
+          scaleStat: "reverseBreak",
+          aoe: true,
+          blastRatio: undefined,
+          multiplier: exactMult,
+          extraCd: (spec.extraCd ?? 0) + 60,
+        };
+      }
+    }
+    // 霊砂(強化V1)：終焉・逆撃破モード時、スキル(120%)・必殺(200%)を炎逆撃破ダメージに変換
+    if (actor.char.id === "lingsha" && hasFinalityParty) {
+      if (spec.category === "skill") {
+        spec = { ...spec, scaleStat: "reverseBreak", multiplier: 1.2 };
+      } else if (spec.category === "ultimate") {
+        spec = { ...spec, scaleStat: "reverseBreak", multiplier: 2.0 };
+      }
     }
     // サンデー E1：スキル対象2T防御無視16%(召喚物ダメ40%なのでmemo時は追加+24%)
     if (
@@ -7868,9 +7955,10 @@ export function runSimulation(input: RunSimInput): SimResult {
       });
     }
 
-    // 遡時ダメージ判定：終焉パーティでナクシビト自身/航海士(1枠目) または 遡時状態の終焉開拓者
+    // 遡時ダメージ判定：終焉パーティでナクシビト自身/航海士(1枠目)・羅刹(強化V1) または 遡時状態の終焉開拓者
     const isRetro =
       (hasFinalityParty && hasNakushibito && (actor.char.id === "nakushibito" || actor.slotIndex === 0)) ||
+      (hasFinalityParty && actor.char.id === "luocha") ||
       (actor.char.id === "trailblazer_finality" && !hasRevBreakLeader);
 
     const { mainDmg, superBreakDmg, trueDmg, buffCount } = calcSkillDamage({
@@ -8223,12 +8311,17 @@ export function runSimulation(input: RunSimInput): SimResult {
         applyDynamicBuffs(actor.slotIndex, [
           { id: "lingsha_befog", label: "芳酔(被撃破ダメ+25%)", target: "enemy", durationTurns: 2, mods: { breakVuln: 25 } },
         ]);
+        if (hasFinalityParty) {
+          applyDynamicBuffs(actor.slotIndex, [
+            { id: "lingsha_ult_be", label: "終焉必殺(味方BE+40%)", target: "team", durationTurns: 3, mods: { be: 40 } },
+          ]);
+        }
         if (lingshaFuyuanCount > 0) {
           lingshaFuyuanAv = currentAv; // 浮元行動順100%前進
         }
         if (actor.slot.eidolon >= 2) {
           applyDynamicBuffs(actor.slotIndex, [
-            { id: "lingsha_e2_be", label: "E2(味方BE+40%)", target: "team", durationTurns: 3, mods: { be: 40 } },
+            { id: "lingsha_e2_breakdmg", label: "E2(味方撃破ダメ+20%)", target: "team", durationTurns: 3, mods: { breakDmgBonus: 20 } },
           ]);
         }
       }
@@ -8547,26 +8640,48 @@ export function runSimulation(input: RunSimInput): SimResult {
     if (actor.char.id === "boothill") {
       if (spec.category === "ultimate") {
         enemyNextAv += (10000 / Math.max(50, settings.enemySpd)) * 0.4;
-      } else if (spec.category === "enhancedBasic" && enemyBroken && boothillPocket > 0) {
+        applyDynamicBuffs(actor.slotIndex, [
+          {
+            id: "boothill_twilight",
+            label: "黄昏の狩場(撃破ダメ+20%)",
+            target: "self",
+            durationTurns: 2,
+            mods: { breakDmgBonus: 20 },
+          },
+        ]);
+      } else if (
+        spec.category === "enhancedBasic" &&
+        (enemyBroken || hasFinalityParty) &&
+        (boothillPocket > 0 || boothillOverflowStacks > 0)
+      ) {
         const bEff = getEffectiveModsAndStats(actor, activeBuffs);
-        const pocketMult = boothillPocket >= 3 ? 1.7 : boothillPocket === 2 ? 1.2 : 0.7;
+        const totalStacks = boothillPocket + boothillOverflowStacks;
+        const pocketMult = 1.8 + 0.2 * totalStacks;
         const maxToughCap = Math.min(160, settings.enemyToughness);
         const toughFactor = maxToughCap / 40 + 0.5;
         const lcDefIg =
           actor.lc.id === "lc_23027"
             ? 20 + ((32 - 20) * (Math.max(1, Math.min(5, actor.slot.superimpose)) - 1)) / 4
             : 0;
-        const defIg = (bEff.effMods.defIgnore ?? 0) + (actor.slot.eidolon >= 1 ? 16 : 0) + lcDefIg;
+        const defIg = (bEff.effMods.defIgnore ?? 0) + (actor.slot.eidolon >= 1 ? 20 : 0) + lcDefIg;
         const defM = calcDefMult(settings.enemyLevel, defIg);
         const resM = calcResMult(settings.enemyBaseRes, bEff.effMods.resPen ?? 0);
         const duelVuln = boothillDuelTurns > 0 ? 30 + (actor.slot.eidolon >= 4 ? 12 : 0) : 0;
-        const vulnM = 1 + ((bEff.effMods.vuln ?? 0) + (bEff.effMods.breakVuln ?? 0) + duelVuln) / 100;
+        const retroVuln = hasFinalityParty ? (bEff.effMods.retroVuln ?? 0) : 0;
+        const vulnM =
+          1 + ((bEff.effMods.vuln ?? 0) + (bEff.effMods.breakVuln ?? 0) + duelVuln + retroVuln) / 100;
+        const revBonusMult = hasFinalityParty
+          ? (1 + ((bEff.effMods.baseRetroDmg ?? 0) + (bEff.effMods.baseRevBreakDmg ?? 0)) / 100) *
+            (1 + ((bEff.effMods.retroDmg ?? 0) + (bEff.effMods.revBreakDmg ?? 0)) / 100) *
+            (1 + (bEff.effMods.finalAmp ?? 0) / 100)
+          : 1.0;
         const baseBreak =
           BREAK_BASE_DMG_LV80 *
           2.0 *
           toughFactor *
           (1 + bEff.be / 100) *
           (1 + (bEff.effMods.breakDmgBonus ?? 0) / 100) *
+          revBonusMult *
           defM *
           resM *
           vulnM;
@@ -8575,10 +8690,14 @@ export function runSimulation(input: RunSimInput): SimResult {
         const e6Extra =
           actor.slot.eidolon >= 6 ? singleBreak * (0.4 + 0.7 * adjCount) : 0;
         const totalTalentBreak = singleBreak + e6Extra;
-        addDamage(actor, "break", totalTalentBreak, `5発の銃弾(${boothillPocket}層)`, true, bEff.buffCount);
+        addDamage(actor, "break", totalTalentBreak, `5発の銃弾(${totalStacks}層)`, true, bEff.buffCount);
         const trueMult = (bEff.effMods.trueDmgMult ?? 0) / 100;
         if (trueMult > 0) {
           addDamage(actor, "trueDmg", totalTalentBreak * trueMult, "5発の銃弾(確定)", false, bEff.buffCount);
+        }
+        if (boothillOverflowStacks > 0) {
+          boothillOverflowStacks = 0;
+          syncBoothillOverflowBuff();
         }
       }
     }
@@ -10542,14 +10661,21 @@ export function runSimulation(input: RunSimInput): SimResult {
         rappaSealActive = true;
         syncRappaSealBuffs();
       } else if (spec.category === "enhancedBasic") {
-        // 強化通常3段目：全チャージ消費して敵全体に虚数撃破ダメ×(60% + 消費チャージ×50%)＆追加削靭(2+消費チャージ)
+        // 強化通常3段目(強化V1)：全チャージ消費して敵全体に虚数撃破ダメ×(100% + 消費チャージ×100%)＆追加削靭(2+消費チャージ)
         const consumed = rappaCharge;
         rappaCharge = 0;
         const rEff = getEffectiveModsAndStats(actor, activeBuffs);
         const defMult = calcDefMult(settings.enemyLevel, rEff.effMods.defIgnore ?? 0);
         const resMult = calcResMult(settings.enemyBaseRes, rEff.effMods.resPen ?? 0);
-        const breakVulnMult = 1 + ((rEff.effMods.vuln ?? 0) + (rEff.effMods.breakVuln ?? 0)) / 100;
+        const retroVuln = hasFinalityParty ? (rEff.effMods.retroVuln ?? 0) : 0;
+        const breakVulnMult =
+          1 + ((rEff.effMods.vuln ?? 0) + (rEff.effMods.breakVuln ?? 0) + retroVuln) / 100;
         const breakDmgMult = 1 + (rEff.effMods.breakDmgBonus ?? 0) / 100;
+        const revBonusMult = hasFinalityParty
+          ? (1 + ((rEff.effMods.baseRetroDmg ?? 0) + (rEff.effMods.baseRevBreakDmg ?? 0)) / 100) *
+            (1 + ((rEff.effMods.retroDmg ?? 0) + (rEff.effMods.revBreakDmg ?? 0)) / 100) *
+            (1 + (rEff.effMods.finalAmp ?? 0) / 100)
+          : 1.0;
         const maxToughMult = 0.5 + settings.enemyToughness / 120;
         const imgBreakBase =
           BREAK_BASE_DMG_LV80 *
@@ -10557,15 +10683,16 @@ export function runSimulation(input: RunSimInput): SimResult {
           maxToughMult *
           (1 + rEff.be / 100) *
           breakDmgMult *
+          revBonusMult *
           defMult *
           resMult *
           breakVulnMult;
-        const talentMult = 0.6 + consumed * 0.5;
+        const talentMult = 1.0 + consumed * 1.0;
         const talentBreakDmg = imgBreakBase * talentMult * Math.max(1, settings.enemyCount);
         addDamage(actor, "break", talentBreakDmg, `堪忍袋・3段目(チャージ${consumed})`, true, rEff.buffCount);
         applyToughness(actor, 2 + consumed);
         if (actor.slot.eidolon >= 6) {
-          rappaCharge = Math.min(15, rappaCharge + 5);
+          addRappaCharge(5);
         }
         // 彩墨0で結印終了＆E1 EP+20
         if (actor.enhancedCharges <= 0 && rappaSealActive) {
@@ -13598,16 +13725,19 @@ export function runSimulation(input: RunSimInput): SimResult {
       lingshaFuyuanCount -= 1;
       const isE6 = lingshaActor.slot.eidolon >= 6;
       const n = Math.max(1, settings.enemyCount);
-      const aoeEquiv = 0.75 + (0.75 + (isE6 ? 2.0 : 0)) / n;
+      const totalT = 20 + (isE6 ? 20 : 0);
+      const aoeEquiv = hasFinalityParty
+        ? (10 * n + 10 + (isE6 ? 40 : 0)) / (totalT * n)
+        : 0.75 + (0.75 + (isE6 ? 2.0 : 0)) / n;
       executeSkill(
         lingshaActor,
         {
           label: isE6 ? "浮元(E6追撃)" : "浮元(追撃)",
           category: "fua",
-          scaleStat: "atk",
+          scaleStat: hasFinalityParty ? "reverseBreak" : "atk",
           multiplier: aoeEquiv,
           aoe: true,
-          toughness: 20 + (isE6 ? 20 : 0),
+          toughness: totalT,
           epGain: 0,
           spDelta: 0,
         },
