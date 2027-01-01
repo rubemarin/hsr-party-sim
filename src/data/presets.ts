@@ -770,4 +770,31 @@ export const PRESET_TEAMS: SavedTeam[] = [
       }),
     ],
   },
+  {
+    id: "preset-boothill-reverse-break",
+    name: "ブートヒル逆撃破（終焉開拓者・ダリア・霊砂）",
+    category: "uraniwa2r",
+    slots: [
+      slot("boothill", "lc_23027", "relic_136", "talia_subspace", {
+        mains: { body: "cr", feet: "spd", orb: "elemDmg", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { cd: 18, spd: 6 },
+      }),
+      slot("trailblazer_finality", "lc_23070", "relic_135", "lushaka", {
+        mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
+        aiPolicy: "alwaysBasic",
+        manualSubRolls: { cr: 20, cd: 2, spd: 2 },
+      }),
+      slot("dahlia", "never_forget_her_flame", "iron_cavalry", "kalpagni", {
+        mains: { body: "atkPct", feet: "spd", orb: "atkPct", rope: "be" },
+        aiPolicy: "alwaysSkill",
+        manualSubRolls: { be: 16, spd: 8 },
+      }),
+      slot("lingsha", "scent_alone_stays_true", "relic_136", "kalpagni", {
+        mains: { body: "cr", feet: "spd", orb: "atkPct", rope: "err" },
+        aiPolicy: "spPositive",
+        manualSubRolls: { spd: 14, cd: 10 },
+      }),
+    ],
+  },
 ];
