@@ -719,7 +719,6 @@ export const PRESET_TEAMS: SavedTeam[] = [
     id: "preset-firefly-phosphor",
     name: "燐光ホタル逆撃破（終焉開拓者・ダリア・霊砂）",
     category: "uraniwa2r",
-    sheetRefDpa: 368325,
     slots: [
       slot("firefly_phosphor", "lc_23068", "relic_136", "kalpagni", {
         mains: { body: "cd", feet: "spd", orb: "elemDmg", rope: "be" },
@@ -727,6 +726,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
         manualSubRolls: { cr: 7, cd: 8, spd: 9 },
       }),
       slot("trailblazer_finality", "lc_23070", "relic_135", "lushaka", {
+        eidolon: 6,
         mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
         aiPolicy: "alwaysBasic",
         manualSubRolls: { cr: 19, cd: 3, spd: 2 },
@@ -754,6 +754,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
         manualSubRolls: { cr: 4, cd: 20 },
       }),
       slot("trailblazer_finality", "lc_23070", "relic_135", "lushaka", {
+        eidolon: 6,
         mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
         aiPolicy: "alwaysBasic",
         manualSubRolls: { cr: 20, cd: 2, spd: 2 },
@@ -781,6 +782,7 @@ export const PRESET_TEAMS: SavedTeam[] = [
         manualSubRolls: { cd: 18, spd: 6 },
       }),
       slot("trailblazer_finality", "lc_23070", "relic_135", "lushaka", {
+        eidolon: 6,
         mains: { body: "cd", feet: "spd", orb: "hpPct", rope: "err" },
         aiPolicy: "alwaysBasic",
         manualSubRolls: { cr: 20, cd: 2, spd: 2 },
