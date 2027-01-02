@@ -89,7 +89,7 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "fua": {
       "trigger": "everyNActions",
-      "everyN": 3,
+      "everyN": 6,
       "spec": {
         "label": "止まった時よ、前進せよ！",
         "category": "fua",
@@ -97,7 +97,7 @@ export const ROSTER_C: CharacterDef[] = [
         "multiplier": 3,
         "aoe": true,
         "toughness": 20,
-        "epGain": 10,
+        "epGain": 5,
         "spDelta": 0
       }
     }
@@ -599,12 +599,10 @@ export const ROSTER_C: CharacterDef[] = [
     },
     "defaultAI": "alwaysSkill",
     "selfMods": {
-      "cr": 38.7,
-      "be": 24,
-      "spdFlat": 60
+      "cr": 18.7,
+      "be": 24
     },
     "teamBuffs": {
-      "be": 30,
       "baseRevBreakDmg": 15
     },
     "eidolons": {
@@ -638,24 +636,22 @@ export const ROSTER_C: CharacterDef[] = [
       "label": "光となるまで",
       "category": "enhancedSkill",
       "scaleStat": "reverseBreak",
-      "multiplier": 4.8,
+      "multiplier": 1.6,
       "aoe": true,
-      "toughness": 35,
+      "toughness": 20,
       "epGain": 0,
-      "spDelta": -1
+      "spDelta": 0
     },
     "ultimate": {
       "label": "恐れなき魂よ、共に飛ぼう",
       "category": "ultimate",
       "scaleStat": "reverseBreak",
-      "multiplier": 8,
+      "multiplier": 2.8,
       "aoe": true,
-      "toughness": 50,
+      "toughness": 40,
       "epGain": 0,
       "spDelta": 0
-    },
-    "specialUltStacks": 6,
-    "gainStackOnAllyAction": 1
+    }
   },
   {
     "id": "astra_yao",

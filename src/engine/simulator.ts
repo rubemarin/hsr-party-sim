@@ -680,8 +680,84 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
     }
   };
-  // ホタル・燐光 × 開拓者・終焉 連携追加攻撃「星の願い」カウンター
+  // ホタル・燐光（終焉エネルギー1000 / 終焉の巡唱: 基礎速度70=142.86AV / 残火100で必殺発動 / 連携「星の願い」）
   let starWishStacks = 0;
+  const ffPhosphorActor = actors.find((a) => a.char.id === "firefly_phosphor");
+  const tbFinActor = actors.find((a) => a.char.id === "trailblazer_finality");
+  let ffPhosphorFinalityEnergy = ffPhosphorActor
+    ? Math.min(
+        1000,
+        (ffPhosphorActor.slot.eidolon >= 1 ? 300 : 0) +
+          (tbFinActor ? 250 : 0) +
+          10 * Math.max(1, settings.enemyCount) * 4, // 秘技(全体削靭10)による開幕終焉エネ獲得
+      )
+    : 0;
+  let ffPhosphorChorusEndAv = -1;
+  let ffPhosphorEmberglow = 0;
+  let ffPhosphorE1ChorusEnergy = 0;
+  let tbFinA4ChorusCount = 0;
+  let ffPhosphorContraToughness = 0;
+
+  const syncFfPhosphorChorusBuff = (active: boolean) => {
+    if (!ffPhosphorActor) return;
+    for (let i = activeBuffs.length - 1; i >= 0; i--) {
+      if (activeBuffs[i].id === "_ff_phosphor_chorus_self" || activeBuffs[i].id === "_ff_phosphor_chorus_team") {
+        activeBuffs.splice(i, 1);
+      }
+    }
+    if (active) {
+      activeBuffs.push({
+        id: "_ff_phosphor_chorus_self",
+        label: "終焉・逆撃破(速度+60/CR+20%)",
+        sourceSlot: ffPhosphorActor.slotIndex,
+        target: "self",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { spdFlat: 60, cr: 20 },
+      });
+      activeBuffs.push({
+        id: "_ff_phosphor_chorus_team",
+        label: "終焉の巡唱(味方BE+30%)",
+        sourceSlot: ffPhosphorActor.slotIndex,
+        target: "team",
+        remainingTurns: 99,
+        stacks: 1,
+        maxStacks: 1,
+        mods: { be: 30 },
+      });
+    }
+  };
+
+  const enterFfPhosphorChorus = () => {
+    if (!ffPhosphorActor) return;
+    ffPhosphorFinalityEnergy = 0;
+    ffPhosphorChorusEndAv = currentAv + 10000 / 70; // 基礎速度70 = 142.86AV
+    ffPhosphorE1ChorusEnergy = 0;
+    tbFinA4ChorusCount = 0;
+    ffPhosphorContraToughness = 0;
+    syncFfPhosphorChorusBuff(true);
+    rescaleActorAvsForSpeedChange();
+    // A6(Limpid Heart): 終焉・逆撃破状態に入る時、行動順100%前進
+    ffPhosphorActor.nextAv = currentAv;
+    // 末路から始まる旅立ち(lc_23070): 終焉の巡唱開始時、開拓者EP+20固定回復
+    if (tbFinActor && tbFinActor.lc.id === "lc_23070") {
+      tbFinActor.ep = Math.min(tbFinActor.maxEp, tbFinActor.ep + 20);
+    }
+  };
+
+  const addFfPhosphorFinalityEnergy = (amount: number) => {
+    if (!ffPhosphorActor || amount <= 0) return;
+    ffPhosphorFinalityEnergy = Math.min(1000, ffPhosphorFinalityEnergy + amount);
+    if (currentAv >= ffPhosphorChorusEndAv && ffPhosphorFinalityEnergy >= 1000) {
+      enterFfPhosphorChorus();
+    }
+  };
+
+  const addFfPhosphorEmberglow = (amount: number) => {
+    if (!ffPhosphorActor || amount <= 0) return;
+    ffPhosphorEmberglow = Math.min(100, ffPhosphorEmberglow + amount);
+  };
   // ロビン・夏空の歌 動的ムード状態（秘技で初期ムード6・フィーバー中は速度140カウントダウンで50%消費）
   const robinSummerActor = actors.find((a) => a.char.id === "robin_summer");
   let robinSummerMood = robinSummerActor ? 6 : 0;
@@ -3787,7 +3863,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         remainingTurns: 99,
         stacks: rappaChargeBuffStacks,
         maxStacks: 15,
-        mods: { be: rappaChargeBuffStacks * 4, revBreakDmg: rappaChargeBuffStacks * 2 },
+        mods: { be: 4, revBreakDmg: 2 },
       });
     }
   };
@@ -4351,7 +4427,7 @@ export function runSimulation(input: RunSimInput): SimResult {
         remainingTurns: 99,
         stacks: boothillOverflowStacks,
         maxStacks: 10,
-        mods: { spdFlat: boothillOverflowStacks * 15 },
+        mods: { spdFlat: 15 },
       });
     }
   };
@@ -6428,6 +6504,9 @@ export function runSimulation(input: RunSimInput): SimResult {
       }
       enemyNextAv += enemyBaseAv * delayRatio;
       ruanMeiRebreakUsed = false;
+      if (ffPhosphorActor && currentAv < ffPhosphorChorusEndAv) {
+        addFfPhosphorEmberglow(5); // A2(Selfhood Silhouette): 撃破/逆撃破で残火+1(+精鋭以上+4 = 計+5)
+      }
       onEnemyWeaknessBroken();
     };
 
@@ -6447,12 +6526,26 @@ export function runSimulation(input: RunSimInput): SimResult {
           }
         }
       }
-    } else if (fugueActor && fugueExoToughness > 0) {
-      // 撃破状態で疑似靭性「雲火昭瑞」が残っている場合は引き続き削り、0で2回目の弱点撃破発生
-      fugueExoToughness -= effTough;
-      if (fugueExoToughness <= 0) {
-        fugueExoToughness = 0;
-        dealBreakEvent(true);
+    } else {
+      if (fugueActor && fugueExoToughness > 0) {
+        // 撃破状態で疑似靭性「雲火昭瑞」が残っている場合は引き続き削り、0で2回目の弱点撃破発生
+        fugueExoToughness -= effTough;
+        if (fugueExoToughness <= 0) {
+          fugueExoToughness = 0;
+          dealBreakEvent(true);
+        }
+      }
+      // ホタル・燐光 終焉の巡唱中：逆靭性（Dreamwardで最大靭性-50%/E6:-70%）が満タンになるたびに逆撃破発動
+      if (ffPhosphorActor && currentAv < ffPhosphorChorusEndAv) {
+        const threshold = Math.max(
+          20,
+          settings.enemyToughness * (ffPhosphorActor.slot.eidolon >= 6 ? 0.3 : 0.5),
+        );
+        ffPhosphorContraToughness += effTough;
+        while (ffPhosphorContraToughness >= threshold) {
+          ffPhosphorContraToughness -= threshold;
+          dealBreakEvent(false);
+        }
       }
     }
   };
@@ -7875,6 +7968,51 @@ export function runSimulation(input: RunSimInput): SimResult {
       spec = { ...spec, multiplier: ultAtkMult };
     }
 
+    // ホタル・燐光：終焉の巡唱内外での通常スキル/強化スキル切替＆正確な(倍率×削靭)正規化
+    if (actor.char.id === "firefly_phosphor") {
+      const n = Math.max(1, settings.enemyCount);
+      const inChorus = currentAv < ffPhosphorChorusEndAv;
+      if (spec.category === "enhancedSkill" || spec.category === "skill") {
+        const avgT = 20 + 25 / n; // AoE20 + バウンド5×5
+        if (inChorus) {
+          // 強化スキル「光となるまで」：全体160%(削靭20) + 5バウンド160%(削靭5)、SP消費なし
+          spec = {
+            ...spec,
+            label: "光となるまで",
+            category: "enhancedSkill",
+            scaleStat: "reverseBreak",
+            multiplier: 1.6,
+            aoe: true,
+            toughness: avgT,
+            spDelta: 0,
+          };
+        } else {
+          // 通常スキル「指先に灯る銀河」：全体50%(削靭20) + 5バウンド50%(削靭5)、SP-1
+          spec = {
+            ...spec,
+            label: "指先に灯る銀河",
+            category: "skill",
+            scaleStat: "reverseBreak",
+            multiplier: 0.5,
+            aoe: true,
+            toughness: avgT,
+            spDelta: -1,
+          };
+        }
+      } else if (spec.category === "ultimate") {
+        // 必殺「恐れなき魂よ、共に飛ぼう」：全体320%(削靭30) + 6バウンド160%(削靭5)
+        const avgT = 30 + 30 / n;
+        const exactMult = (96 * n + 48) / (30 * n + 30);
+        spec = {
+          ...spec,
+          scaleStat: "reverseBreak",
+          multiplier: exactMult,
+          aoe: true,
+          toughness: avgT,
+        };
+      }
+    }
+
     // 開拓者・終焉：パーティにホタル・燐光がいる場合は終焉・逆撃破モードに自動切替（いない場合は遡時モード）
     if (actor.char.id === "trailblazer_finality" && specInput.multiplier > 0) {
       if (hasRevBreakLeader && specInput.scaleStat !== "reverseBreak") {
@@ -8006,6 +8144,47 @@ export function runSimulation(input: RunSimInput): SimResult {
     applyToughness(actor, spec.toughness);
     const didBreakNow = breakCount > prevBreakCount;
     gainEp(actor, spec.epGain + (isFromAllyTrigger ? 0 : (actor.lc.epOnAction ?? 0)));
+
+    // ホタル・燐光：終焉エネルギー蓄積(巡唱外: 削靭10毎20×2=4倍) ＆ 残火蓄積(巡唱中: 削靭の8%、1行動最大20)
+    if (ffPhosphorActor && spec.toughness > 0) {
+      const n = Math.max(1, settings.enemyCount);
+      const hitTargets = spec.aoe ? n : spec.blastRatio ? Math.min(3, n) : 1;
+      const aEff = getEffectiveModsAndStats(actor, activeBuffs);
+      const totalEffTough = spec.toughness * (1 + aEff.breakEff / 100) * hitTargets;
+      if (currentAv >= ffPhosphorChorusEndAv) {
+        addFfPhosphorFinalityEnergy(totalEffTough * 4);
+      } else {
+        if (!(actor.char.id === "firefly_phosphor" && spec.category === "ultimate")) {
+          addFfPhosphorEmberglow(Math.min(20, totalEffTough * 0.08));
+        }
+        if (
+          actor.char.id === "firefly_phosphor" &&
+          !isFromAllyTrigger &&
+          ffPhosphorActor.slot.eidolon >= 1 &&
+          ffPhosphorE1ChorusEnergy < 800
+        ) {
+          const g = Math.min(50, 800 - ffPhosphorE1ChorusEnergy);
+          ffPhosphorE1ChorusEnergy += g;
+          ffPhosphorFinalityEnergy = Math.min(1000, ffPhosphorFinalityEnergy + g);
+        }
+        if (actor.char.id === "trailblazer_finality" && spec.multiplier > 0 && tbFinA4ChorusCount < 4) {
+          tbFinA4ChorusCount += 1;
+          ffPhosphorFinalityEnergy = Math.min(1000, ffPhosphorFinalityEnergy + 25);
+        }
+      }
+    }
+    if (ffPhosphorActor && actor.char.id === "trailblazer_finality" && spec.category === "ultimate") {
+      addFfPhosphorFinalityEnergy(100);
+    }
+    // 開拓者・終焉 天賦「止まった時よ、前進せよ！」：自身行動でチャージ+1(通常攻撃はA6でさらに+1＝計+2)、6層消費で追撃発動
+    if (actor.char.id === "trailblazer_finality" && !isFromAllyTrigger && actor.char.fua) {
+      const chargeGain = spec.category === "basic" ? 2 : 1;
+      actor.fuaCounter += chargeGain;
+      if (actor.fuaCounter >= 6) {
+        actor.fuaCounter -= 6;
+        executeSkill(actor, actor.char.fua.spec, true);
+      }
+    }
 
     if (actor.char.specialUltStacks && !isFromAllyTrigger && actor.char.id !== "cyrene" && actor.char.id !== "phainon" && actor.char.id !== "castorice") {
       actor.specialStacks += 1;
@@ -12471,7 +12650,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       if (isUlt && other.char.fua?.trigger === "onAllyUltimate" && other.slotIndex !== actingSlot) {
         executeSkill(other, other.char.fua.spec, true);
       }
-      if (!isUlt && other.char.fua?.trigger === "everyNActions") {
+      if (!isUlt && other.char.fua?.trigger === "everyNActions" && other.char.id !== "trailblazer_finality") {
         other.fuaCounter += 1;
         if (other.fuaCounter >= (other.char.fua.everyN ?? 2)) {
           other.fuaCounter = 0;
@@ -12499,6 +12678,10 @@ export function runSimulation(input: RunSimInput): SimResult {
     // ホタル完全燃焼カウントダウン中（固定速度70 = 142.86AV）は必殺発動不可（スタレWiki仕様）
     if (a.char.id === "firefly" && currentAv < fireflyCombustionEndAv) {
       return false;
+    }
+    // ホタル・燐光：終焉の巡唱中かつ残火100以上で必殺発動可能
+    if (a.char.id === "firefly_phosphor") {
+      return currentAv < ffPhosphorChorusEndAv && ffPhosphorEmberglow >= 100 - 0.01;
     }
     // 乱破「結印」中は必殺技発動不可
     if (a.char.id === "rappa" && rappaSealActive) {
@@ -12848,6 +13031,8 @@ export function runSimulation(input: RunSimInput): SimResult {
         // 銀狼LV.999：必殺発動時はスコア消費せず保持（無敵プレイヤー終了時にリセット）
       } else if (ready.char.id === "feiyin") {
         ready.ep = Math.max(0, ready.ep - 240);
+      } else if (ready.char.id === "firefly_phosphor") {
+        ffPhosphorEmberglow = Math.max(0, ffPhosphorEmberglow - 100);
       } else if (ready.char.id === "yunli") {
         ready.ep = Math.max(0, ready.ep - 120);
         yunliNextCounterUltCd = true;
@@ -13048,8 +13233,11 @@ export function runSimulation(input: RunSimInput): SimResult {
         }
         syncSw999ScoreBuff();
       }
-      // ホタル・燐光 × 開拓者・終焉 連携追加攻撃「色褪せぬ誓い」（各自の個別ステータスで計算）
-      if (ready.char.id === "firefly_phosphor" || ready.char.id === "trailblazer_finality") {
+      // ホタル・燐光 × 開拓者・終焉 連携追加攻撃「色褪せぬ誓い」（終焉・逆撃破中のみ発動）
+      if (
+        (ready.char.id === "firefly_phosphor" || ready.char.id === "trailblazer_finality") &&
+        currentAv < ffPhosphorChorusEndAv
+      ) {
         const ffActor = actors.find((a) => a.char.id === "firefly_phosphor");
         const tbActor = actors.find((a) => a.char.id === "trailblazer_finality");
         if (ffActor && tbActor) {
@@ -13080,7 +13268,7 @@ export function runSimulation(input: RunSimInput): SimResult {
                 scaleStat: "reverseBreak",
                 multiplier: 3.5,
                 aoe: true,
-                toughness: 20,
+                toughness: 10,
                 epGain: 0,
                 spDelta: 0,
               },
@@ -13094,7 +13282,7 @@ export function runSimulation(input: RunSimInput): SimResult {
                 scaleStat: "reverseBreak",
                 multiplier: 2.5,
                 aoe: true,
-                toughness: 20,
+                toughness: 10,
                 epGain: 0,
                 spDelta: 0,
               },
@@ -13678,6 +13866,7 @@ export function runSimulation(input: RunSimInput): SimResult {
       phainonKhaslanaAv,
       bladeSenjiZoneEndAv > currentAv ? bladeSenjiZoneEndAv : Infinity,
       fireflyCombustionEndAv > currentAv + 0.005 ? fireflyCombustionEndAv : Infinity,
+      ffPhosphorChorusEndAv > currentAv + 0.005 ? ffPhosphorChorusEndAv : Infinity,
     );
     for (const a of actors) {
       if (phainonTransformed && a.char.id !== "phainon") continue;
@@ -13694,6 +13883,18 @@ export function runSimulation(input: RunSimInput): SimResult {
       fireflyCombustionEndAv = -1;
       syncFireflyCombustionBuff(false);
       rescaleActorAvsForSpeedChange();
+      castReadyUlts();
+      continue;
+    }
+
+    // ホタル・燐光「終焉の巡唱」カウントダウン終了（速度+60/CR+20%/BE+30%解除＆残りAV再スケーリング）
+    if (ffPhosphorChorusEndAv > 0 && Math.abs(currentAv - ffPhosphorChorusEndAv) < 0.01) {
+      ffPhosphorChorusEndAv = -1;
+      syncFfPhosphorChorusBuff(false);
+      rescaleActorAvsForSpeedChange();
+      if (ffPhosphorFinalityEnergy >= 1000) {
+        enterFfPhosphorChorus();
+      }
       castReadyUlts();
       continue;
     }

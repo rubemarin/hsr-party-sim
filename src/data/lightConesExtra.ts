@@ -54,10 +54,10 @@ export const LIGHT_CONES_EXTRA: LightConeDef[] = [
       "be": 40
     },
     "teamBuffs": {
-      "finalAmp": 15,
+      "revBreakDmg": 15,
       "breakDmgBonus": 20
     },
-    "superimposeScale": 3.0,
+    "superimposeScale": 2.0,
     "epOnStart": 20,
     "notes": "撃破特攻+40%(S5:80%)。逆撃破増幅+15%(S5:45%)、開幕EP+20。逆撃破時:弱点撃破ダメ+20%(S5:60%)＆連携追撃+30%(S5:70%)＆連携チャージ2倍。"
   },
